@@ -604,7 +604,13 @@ export default function QRScanner({
       photoUrl: adm.avatar || (adm as any).photoUrl || (adm as any).photo || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(adm.name)}`
     });
 
-    // 0. Dedicated Student Recognition for Masuma Begum & Faridul Islam
+    // 0. Dedicated Student Recognition for Afsana Begum, Masuma Begum & Faridul Islam
+    const isAfsana = 
+      cleanId === "20-121" || 
+      cleanIdAlphaNum === "20121" || 
+      cleanName === "afsana begum" || 
+      cleanName.includes("afsana");
+
     const isMasuma = 
       cleanId === "23-084" || 
       cleanIdAlphaNum === "23084" || 
@@ -621,6 +627,29 @@ export default function QRScanner({
         cleanId.includes("23-052") || 
         cleanIdAlphaNum.includes("23052")
       ));
+
+    if (isAfsana) {
+      const match = students.find(s => 
+        s.id === "20-121" || 
+        s.id.toLowerCase() === "20-121" || 
+        s.id.replace(/[^a-zA-Z0-9]/g, '').toLowerCase() === "20121" || 
+        s.name.toLowerCase().includes("afsana") ||
+        s.roll === "20-121"
+      );
+      if (match) return buildStudentResult(match);
+      return buildStudentResult({
+        id: "20-121",
+        name: "AFSANA BEGUM",
+        class: "Class 7",
+        section: "B",
+        roll: "20-121",
+        gender: "Female",
+        parentName: "ASHAB UDDIN",
+        phone: "+91 94350-00121",
+        status: "Active",
+        avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=Afsana"
+      });
+    }
 
     if (isMasuma) {
       const match = students.find(s => 
@@ -672,8 +701,15 @@ export default function QRScanner({
     const validTeachers = teachers.filter(t => {
       const tAlpha = (t.id || '').replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
       const tName = (t.name || '').toLowerCase().trim();
-      if (t.id === '23-084' || t.id === '23-052' || tAlpha === '23084' || tAlpha === '23052') return false;
-      if (tName === 'masuma begum') return false;
+      if (
+        t.id === '23-084' || 
+        t.id === '23-052' || 
+        t.id === '20-121' || 
+        tAlpha === '23084' || 
+        tAlpha === '23052' || 
+        tAlpha === '20121'
+      ) return false;
+      if (tName === 'masuma begum' || tName === 'afsana begum') return false;
       return true;
     });
 
@@ -720,10 +756,12 @@ export default function QRScanner({
     }
 
     // Tier 3: Roll number match across students (handles plain serial roll e.g. "1", "2", "05")
-    if (cleanId && targetRole !== "teacher") {
+    // Only match roll number if cleanId is purely numeric, preventing hyphenated IDs (e.g. 20-121) from truncating into roll numbers
+    const isPureNumberId = /^\d+$/.test(cleanId);
+    if (isPureNumberId && targetRole !== "teacher") {
       const rollMatches = students.filter(s => {
         const sRoll = (s.roll || "").trim();
-        const matchRoll = sRoll === cleanId || sRoll === String(parseInt(cleanId, 10));
+        const matchRoll = sRoll === cleanId || (/^\d+$/.test(sRoll) && parseInt(sRoll, 10) === parseInt(cleanId, 10));
         if (!matchRoll) return false;
         if (payloadClass) {
           return s.class.toLowerCase().replace(/\s+/g, '') === payloadClass.toLowerCase().replace(/\s+/g, '');
@@ -803,7 +841,33 @@ export default function QRScanner({
     const cleanName = (payloadName || "").trim().toLowerCase();
     const cleanIdAlphaNum = cleanId.replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
 
-    // 0. Dedicated Priority Resolution for Masuma Begum & Faridul Islam
+    // 0. Dedicated Priority Resolution for Afsana Begum, Masuma Begum & Faridul Islam
+    if (
+      cleanId === "20-121" ||
+      cleanIdAlphaNum === "20121" ||
+      cleanName === "afsana begum" ||
+      cleanName.includes("afsana")
+    ) {
+      const matchStu = mockStudents.find(s => s.id === "20-121") || {
+        id: "20-121",
+        name: "AFSANA BEGUM",
+        class: "Class 7",
+        section: "B",
+        roll: "20-121",
+        gender: "Female",
+        parentName: "ASHAB UDDIN",
+        phone: "+91 94350-00121",
+        status: "Active",
+        avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=Afsana"
+      };
+      return {
+        member: matchStu,
+        type: "student" as const,
+        classNameStr: `${(matchStu as any).class || 'Class 7'} - ${(matchStu as any).section || "B"}`,
+        photoUrl: (matchStu as any).avatar || (matchStu as any).photoUrl || `https://api.dicebear.com/7.x/avataaars/svg?seed=Afsana`
+      };
+    }
+
     if (
       cleanId === "23-084" ||
       cleanIdAlphaNum === "23084" ||
@@ -951,15 +1015,24 @@ export default function QRScanner({
       if (
         cleanId !== '23-084' && 
         cleanId !== '23-052' && 
+        cleanId !== '20-121' && 
         cleanIdAlphaNum !== '23084' && 
         cleanIdAlphaNum !== '23052' && 
-        cleanName !== 'masuma begum'
+        cleanIdAlphaNum !== '20121' && 
+        cleanName !== 'masuma begum' &&
+        cleanName !== 'afsana begum'
       ) {
         try {
           const teacherDoc = await getDoc(doc(db, 'teachers', cleanId));
           if (teacherDoc.exists()) {
             const t = { id: teacherDoc.id, ...teacherDoc.data() } as any;
-            if (t.id !== '23-084' && t.id !== '23-052' && t.name?.toLowerCase().trim() !== 'masuma begum') {
+            if (
+              t.id !== '23-084' && 
+              t.id !== '23-052' && 
+              t.id !== '20-121' && 
+              t.name?.toLowerCase().trim() !== 'masuma begum' &&
+              t.name?.toLowerCase().trim() !== 'afsana begum'
+            ) {
               return {
                 member: t,
                 type: "teacher" as const,
@@ -974,6 +1047,7 @@ export default function QRScanner({
       // 2B. Query full Firestore students collection for flexible match (by roll, admissionNo, ID, or name)
       try {
         const sSnap = await getDocs(collection(db, 'students'));
+        const isPureNumId = /^\d+$/.test(cleanId);
         for (const docSnap of sSnap.docs) {
           const s = { id: docSnap.id, ...docSnap.data() } as Student;
           const sAlpha = (s.id || '').replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
@@ -981,7 +1055,7 @@ export default function QRScanner({
           if (
             s.id.toLowerCase() === cleanId.toLowerCase() ||
             (cleanIdAlphaNum && sAlpha === cleanIdAlphaNum) ||
-            (sRoll && (sRoll === cleanId || sRoll === String(parseInt(cleanId, 10)))) ||
+            (sRoll && (sRoll === cleanId || (isPureNumId && /^\d+$/.test(sRoll) && parseInt(sRoll, 10) === parseInt(cleanId, 10)))) ||
             (cleanName && s.name && s.name.toLowerCase().trim() === cleanName)
           ) {
             return {
@@ -1041,9 +1115,12 @@ export default function QRScanner({
     const validMockTeachers = mockTeachers.filter(t => 
       t.id !== '23-084' && 
       t.id !== '23-052' && 
+      t.id !== '20-121' && 
       (t.id || '').replace(/[^a-zA-Z0-9]/g, '') !== '23084' &&
       (t.id || '').replace(/[^a-zA-Z0-9]/g, '') !== '23052' &&
-      (t.name || '').toLowerCase().trim() !== 'masuma begum'
+      (t.id || '').replace(/[^a-zA-Z0-9]/g, '') !== '20121' &&
+      (t.name || '').toLowerCase().trim() !== 'masuma begum' &&
+      (t.name || '').toLowerCase().trim() !== 'afsana begum'
     );
     const mockTch = validMockTeachers.find(t => 
       t.id.toLowerCase() === cleanId.toLowerCase() ||

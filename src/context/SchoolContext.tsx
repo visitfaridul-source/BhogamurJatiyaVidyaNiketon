@@ -160,7 +160,8 @@ export const mockStudents: Student[] = [
   { id: 'ADM2023004', name: 'ROHIT SAIKIA', gender: 'Male', class: 'Class 8', section: 'A', roll: '4', parentName: 'DIPEN SAIKIA', phone: '+91 94350-22334', dob: '18/11/2010', admissionDate: '15/04/2023', status: 'Active', avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Rohit' },
   { id: 'STU001', name: 'ANANYA BORA', gender: 'Female', class: 'Class 10', section: 'A', roll: '5', parentName: 'HEMANTA BORA', phone: '+91 94350-33445', dob: '05/02/2008', admissionDate: '20/04/2023', status: 'Active', avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Ananya' },
   { id: '23-084', name: 'MASUMA BEGUM', gender: 'Female', class: 'Class 3', section: 'B', roll: '23-084', parentName: '-', phone: '+91 94350-00108', dob: '10/04/2015', admissionDate: '15/04/2023', status: 'Active', avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Masuma' },
-  { id: '23-052', name: 'FARIDUL ISLAM', gender: 'Male', class: 'Class 2', section: 'A', roll: '23-052', parentName: '-', phone: '+91 94350-00109', dob: '12/08/2016', admissionDate: '20/04/2023', status: 'Active', avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Faridul' }
+  { id: '23-052', name: 'FARIDUL ISLAM', gender: 'Male', class: 'Class 2', section: 'A', roll: '23-052', parentName: '-', phone: '+91 94350-00109', dob: '12/08/2016', admissionDate: '20/04/2023', status: 'Active', avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Faridul' },
+  { id: '20-121', name: 'AFSANA BEGUM', gender: 'Female', class: 'Class 7', section: 'B', roll: '20-121', parentName: 'ASHAB UDDIN', phone: '+91 94350-00121', dob: '14/06/2011', admissionDate: '15/04/2020', status: 'Active', avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Afsana' }
 ];
 
 export const mockTeachers: Teacher[] = [
@@ -365,6 +366,21 @@ export function SchoolProvider({ children }: { children: ReactNode }) {
             avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Faridul'
           });
         }
+        const afsanaFound = data.some(s => s.id === '20-121' || s.id.replace(/[^a-zA-Z0-9]/g, '').toLowerCase() === '20121' || (s.name.toLowerCase().includes('afsana') && (s.class.includes('7') || !s.class)));
+        if (!afsanaFound) {
+          data.push({
+            id: '20-121',
+            name: 'AFSANA BEGUM',
+            class: 'Class 7',
+            section: 'B',
+            roll: '20-121',
+            gender: 'Female',
+            parentName: 'ASHAB UDDIN',
+            phone: '+91 94350-00121',
+            status: 'Active',
+            avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Afsana'
+          });
+        }
 
         setDbStats(prev => ({ ...prev, students: data.length }));
         if (snapshot.size === 0) {
@@ -399,7 +415,16 @@ export function SchoolProvider({ children }: { children: ReactNode }) {
           const cleanDocId = (doc.id || '').replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
           const cleanDocName = (docData.name || '').toLowerCase().trim();
           // Filter out students who might have been mistakenly saved or matched as teachers
-          if (doc.id === '23-084' || doc.id === '23-052' || cleanDocId === '23084' || cleanDocId === '23052' || cleanDocName === 'masuma begum') {
+          if (
+            doc.id === '23-084' || 
+            doc.id === '23-052' || 
+            doc.id === '20-121' || 
+            cleanDocId === '23084' || 
+            cleanDocId === '23052' || 
+            cleanDocId === '20121' || 
+            cleanDocName === 'masuma begum' || 
+            cleanDocName === 'afsana begum'
+          ) {
             return;
           }
           data.push({ id: doc.id, ...docData } as Teacher);

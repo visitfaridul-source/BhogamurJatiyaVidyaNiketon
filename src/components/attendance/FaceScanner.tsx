@@ -376,9 +376,12 @@ export default function FaceScanner({
       const validTeachers = teachers.filter(t => 
         t.id !== '23-084' && 
         t.id !== '23-052' && 
+        t.id !== '20-121' && 
         (t.id || '').replace(/[^a-zA-Z0-9]/g, '') !== '23084' &&
         (t.id || '').replace(/[^a-zA-Z0-9]/g, '') !== '23052' &&
-        (t.name || '').toLowerCase().trim() !== 'masuma begum'
+        (t.id || '').replace(/[^a-zA-Z0-9]/g, '') !== '20121' &&
+        (t.name || '').toLowerCase().trim() !== 'masuma begum' &&
+        (t.name || '').toLowerCase().trim() !== 'afsana begum'
       );
 
       let allPeople = [
@@ -584,9 +587,12 @@ export default function FaceScanner({
               const currentTeachers = (latestTeachers.current || []).filter(t => 
                 t.id !== '23-084' && 
                 t.id !== '23-052' && 
+                t.id !== '20-121' && 
                 (t.id || '').replace(/[^a-zA-Z0-9]/g, '') !== '23084' &&
                 (t.id || '').replace(/[^a-zA-Z0-9]/g, '') !== '23052' &&
-                (t.name || '').toLowerCase().trim() !== 'masuma begum'
+                (t.id || '').replace(/[^a-zA-Z0-9]/g, '') !== '20121' &&
+                (t.name || '').toLowerCase().trim() !== 'masuma begum' &&
+                (t.name || '').toLowerCase().trim() !== 'afsana begum'
               );
               candidates.push(
                 ...currentTeachers.map((t) => ({
