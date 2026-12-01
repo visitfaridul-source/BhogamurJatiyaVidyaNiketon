@@ -419,9 +419,11 @@ export function SchoolProvider({ children }: { children: ReactNode }) {
             doc.id === '23-084' || 
             doc.id === '23-052' || 
             doc.id === '20-121' || 
+            doc.id === '104-24' || 
             cleanDocId === '23084' || 
             cleanDocId === '23052' || 
             cleanDocId === '20121' || 
+            cleanDocId === '10424' || 
             cleanDocName === 'masuma begum' || 
             cleanDocName === 'afsana begum'
           ) {

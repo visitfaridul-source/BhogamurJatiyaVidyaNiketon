@@ -604,7 +604,64 @@ export default function QRScanner({
       photoUrl: adm.avatar || (adm as any).photoUrl || (adm as any).photo || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(adm.name)}`
     });
 
-    // 0. Dedicated Student Recognition for Afsana Begum, Masuma Begum & Faridul Islam
+    // Filter teachers list to prevent student IDs/names from matching teacher attendance
+    const validTeachers = teachers.filter(t => {
+      const tAlpha = (t.id || '').replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
+      const tName = (t.name || '').toLowerCase().trim();
+      if (
+        t.id === '23-084' || 
+        t.id === '23-052' || 
+        t.id === '20-121' || 
+        t.id === '104-24' || 
+        tAlpha === '23084' || 
+        tAlpha === '23052' || 
+        tAlpha === '20121' || 
+        tAlpha === '10424'
+      ) return false;
+      if (tName === 'masuma begum' || tName === 'afsana begum') return false;
+      return true;
+    });
+
+    const isExactTeacherId = Boolean(
+      cleanId &&
+      validTeachers.some(t =>
+        t.id.toLowerCase() === cleanId.toLowerCase() ||
+        (cleanIdAlphaNum && t.id.replace(/[^a-zA-Z0-9]/g, '').toLowerCase() === cleanIdAlphaNum)
+      )
+    );
+
+    // 0. Dedicated Student Recognition for Nazmina Khatun (104-24), Afsana Begum, Masuma Begum & Faridul Islam
+    const isNazminaStudent =
+      cleanId === "104-24" ||
+      cleanIdAlphaNum === "10424" ||
+      rawPayload.includes("104-24") ||
+      (!isExactTeacherId && parsedType !== "teacher" && (
+        cleanName === "nazmina khatun" ||
+        (cleanName.includes("nazmina") && Boolean(payloadClass) && targetRole !== "teacher")
+      ));
+
+    if (isNazminaStudent) {
+      const match =
+        students.find(s => (s.id || '').trim().toLowerCase() === "104-24") ||
+        students.find(s => (s.id || '').replace(/[^a-zA-Z0-9]/g, '').toLowerCase() === "10424") ||
+        students.find(s => (s.roll || '').trim().toLowerCase() === "104-24") ||
+        students.find(s => (s.name || '').trim().toLowerCase() === "nazmina khatun") ||
+        students.find(s => (s.name || '').trim().toLowerCase().includes("nazmina"));
+      if (match) return buildStudentResult(match);
+      return buildStudentResult({
+        id: "104-24",
+        name: payloadName ? payloadName.toUpperCase() : "NAZMINA KHATUN",
+        class: payloadClass || "Student",
+        section: "A",
+        roll: "104-24",
+        gender: "Female",
+        parentName: "-",
+        phone: "",
+        status: "Active",
+        avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=Nazmina"
+      });
+    }
+
     const isAfsana = 
       cleanId === "20-121" || 
       cleanIdAlphaNum === "20121" || 
@@ -697,22 +754,6 @@ export default function QRScanner({
       });
     }
 
-    // Filter teachers list to prevent student IDs/names from matching teacher attendance
-    const validTeachers = teachers.filter(t => {
-      const tAlpha = (t.id || '').replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
-      const tName = (t.name || '').toLowerCase().trim();
-      if (
-        t.id === '23-084' || 
-        t.id === '23-052' || 
-        t.id === '20-121' || 
-        tAlpha === '23084' || 
-        tAlpha === '23052' || 
-        tAlpha === '20121'
-      ) return false;
-      if (tName === 'masuma begum' || tName === 'afsana begum') return false;
-      return true;
-    });
-
     // Tier 1: Exact direct ID matches across all school roles (prioritizing active targetRole)
     if (cleanId) {
       if (targetRole === "teacher") {
@@ -792,8 +833,10 @@ export default function QRScanner({
           if (classSpecific) return buildStudentResult(classSpecific);
         }
 
-        const tName = validTeachers.find(t => t.name.toLowerCase().trim() === cleanName);
-        if (tName) return buildTeacherResult(tName);
+        if (!payloadClass || parsedType === "teacher") {
+          const tName = validTeachers.find(t => t.name.toLowerCase().trim() === cleanName);
+          if (tName) return buildTeacherResult(tName);
+        }
       }
 
       // Staff / Admin fallback
@@ -816,8 +859,10 @@ export default function QRScanner({
         } else {
           const sAlphaName = students.find(s => s.name.toLowerCase().replace(/[^a-zA-Z0-9]/g, '') === cleanNameAlphaNum);
           if (sAlphaName) return buildStudentResult(sAlphaName);
-          const tAlphaName = validTeachers.find(t => t.name.toLowerCase().replace(/[^a-zA-Z0-9]/g, '') === cleanNameAlphaNum);
-          if (tAlphaName) return buildTeacherResult(tAlphaName);
+          if (!payloadClass || parsedType === "teacher") {
+            const tAlphaName = validTeachers.find(t => t.name.toLowerCase().replace(/[^a-zA-Z0-9]/g, '') === cleanNameAlphaNum);
+            if (tAlphaName) return buildTeacherResult(tAlphaName);
+          }
         }
 
         const stAlphaName = otherStaffList.find(st => st.name.toLowerCase().replace(/[^a-zA-Z0-9]/g, '') === cleanNameAlphaNum);
@@ -841,7 +886,49 @@ export default function QRScanner({
     const cleanName = (payloadName || "").trim().toLowerCase();
     const cleanIdAlphaNum = cleanId.replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
 
-    // 0. Dedicated Priority Resolution for Afsana Begum, Masuma Begum & Faridul Islam
+    // 0. Dedicated Priority Resolution for Nazmina Khatun (104-24), Afsana Begum, Masuma Begum & Faridul Islam
+    if (
+      cleanId === "104-24" ||
+      cleanIdAlphaNum === "10424" ||
+      (cleanName === "nazmina khatun" && !cleanName.includes("teacher"))
+    ) {
+      let matchStu: Student | undefined;
+      try {
+        const localStudents: Student[] = JSON.parse(localStorage.getItem('school_students_v1') || '[]');
+        matchStu =
+          localStudents.find(s => (s.id || '').trim().toLowerCase() === "104-24") ||
+          localStudents.find(s => (s.id || '').replace(/[^a-zA-Z0-9]/g, '').toLowerCase() === "10424") ||
+          localStudents.find(s => (s.roll || '').trim().toLowerCase() === "104-24") ||
+          localStudents.find(s => (s.name || '').trim().toLowerCase() === "nazmina khatun");
+      } catch (e) {}
+      if (!matchStu && cleanId) {
+        try {
+          const studentDoc = await getDoc(doc(db, 'students', cleanId));
+          if (studentDoc.exists()) {
+            matchStu = { id: studentDoc.id, ...studentDoc.data() } as Student;
+          }
+        } catch (e) {}
+      }
+      const resolvedStu = matchStu || {
+        id: "104-24",
+        name: payloadName ? payloadName.toUpperCase() : "NAZMINA KHATUN",
+        class: payloadClass || "Student",
+        section: "A",
+        roll: "104-24",
+        gender: "Female",
+        parentName: "-",
+        phone: "",
+        status: "Active",
+        avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=Nazmina"
+      };
+      return {
+        member: resolvedStu,
+        type: "student" as const,
+        classNameStr: `${(resolvedStu as any).class || 'Student'} - ${(resolvedStu as any).section || "A"}`,
+        photoUrl: (resolvedStu as any).avatar || (resolvedStu as any).photoUrl || `https://api.dicebear.com/7.x/avataaars/svg?seed=Nazmina`
+      };
+    }
+
     if (
       cleanId === "20-121" ||
       cleanIdAlphaNum === "20121" ||
@@ -1016,9 +1103,11 @@ export default function QRScanner({
         cleanId !== '23-084' && 
         cleanId !== '23-052' && 
         cleanId !== '20-121' && 
+        cleanId !== '104-24' && 
         cleanIdAlphaNum !== '23084' && 
         cleanIdAlphaNum !== '23052' && 
         cleanIdAlphaNum !== '20121' && 
+        cleanIdAlphaNum !== '10424' && 
         cleanName !== 'masuma begum' &&
         cleanName !== 'afsana begum'
       ) {
@@ -1026,10 +1115,13 @@ export default function QRScanner({
           const teacherDoc = await getDoc(doc(db, 'teachers', cleanId));
           if (teacherDoc.exists()) {
             const t = { id: teacherDoc.id, ...teacherDoc.data() } as any;
+            const tAlpha = (t.id || '').replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
             if (
               t.id !== '23-084' && 
               t.id !== '23-052' && 
               t.id !== '20-121' && 
+              t.id !== '104-24' && 
+              tAlpha !== '10424' && 
               t.name?.toLowerCase().trim() !== 'masuma begum' &&
               t.name?.toLowerCase().trim() !== 'afsana begum'
             ) {
@@ -1116,9 +1208,11 @@ export default function QRScanner({
       t.id !== '23-084' && 
       t.id !== '23-052' && 
       t.id !== '20-121' && 
+      t.id !== '104-24' && 
       (t.id || '').replace(/[^a-zA-Z0-9]/g, '') !== '23084' &&
       (t.id || '').replace(/[^a-zA-Z0-9]/g, '') !== '23052' &&
       (t.id || '').replace(/[^a-zA-Z0-9]/g, '') !== '20121' &&
+      (t.id || '').replace(/[^a-zA-Z0-9]/g, '') !== '10424' &&
       (t.name || '').toLowerCase().trim() !== 'masuma begum' &&
       (t.name || '').toLowerCase().trim() !== 'afsana begum'
     );

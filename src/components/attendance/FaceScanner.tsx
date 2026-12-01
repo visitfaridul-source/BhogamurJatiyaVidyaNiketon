@@ -377,9 +377,11 @@ export default function FaceScanner({
         t.id !== '23-084' && 
         t.id !== '23-052' && 
         t.id !== '20-121' && 
+        t.id !== '104-24' && 
         (t.id || '').replace(/[^a-zA-Z0-9]/g, '') !== '23084' &&
         (t.id || '').replace(/[^a-zA-Z0-9]/g, '') !== '23052' &&
         (t.id || '').replace(/[^a-zA-Z0-9]/g, '') !== '20121' &&
+        (t.id || '').replace(/[^a-zA-Z0-9]/g, '') !== '10424' &&
         (t.name || '').toLowerCase().trim() !== 'masuma begum' &&
         (t.name || '').toLowerCase().trim() !== 'afsana begum'
       );
@@ -588,9 +590,11 @@ export default function FaceScanner({
                 t.id !== '23-084' && 
                 t.id !== '23-052' && 
                 t.id !== '20-121' && 
+                t.id !== '104-24' && 
                 (t.id || '').replace(/[^a-zA-Z0-9]/g, '') !== '23084' &&
                 (t.id || '').replace(/[^a-zA-Z0-9]/g, '') !== '23052' &&
                 (t.id || '').replace(/[^a-zA-Z0-9]/g, '') !== '20121' &&
+                (t.id || '').replace(/[^a-zA-Z0-9]/g, '') !== '10424' &&
                 (t.name || '').toLowerCase().trim() !== 'masuma begum' &&
                 (t.name || '').toLowerCase().trim() !== 'afsana begum'
               );
