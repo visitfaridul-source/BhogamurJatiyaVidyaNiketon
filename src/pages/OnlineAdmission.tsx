@@ -101,6 +101,7 @@ const compressImageDataUrl = (source: HTMLImageElement | HTMLVideoElement, mirro
 interface VillageEntry {
   name: string;
   pin: string;
+  po?: string;
 }
 
 type AddressDirectory = Record<string, Record<string, Record<string, VillageEntry[]>>>;
@@ -111,138 +112,138 @@ const ADDRESS_DIRECTORY: AddressDirectory = {
   Assam: {
     Nagaon: {
       Samaguri: [
-        { name: 'Bhogamur', pin: '782140' },
-        { name: 'Samaguri', pin: '782140' },
-        { name: 'Ambagan', pin: '782120' },
-        { name: 'Bajiagaon', pin: '782140' },
-        { name: 'Barghat', pin: '782140' },
-        { name: 'Bherbheri', pin: '782140' },
-        { name: 'Bihdubi', pin: '782140' },
-        { name: 'Chapanalla', pin: '782135' },
-        { name: 'Gendhali', pin: '782140' },
-        { name: 'Hatipara', pin: '782140' },
-        { name: 'Konwaritol', pin: '782140' },
-        { name: 'Laokhowa', pin: '782120' },
-        { name: 'Mowamari', pin: '782140' },
-        { name: 'Niz-Bheleuguri', pin: '782140' },
-        { name: 'Pub-Salpara', pin: '782140' },
-        { name: 'Rangagarah', pin: '782140' },
-        { name: 'Singia Potani', pin: '782140' },
-        { name: 'Sonaibera', pin: '782140' },
-        { name: 'Teliagaon', pin: '782140' },
-        { name: 'Udmari', pin: '782140' },
+        { name: 'Bhogamur', pin: '782140', po: 'Samaguri' },
+        { name: 'Samaguri', pin: '782140', po: 'Samaguri' },
+        { name: 'Ambagan', pin: '782120', po: 'Ambagan' },
+        { name: 'Bajiagaon', pin: '782140', po: 'Bajiagaon' },
+        { name: 'Barghat', pin: '782140', po: 'Samaguri' },
+        { name: 'Bherbheri', pin: '782140', po: 'Samaguri' },
+        { name: 'Bihdubi', pin: '782140', po: 'Samaguri' },
+        { name: 'Chapanalla', pin: '782135', po: 'Chapanalla' },
+        { name: 'Gendhali', pin: '782140', po: 'Samaguri' },
+        { name: 'Hatipara', pin: '782140', po: 'Samaguri' },
+        { name: 'Konwaritol', pin: '782140', po: 'Samaguri' },
+        { name: 'Laokhowa', pin: '782120', po: 'Ambagan' },
+        { name: 'Mowamari', pin: '782140', po: 'Samaguri' },
+        { name: 'Niz-Bheleuguri', pin: '782140', po: 'Samaguri' },
+        { name: 'Pub-Salpara', pin: '782140', po: 'Samaguri' },
+        { name: 'Rangagarah', pin: '782140', po: 'Samaguri' },
+        { name: 'Singia Potani', pin: '782140', po: 'Samaguri' },
+        { name: 'Sonaibera', pin: '782140', po: 'Samaguri' },
+        { name: 'Teliagaon', pin: '782140', po: 'Samaguri' },
+        { name: 'Udmari', pin: '782140', po: 'Samaguri' },
       ],
       Rupahi: [
-        { name: 'Rupahi', pin: '782125' },
-        { name: 'Rupahihat', pin: '782125' },
-        { name: 'Fakali', pin: '782125' },
-        { name: 'Gereki', pin: '782125' },
-        { name: 'Hatipukhuri', pin: '782125' },
-        { name: 'Jaynagar', pin: '782125' },
-        { name: 'Jewmari', pin: '782125' },
-        { name: 'Kanchanpur', pin: '782125' },
-        { name: 'Kawaimari', pin: '782125' },
-        { name: 'Mairadhaj', pin: '782125' },
-        { name: 'Pachim Singimari', pin: '782125' },
-        { name: 'Putakhaiti', pin: '782125' },
-        { name: 'Saidoria', pin: '782125' },
-        { name: 'Tarabari', pin: '782125' },
+        { name: 'Rupahi', pin: '782125', po: 'Rupahi' },
+        { name: 'Rupahihat', pin: '782125', po: 'Rupahi' },
+        { name: 'Fakali', pin: '782125', po: 'Rupahi' },
+        { name: 'Gereki', pin: '782125', po: 'Rupahi' },
+        { name: 'Hatipukhuri', pin: '782125', po: 'Rupahi' },
+        { name: 'Jaynagar', pin: '782125', po: 'Rupahi' },
+        { name: 'Jewmari', pin: '782125', po: 'Rupahi' },
+        { name: 'Kanchanpur', pin: '782125', po: 'Rupahi' },
+        { name: 'Kawaimari', pin: '782125', po: 'Rupahi' },
+        { name: 'Mairadhaj', pin: '782125', po: 'Rupahi' },
+        { name: 'Pachim Singimari', pin: '782125', po: 'Rupahi' },
+        { name: 'Putakhaiti', pin: '782125', po: 'Rupahi' },
+        { name: 'Saidoria', pin: '782125', po: 'Rupahi' },
+        { name: 'Tarabari', pin: '782125', po: 'Rupahi' },
       ],
       'Nagaon Sadar': [
-        { name: 'Nagaon Town', pin: '782001' },
-        { name: 'Haibargaon', pin: '782002' },
-        { name: 'Amolapatty', pin: '782001' },
-        { name: 'Bebejia', pin: '782142' },
-        { name: 'Chakalaghat', pin: '782142' },
-        { name: 'Christianpatty', pin: '782001' },
-        { name: 'Daccapatty', pin: '782001' },
-        { name: 'Dimaruguri', pin: '782003' },
-        { name: 'Fauzdaripatty', pin: '782001' },
-        { name: 'Itachali', pin: '782003' },
-        { name: 'Kachalukhowa', pin: '782002' },
-        { name: 'Khutikatia', pin: '782002' },
-        { name: 'Nonoi', pin: '782101' },
-        { name: 'Panigaon', pin: '782001' },
-        { name: 'Puranigudam', pin: '782141' },
-        { name: 'Senchowa', pin: '782002' },
-        { name: 'Uriagaon', pin: '782003' },
+        { name: 'Nagaon Town', pin: '782001', po: 'Nagaon' },
+        { name: 'Haibargaon', pin: '782002', po: 'Haibargaon' },
+        { name: 'Amolapatty', pin: '782001', po: 'Nagaon' },
+        { name: 'Bebejia', pin: '782142', po: 'Bebejia' },
+        { name: 'Chakalaghat', pin: '782142', po: 'Bebejia' },
+        { name: 'Christianpatty', pin: '782001', po: 'Nagaon' },
+        { name: 'Daccapatty', pin: '782001', po: 'Nagaon' },
+        { name: 'Dimaruguri', pin: '782003', po: 'Itachali' },
+        { name: 'Fauzdaripatty', pin: '782001', po: 'Nagaon' },
+        { name: 'Itachali', pin: '782003', po: 'Itachali' },
+        { name: 'Kachalukhowa', pin: '782002', po: 'Haibargaon' },
+        { name: 'Khutikatia', pin: '782002', po: 'Haibargaon' },
+        { name: 'Nonoi', pin: '782101', po: 'Nonoi' },
+        { name: 'Panigaon', pin: '782001', po: 'Nagaon' },
+        { name: 'Puranigudam', pin: '782141', po: 'Puranigudam' },
+        { name: 'Senchowa', pin: '782002', po: 'Haibargaon' },
+        { name: 'Uriagaon', pin: '782003', po: 'Itachali' },
       ],
       Dhing: [
-        { name: 'Dhing', pin: '782123' },
-        { name: 'Ahotguri', pin: '782123' },
-        { name: 'Alitangani', pin: '782124' },
-        { name: 'Balisatra', pin: '782122' },
-        { name: 'Batadrava', pin: '782122' },
-        { name: 'Bhurbandha', pin: '782123' },
-        { name: 'Bordowa', pin: '782122' },
-        { name: 'Doomdoomia', pin: '782122' },
-        { name: 'Juria', pin: '782124' },
-        { name: 'Kadomoni', pin: '782122' },
-        { name: 'Niz-Dhing', pin: '782123' },
-        { name: 'Rampur Satra', pin: '782122' },
-        { name: 'Rowmari', pin: '782123' },
-        { name: 'Tukutuki', pin: '782124' },
+        { name: 'Dhing', pin: '782123', po: 'Dhing' },
+        { name: 'Ahotguri', pin: '782123', po: 'Dhing' },
+        { name: 'Alitangani', pin: '782124', po: 'Juria' },
+        { name: 'Balisatra', pin: '782122', po: 'Batadrava' },
+        { name: 'Batadrava', pin: '782122', po: 'Batadrava' },
+        { name: 'Bhurbandha', pin: '782123', po: 'Dhing' },
+        { name: 'Bordowa', pin: '782122', po: 'Batadrava' },
+        { name: 'Doomdoomia', pin: '782122', po: 'Batadrava' },
+        { name: 'Juria', pin: '782124', po: 'Juria' },
+        { name: 'Kadomoni', pin: '782122', po: 'Batadrava' },
+        { name: 'Niz-Dhing', pin: '782123', po: 'Dhing' },
+        { name: 'Rampur Satra', pin: '782122', po: 'Batadrava' },
+        { name: 'Rowmari', pin: '782123', po: 'Dhing' },
+        { name: 'Tukutuki', pin: '782124', po: 'Juria' },
       ],
       Kaliabor: [
-        { name: 'Kaliabor', pin: '782137' },
-        { name: 'Borbali', pin: '782137' },
-        { name: 'Burhapahar', pin: '782136' },
-        { name: 'Deopani', pin: '782136' },
-        { name: 'Hatbor', pin: '782136' },
-        { name: 'Jakhalabandha', pin: '782136' },
-        { name: 'Kuthari', pin: '782136' },
-        { name: 'Kuwaritol', pin: '782137' },
-        { name: 'Missamari', pin: '782138' },
-        { name: 'Salna', pin: '782139' },
-        { name: 'Seconee', pin: '782136' },
-        { name: 'Silghat', pin: '782143' },
-        { name: 'Sonaigaon', pin: '782137' },
-        { name: 'Uluani', pin: '782137' },
+        { name: 'Kaliabor', pin: '782137', po: 'Kaliabor' },
+        { name: 'Borbali', pin: '782137', po: 'Kaliabor' },
+        { name: 'Burhapahar', pin: '782136', po: 'Jakhalabandha' },
+        { name: 'Deopani', pin: '782136', po: 'Jakhalabandha' },
+        { name: 'Hatbor', pin: '782136', po: 'Hatbor' },
+        { name: 'Jakhalabandha', pin: '782136', po: 'Jakhalabandha' },
+        { name: 'Kuthari', pin: '782136', po: 'Kuthari' },
+        { name: 'Kuwaritol', pin: '782137', po: 'Kuwaritol' },
+        { name: 'Missamari', pin: '782138', po: 'Missamari' },
+        { name: 'Salna', pin: '782139', po: 'Salna' },
+        { name: 'Seconee', pin: '782136', po: 'Jakhalabandha' },
+        { name: 'Silghat', pin: '782143', po: 'Silghat' },
+        { name: 'Sonaigaon', pin: '782137', po: 'Kaliabor' },
+        { name: 'Uluani', pin: '782137', po: 'Kaliabor' },
       ],
       Raha: [
-        { name: 'Raha', pin: '782103' },
-        { name: 'Amsoi', pin: '782103' },
-        { name: 'Baghara', pin: '782103' },
-        { name: 'Barapujia', pin: '782103' },
-        { name: 'Bheleuguri', pin: '782103' },
-        { name: 'Chaparmukh', pin: '782425' },
-        { name: 'Dighaliati', pin: '782103' },
-        { name: 'Jajari', pin: '782142' },
-        { name: 'Jongal Balahu', pin: '782103' },
-        { name: 'Phulaguri', pin: '782103' },
-        { name: 'Saranigaon', pin: '782103' },
+        { name: 'Raha', pin: '782103', po: 'Raha' },
+        { name: 'Amsoi', pin: '782103', po: 'Raha' },
+        { name: 'Baghara', pin: '782103', po: 'Raha' },
+        { name: 'Barapujia', pin: '782103', po: 'Barapujia' },
+        { name: 'Bheleuguri', pin: '782103', po: 'Raha' },
+        { name: 'Chaparmukh', pin: '782425', po: 'Chaparmukh' },
+        { name: 'Dighaliati', pin: '782103', po: 'Raha' },
+        { name: 'Jajari', pin: '782142', po: 'Jajari' },
+        { name: 'Jongal Balahu', pin: '782103', po: 'Raha' },
+        { name: 'Phulaguri', pin: '782103', po: 'Phulaguri' },
+        { name: 'Saranigaon', pin: '782103', po: 'Raha' },
       ],
       Kampur: [
-        { name: 'Kampur', pin: '782426' },
-        { name: 'Jamunamukh', pin: '782428' },
-        { name: 'Kachua', pin: '782426' },
-        { name: 'Kathiatoli', pin: '782427' },
-        { name: 'Lutumari', pin: '782426' },
-        { name: 'Madhavpara', pin: '782426' },
-        { name: 'Patiapam', pin: '782426' },
-        { name: 'Rengbeng', pin: '782427' },
-        { name: 'Singimari', pin: '782426' },
-        { name: 'Tetelisara', pin: '782426' },
+        { name: 'Kampur', pin: '782426', po: 'Kampur' },
+        { name: 'Jamunamukh', pin: '782428', po: 'Jamunamukh' },
+        { name: 'Kachua', pin: '782426', po: 'Kampur' },
+        { name: 'Kathiatoli', pin: '782427', po: 'Kathiatoli' },
+        { name: 'Lutumari', pin: '782426', po: 'Kampur' },
+        { name: 'Madhavpara', pin: '782426', po: 'Kampur' },
+        { name: 'Patiapam', pin: '782426', po: 'Kampur' },
+        { name: 'Rengbeng', pin: '782427', po: 'Kathiatoli' },
+        { name: 'Singimari', pin: '782426', po: 'Kampur' },
+        { name: 'Tetelisara', pin: '782426', po: 'Kampur' },
       ],
     },
     Hojai: {
       Hojai: [
-        { name: 'Hojai Town', pin: '782435' },
-        { name: 'Jugijan', pin: '782429' },
-        { name: 'Nilbagan', pin: '782445' },
-        { name: 'Radhanagar', pin: '782435' },
+        { name: 'Hojai Town', pin: '782435', po: 'Hojai' },
+        { name: 'Jugijan', pin: '782429', po: 'Jugijan' },
+        { name: 'Nilbagan', pin: '782445', po: 'Nilbagan' },
+        { name: 'Radhanagar', pin: '782435', po: 'Hojai' },
       ],
       Doboka: [
-        { name: 'Doboka', pin: '782440' },
-        { name: 'Murajhar', pin: '782439' },
-        { name: 'Changjurai', pin: '782440' },
-        { name: 'Dighaljar', pin: '782440' },
+        { name: 'Doboka', pin: '782440', po: 'Doboka' },
+        { name: 'Murajhar', pin: '782439', po: 'Murajhar' },
+        { name: 'Changjurai', pin: '782440', po: 'Doboka' },
+        { name: 'Dighaljar', pin: '782440', po: 'Doboka' },
       ],
       Lanka: [
-        { name: 'Lanka', pin: '782446' },
-        { name: 'Lumding', pin: '782447' },
-        { name: 'Kaki', pin: '782446' },
-        { name: 'Udalbari', pin: '782446' },
+        { name: 'Lanka', pin: '782446', po: 'Lanka' },
+        { name: 'Lumding', pin: '782447', po: 'Lumding' },
+        { name: 'Kaki', pin: '782446', po: 'Lanka' },
+        { name: 'Udalbari', pin: '782446', po: 'Lanka' },
       ],
     },
     Morigaon: {
@@ -659,6 +660,7 @@ export default function OnlineAdmission() {
   const [customSubDistrict, setCustomSubDistrict] = useState('');
   const [selectedVillage, setSelectedVillage] = useState('');
   const [customVillage, setCustomVillage] = useState('');
+  const [postOffice, setPostOffice] = useState('');
   const [pinCode, setPinCode] = useState('');
 
   // Student Photo Capture & Upload states
@@ -702,6 +704,7 @@ export default function OnlineAdmission() {
 
   const formattedAddress = [
     resolvedVillage,
+    postOffice.trim() ? `P.O. ${postOffice.trim()}` : '',
     resolvedSubDistrict,
     resolvedDistrict,
     selectedState,
@@ -717,6 +720,7 @@ export default function OnlineAdmission() {
     setCustomSubDistrict('');
     setSelectedVillage('');
     setCustomVillage('');
+    setPostOffice('');
     setPinCode('');
   };
 
@@ -727,6 +731,7 @@ export default function OnlineAdmission() {
     setCustomSubDistrict('');
     setSelectedVillage(value === OTHER_OPTION ? OTHER_OPTION : '');
     setCustomVillage('');
+    setPostOffice('');
     setPinCode('');
   };
 
@@ -735,6 +740,7 @@ export default function OnlineAdmission() {
     setCustomSubDistrict('');
     setSelectedVillage(value === OTHER_OPTION ? OTHER_OPTION : '');
     setCustomVillage('');
+    setPostOffice('');
     setPinCode('');
   };
 
@@ -742,10 +748,12 @@ export default function OnlineAdmission() {
     setSelectedVillage(value);
     setCustomVillage('');
     if (!value || value === OTHER_OPTION) {
+      setPostOffice('');
       setPinCode('');
       return;
     }
     const matched = availableVillages.find((v) => v.name === value);
+    setPostOffice(matched ? matched.po || matched.name : '');
     setPinCode(matched ? matched.pin : '');
   };
 
@@ -1343,7 +1351,7 @@ export default function OnlineAdmission() {
                           Residential Address *
                         </label>
                         <p className="text-[11px] font-medium text-indigo-700">
-                          Select State → District → Sub-District → Village (PIN fills automatically)
+                          Select State → District → Sub-District → Village (Post Office & PIN fill automatically)
                         </p>
                       </div>
                     </div>
@@ -1480,7 +1488,7 @@ export default function OnlineAdmission() {
 
                     {/* 4. Village */}
                     <div
-                      className={`sm:col-span-2 lg:col-span-2 rounded-lg border p-2.5 transition-colors ${
+                      className={`rounded-lg border p-2.5 transition-colors ${
                         selectedSubDistrict
                           ? 'bg-emerald-100/75 border-emerald-300'
                           : 'bg-emerald-50/50 border-emerald-200/80 opacity-80'
@@ -1536,7 +1544,42 @@ export default function OnlineAdmission() {
                       )}
                     </div>
 
-                    {/* 5. PIN Code (Auto-filled) */}
+                    {/* 5. Post Office (Auto-filled) */}
+                    <div
+                      className={`rounded-lg border p-2.5 transition-colors ${
+                        postOffice
+                          ? 'bg-violet-100/80 border-violet-400'
+                          : 'bg-violet-50/70 border-violet-200'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between mb-1.5">
+                        <label className="flex items-center gap-1.5 text-xs font-bold text-violet-900">
+                          <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-violet-600 text-white text-[10px]">
+                            5
+                          </span>
+                          Post Office *
+                        </label>
+                        {isPinAutoFilled && postOffice && (
+                          <span className="text-[10px] font-bold uppercase tracking-wide text-violet-900 bg-violet-200/80 px-1.5 py-0.5 rounded">
+                            Auto-filled
+                          </span>
+                        )}
+                      </div>
+                      <input
+                        type="text"
+                        value={postOffice}
+                        onChange={(e) => setPostOffice(e.target.value)}
+                        placeholder={isPinAutoFilled ? '' : 'Auto-fills on Village'}
+                        className={`w-full px-2.5 py-2 border rounded-lg outline-none text-sm font-semibold ${
+                          isPinAutoFilled
+                            ? 'bg-violet-50 border-violet-400 text-violet-950 focus:ring-2 focus:ring-violet-500/25 focus:border-violet-600'
+                            : 'bg-white border-violet-300 text-violet-950 focus:ring-2 focus:ring-violet-500/25 focus:border-violet-600'
+                        }`}
+                        required
+                      />
+                    </div>
+
+                    {/* 6. PIN Code (Auto-filled) */}
                     <div
                       className={`rounded-lg border p-2.5 transition-colors ${
                         pinCode
@@ -1547,7 +1590,7 @@ export default function OnlineAdmission() {
                       <div className="flex items-center justify-between mb-1.5">
                         <label className="flex items-center gap-1.5 text-xs font-bold text-amber-900">
                           <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-amber-600 text-white text-[10px]">
-                            5
+                            6
                           </span>
                           PIN Code *
                         </label>
