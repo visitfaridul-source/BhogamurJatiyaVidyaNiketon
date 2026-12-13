@@ -72,7 +72,7 @@ export default function LandingPage() {
                   <BookOpen className="w-4 h-4 sm:w-5 sm:h-5" />
                 </div>
               )}
-              <span className="text-white font-bold tracking-tight hidden md:block drop-shadow-md text-sm lg:text-base">
+              <span className="text-white font-bold tracking-tight hidden md:block drop-shadow-md text-sm lg:text-base whitespace-nowrap">
                 {settings.schoolName || "Bhogamur Jatiya Vidya Niketon"}
               </span>
             </div>
@@ -161,17 +161,17 @@ export default function LandingPage() {
           )}
         </div>
         
-        <div className="max-w-6xl mx-auto relative z-10 w-full mt-4 lg:mt-6 flex flex-col lg:flex-row items-center justify-between gap-8 lg:gap-12 px-2 sm:px-6">
+        <div className="max-w-7xl mx-auto relative z-10 w-full mt-4 lg:mt-6 flex flex-col lg:flex-row items-center justify-between gap-6 lg:gap-10 px-2 sm:px-6">
           
           {/* Left Side: Hero Content (No background behind Assamese title) */}
           <motion.div 
             initial={{ opacity: 0, x: -25 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ duration: 0.6 }}
-            className="w-full lg:w-3/5 flex flex-col items-center lg:items-start text-center lg:text-left relative z-50"
+            className="w-full lg:w-[66%] flex flex-col items-center lg:items-start text-center lg:text-left relative z-50"
           >
             <h1 
-              className="text-3xl sm:text-4xl md:text-5xl lg:text-5xl xl:text-6xl font-tiro font-bold tracking-tight leading-[1.35] bg-gradient-to-r from-amber-300 via-white to-cyan-300 bg-clip-text text-transparent py-2 antialiased select-none"
+              className="text-[clamp(1.1rem,4.8vw,1.875rem)] sm:text-3xl md:text-4xl lg:text-[2.25rem] xl:text-[2.75rem] font-tiro font-bold tracking-tight leading-[1.35] whitespace-nowrap bg-gradient-to-r from-amber-300 via-white to-cyan-300 bg-clip-text text-transparent py-2 antialiased select-none"
             >
               {settings.heroHeadline}
             </h1>
@@ -211,7 +211,7 @@ export default function LandingPage() {
             initial={{ opacity: 0, scale: 0.92 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ duration: 0.6, delay: 0.15 }}
-            className="w-full lg:w-2/5 flex items-center justify-center relative z-30"
+            className="w-full lg:w-[34%] flex items-center justify-center relative z-30"
           >
             {settings.logoUrl ? (
               <img
@@ -442,7 +442,7 @@ export default function LandingPage() {
                      <BookOpen className="w-5 h-5" />
                    </div>
                 )}
-                <span className="text-xl font-bold text-white tracking-tight">{settings.schoolName}</span>
+                <span className="text-sm xl:text-[15px] font-bold text-white tracking-tight whitespace-nowrap">{settings.schoolName}</span>
               </div>
               <p className="text-sm mb-6 max-w-xs font-tiro text-slate-300 italic">{settings.aboutText}</p>
               <div className="flex gap-4">
