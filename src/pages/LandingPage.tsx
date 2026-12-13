@@ -161,18 +161,18 @@ export default function LandingPage() {
           )}
         </div>
         
-        <div className="max-w-[1400px] mx-auto relative z-10 w-full mt-4 lg:mt-6 flex flex-col lg:flex-row items-center gap-6 lg:gap-6 px-2 sm:px-6">
+        <div className="max-w-4xl mx-auto relative z-10 w-full mt-4 lg:mt-6 flex flex-col items-center px-2 sm:px-6">
           
-          {/* Left Column: Content */}
+          {/* Hero Content */}
           <motion.div 
-            initial={{ opacity: 0, x: -30 }}
-            animate={{ opacity: 1, x: 0 }}
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6 }}
-            className="w-full lg:w-1/2 flex flex-col items-center lg:items-start text-center lg:text-left relative z-50"
+            className="w-full flex flex-col items-center text-center relative z-50"
           >
             {/* Premium Interactive School Title Plate with Moving Neon Border */}
-            <div className="relative p-[3px] rounded-[2rem] overflow-hidden shadow-2xl flex items-center justify-center w-full max-w-full group mb-5 lg:mb-6 mt-1 select-none">
-              {/* Spinning Neon Aura Borders precisely like Principal/Staff cards */}
+            <div className="relative p-[3px] rounded-[2rem] overflow-hidden shadow-2xl flex items-center justify-center w-full max-w-3xl group mb-5 lg:mb-6 mt-1 select-none">
+              {/* Spinning Neon Aura Borders */}
               <div className="absolute inset-[-300%] bg-[conic-gradient(from_0deg,transparent_0_340deg,#3b82f6_360deg)] animate-[spin_5s_linear_infinite]" />
               <div className="absolute inset-[-300%] bg-[conic-gradient(from_180deg,transparent_0_340deg,#e879f9_360deg)] animate-[spin_5s_linear_infinite]" />
               
@@ -188,12 +188,12 @@ export default function LandingPage() {
               </div>
             </div>
             
-            <p className="text-slate-200 text-sm sm:text-base md:text-xl font-tiro font-bold mt-3 lg:mt-4 max-w-xl mx-auto lg:mx-0 leading-relaxed border-l-4 border-green-500 pl-4 py-1.5 bg-gradient-to-r from-green-500/10 to-transparent">
+            <p className="text-slate-200 text-sm sm:text-base md:text-xl font-tiro font-bold mt-3 lg:mt-4 max-w-2xl mx-auto leading-relaxed border-l-4 border-green-500 pl-4 py-1.5 bg-gradient-to-r from-green-500/10 to-transparent text-left">
                {settings.aboutText || "য’ত সপোনৰ আৰম্ভণি হয় আৰু ভৱিষ্যত উজলি উঠে।"}
             </p>
             
             {/* Call to Action Buttons */}
-            <div className="flex flex-row flex-wrap items-center justify-center lg:justify-start gap-3 mt-6 lg:mt-8 w-full">
+            <div className="flex flex-row flex-wrap items-center justify-center gap-3 mt-6 lg:mt-8 w-full">
               <button 
                 onClick={() => navigate('/courses')}
                 className="flex items-center justify-center gap-2 bg-white text-slate-900 font-bold text-sm sm:text-base px-6 py-3 rounded-full shadow-lg hover:shadow-xl transition-all duration-300 hover:-translate-y-0.5 active:scale-95 whitespace-nowrap"
@@ -215,211 +215,6 @@ export default function LandingPage() {
                 <PlayCircle className="w-4.5 h-4.5" />
                 Watch Tour
               </button>
-            </div>
-
-            {/* Principal & Vice Principal Quick Cards for Mobile/Tablet (Visible on < xl) */}
-            <div className="flex xl:hidden flex-wrap items-center justify-center lg:justify-start gap-4 mt-8 w-full border-t border-white/10 pt-6">
-              {/* Principal Card */}
-              <div 
-                onClick={() => navigate('/prospectus')}
-                className="group flex items-center gap-3 bg-slate-900/60 backdrop-blur-md p-3 rounded-2xl border border-white/10 hover:border-amber-400/30 cursor-pointer active:scale-95 transition-all w-[240px] max-w-full text-left"
-              >
-                <div className="relative w-14 h-14 rounded-2xl overflow-hidden bg-slate-950 p-[2px] shrink-0 flex items-center justify-center">
-                  {/* Neon Gradient Spinners */}
-                  <div className="absolute inset-[-100%] bg-[conic-gradient(from_0deg,transparent_0_340deg,#3b82f6_360deg)] animate-[spin_4s_linear_infinite]" />
-                  <div className="absolute inset-[-100%] bg-[conic-gradient(from_180deg,transparent_0_340deg,#e879f9_360deg)] animate-[spin_4s_linear_infinite]" />
-                  
-                  <div className="relative h-full w-full rounded-[calc(1rem-1px)] overflow-hidden bg-slate-940 flex items-center justify-center isolate">
-                    <img 
-                      src={settings.principalHeroImage || settings.principalImageUrl || "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&q=80&w=200"} 
-                      referrerPolicy="no-referrer"
-                      className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" 
-                      alt="Principal" 
-                    />
-                    {/* Sleek diagonal glass flash sweep scan effect */}
-                    <div className="absolute inset-y-0 left-0 w-1/2 h-full bg-gradient-to-r from-transparent via-white/20 to-transparent pointer-events-none group-hover:animate-[shimmer_1s_ease-in-out] z-20" />
-                  </div>
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-[10.5px] font-bold text-amber-300 tracking-wider uppercase leading-none">Principal</p>
-                  <p className="text-xs font-black text-white/95 truncate leading-snug mt-1">{settings.principalHeroName || settings.principalName || "Dr. S. K. Sharma"}</p>
-                  <p className="text-[10px] text-white/60 font-bold flex items-center gap-1 mt-0.5">
-                    Prospectus PDF <Download className="w-3 h-3 text-amber-300" />
-                  </p>
-                </div>
-              </div>
-
-              {/* Vice Principal Card */}
-              <div 
-                onClick={() => navigate('/video')}
-                className="group flex items-center gap-3 bg-slate-900/60 backdrop-blur-md p-3 rounded-2xl border border-white/10 hover:border-blue-400/30 cursor-pointer active:scale-95 transition-all w-[240px] max-w-full text-left"
-              >
-                <div className="relative w-14 h-14 rounded-2xl overflow-hidden bg-slate-950 p-[2px] shrink-0 flex items-center justify-center">
-                  {/* Neon Gradient Spinners */}
-                  <div className="absolute inset-[-100%] bg-[conic-gradient(from_0deg,transparent_0_340deg,#3b82f6_360deg)] animate-[spin_4s_linear_infinite]" />
-                  <div className="absolute inset-[-100%] bg-[conic-gradient(from_180deg,transparent_0_340deg,#f43f5e_360deg)] animate-[spin_4s_linear_infinite]" />
-                  
-                  <div className="relative h-full w-full rounded-[calc(1rem-1px)] overflow-hidden bg-slate-940 flex items-center justify-center isolate">
-                    <img 
-                      src={settings.vicePrincipalHeroImage || "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&q=80&w=200"} 
-                      referrerPolicy="no-referrer"
-                      className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" 
-                      alt="Vice Principal" 
-                    />
-                    {/* Sleek diagonal glass flash sweep scan effect */}
-                    <div className="absolute inset-y-0 left-0 w-1/2 h-full bg-gradient-to-r from-transparent via-white/20 to-transparent pointer-events-none group-hover:animate-[shimmer_1s_ease-in-out] z-20" />
-                  </div>
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-[10.5px] font-bold text-blue-300 tracking-wider uppercase leading-none">Vice Principal</p>
-                  <p className="text-xs font-black text-white/95 truncate leading-snug mt-1">{settings.vicePrincipalHeroName || "Pranjal Dutta"}</p>
-                  <p className="text-[10px] text-white/60 font-bold flex items-center gap-1 mt-0.5">
-                    Watch Video Tour <PlayCircle className="w-3 h-3 text-blue-300" />
-                  </p>
-                </div>
-              </div>
-            </div>
-
-          </motion.div>
-
-          {/* Right Column: Hero Visuals / Gallery Grid */}
-          <motion.div 
-            initial={{ opacity: 0, x: 30 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ duration: 0.6, delay: 0.2 }}
-            className="w-full lg:w-1/2 flex flex-col items-center justify-center relative mt-16 lg:mt-0"
-          >
-            {/* Glowing Gallery Grid Section with Side Buttons integrated for desktop */}
-            <div className="flex flex-row items-center justify-center gap-4 xl:gap-8 w-full z-10 relative">
-              
-              {/* Left Button (Desktop) - Principal with Prospectus info */}
-              <div className="hidden xl:flex flex-col items-center justify-center shrink-0 -mr-6 z-20">
-                <div 
-                  onClick={() => navigate('/prospectus')} 
-                  className="group flex flex-col items-center justify-center gap-2.5 bg-slate-900/80 backdrop-blur-md hover:bg-slate-900/95 text-white p-4 rounded-[2rem] transition-all duration-500 shadow-2xl border border-white/15 hover:-translate-x-2 hover:border-amber-400/30 cursor-pointer w-[130px] text-center"
-                >
-                   <div className="relative w-16 h-16 rounded-2xl overflow-hidden bg-slate-950 p-[2px] shadow-lg flex items-center justify-center group-hover:scale-105 transition-transform duration-500">
-                      {/* Neon Gradient Spinners */}
-                      <div className="absolute inset-[-100%] bg-[conic-gradient(from_0deg,transparent_0_340deg,#3b82f6_360deg)] animate-[spin_4s_linear_infinite]" />
-                      <div className="absolute inset-[-100%] bg-[conic-gradient(from_180deg,transparent_0_340deg,#e879f9_360deg)] animate-[spin_4s_linear_infinite]" />
-                      
-                      <div className="relative h-full w-full rounded-[calc(1rem-1px)] overflow-hidden bg-slate-940 flex items-center justify-center isolate">
-                        <img 
-                          src={settings.principalHeroImage || settings.principalImageUrl || "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&q=80&w=300"} 
-                          referrerPolicy="no-referrer"
-                          className="w-full h-full object-cover transition-transform duration-500" 
-                          alt="Principal" 
-                        />
-                        <div className="absolute inset-y-0 left-0 w-1/2 h-full bg-gradient-to-r from-transparent via-white/20 to-transparent pointer-events-none group-hover:animate-[shimmer_1s_ease-in-out] z-20" />
-                      </div>
-                   </div>
-                   <div className="flex flex-col gap-0.5">
-                      <span className="text-[10px] font-bold text-amber-300 tracking-wide uppercase">Principal</span>
-                      <span className="text-[11px] font-black text-white/95 truncate max-w-[105px] leading-tight block">{settings.principalHeroName || settings.principalName || "Dr. S. K. Sharma"}</span>
-                   </div>
-                   <div className="w-9 h-9 rounded-full bg-white/10 flex items-center justify-center group-hover:bg-amber-400 group-hover:text-slate-900 text-amber-300 transition-all duration-300 shadow-inner">
-                      <Download className="w-4 h-4" />
-                    </div>
-                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-white/80 group-hover:text-amber-300 transition-colors">Prospectus</span>
-                 </div>
-               </div>
-
-              {/* Elegant Gallery Container */}
-              <div className="relative w-full max-w-[600px] mx-auto z-10">
-                {/* Soft Glassy Outline Backdrop */}
-                <div className="absolute inset-[-10px] sm:inset-[-20px] rounded-[2rem] sm:rounded-[3rem] bg-white/5 backdrop-blur-xl border border-white/10 shadow-2xl -z-10" />
-                
-                <div className="w-full grid grid-cols-2 lg:grid-cols-2 gap-3 sm:gap-4 lg:gap-5 items-center justify-center p-2 sm:p-4">
-                  {settings.heroGalleryImages?.slice(0,4).map((img, idx) => {
-                    if (idx === 2) {
-                      return (
-                         <div 
-                           key={idx} 
-                           className="relative group rounded-2xl overflow-hidden aspect-[4/3] cursor-pointer shadow-lg hover:shadow-2xl transition-all duration-500 transform hover:-translate-y-2 border border-blue-400/30 bg-gradient-to-br from-blue-900 to-slate-900 text-white flex flex-col items-center justify-center p-4 hover:shadow-blue-900/50"
-                           onClick={() => navigate('/principal-message')}
-                         >
-                           <MessageCircle className="w-8 h-8 sm:w-10 sm:h-10 text-blue-400 mb-2 sm:mb-3 opacity-80 group-hover:scale-110 transition-transform duration-500" />
-                           <div className="font-tiro font-bold text-center text-sm sm:text-base lg:text-lg text-blue-50 leading-tight mb-1 group-hover:text-white transition-colors">
-                             Principal's Message
-                           </div>
-                           <div className="text-[10px] sm:text-xs text-blue-200/70 text-center line-clamp-2 mt-1">
-                             A vision for tomorrow's leaders. Read our principal's welcome note.
-                           </div>
-                           <div className="absolute inset-0 bg-blue-500/0 group-hover:bg-blue-500/10 transition-colors duration-500"></div>
-                           <div className="absolute inset-x-0 bottom-0 top-1/2 bg-gradient-to-t from-slate-900/90 via-slate-900/40 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-end justify-center pb-4">
-                              <span className="text-white text-[10px] sm:text-xs font-bold tracking-widest uppercase flex items-center gap-1 group-hover:-translate-y-1 transition-transform duration-300">
-                                Read Now <ArrowRight className="w-3 h-3 ml-1" />
-                              </span>
-                           </div>
-                         </div>
-                      );
-                    }
-                    return (
-                      <div 
-                        key={idx} 
-                        className={cn(
-                           "relative group rounded-2xl overflow-hidden aspect-[4/3] cursor-pointer shadow-lg hover:shadow-2xl transition-all duration-500 transform hover:-translate-y-2 border border-white/15",
-                           idx === 0 || idx === 3 ? "scale-95" : "scale-100",
-                           idx === 0 ? "origin-top-right" : idx === 3 ? "origin-bottom-left" : ""
-                        )}
-                        onClick={() => setSelectedImage(img)}
-                      >
-                         <div className="relative h-full w-full bg-slate-800 flex items-center justify-center overflow-hidden">
-                           <img src={img} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700 ease-in-out" alt={`Hero ${idx + 1}`} />
-                           <div className="absolute inset-0 bg-slate-900/0 group-hover:bg-slate-900/40 transition-colors duration-500 flex items-center justify-center">
-                              <span className="text-white text-xs font-bold tracking-widest uppercase opacity-0 group-hover:opacity-100 transition-all duration-500 backdrop-blur-md px-4 py-2 rounded-full border border-white/30 transform translate-y-4 group-hover:translate-y-0">Expand</span>
-                           </div>
-                         </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Right Button (Desktop) - Vice Principal with Watch Video info */}
-              <div className="hidden xl:flex flex-col items-center justify-center shrink-0 -ml-6 z-20">
-                 <div 
-                   onClick={() => navigate('/video')} 
-                   className="group flex flex-col items-center justify-center gap-2.5 bg-slate-900/80 backdrop-blur-md hover:bg-slate-900/95 text-white p-4 rounded-[2rem] transition-all duration-500 shadow-2xl border border-white/15 hover:translate-x-2 hover:border-blue-400/30 cursor-pointer w-[130px] text-center"
-                 >
-                   <div className="relative w-16 h-16 rounded-2xl overflow-hidden bg-slate-950 p-[2px] shadow-lg flex items-center justify-center group-hover:scale-105 transition-transform duration-500 mx-auto">
-                      {/* Neon Gradient Spinners */}
-                      <div className="absolute inset-[-100%] bg-[conic-gradient(from_0deg,transparent_0_340deg,#3b82f6_360deg)] animate-[spin_4s_linear_infinite]" />
-                      <div className="absolute inset-[-100%] bg-[conic-gradient(from_180deg,transparent_0_340deg,#f43f5e_360deg)] animate-[spin_4s_linear_infinite]" />
-                      
-                      <div className="relative h-full w-full rounded-[calc(1rem-1px)] overflow-hidden bg-slate-940 flex items-center justify-center isolate">
-                        <img 
-                          src={settings.vicePrincipalHeroImage || "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&q=80&w=300"} 
-                          referrerPolicy="no-referrer"
-                          className="w-full h-full object-cover transition-transform duration-500" 
-                          alt="Vice Principal" 
-                        />
-                        <div className="absolute inset-y-0 left-0 w-1/2 h-full bg-gradient-to-r from-transparent via-white/20 to-transparent pointer-events-none group-hover:animate-[shimmer_1s_ease-in-out] z-20" />
-                      </div>
-                   </div>
-                   <div className="flex flex-col gap-0.5">
-                      <span className="text-[10px] font-bold text-blue-300 tracking-wide uppercase leading-tight">Vice Principal</span>
-                      <span className="text-[11px] font-black text-white/95 truncate max-w-[105px] leading-tight block">{settings.vicePrincipalHeroName || "Pranjal Dutta"}</span>
-                   </div>
-                   <div className="w-9 h-9 rounded-full bg-white/10 flex items-center justify-center group-hover:bg-blue-400 group-hover:text-slate-900 text-blue-300 transition-all duration-300 shadow-inner mx-auto">
-                      <PlayCircle className="w-4 h-4" />
-                   </div>
-                   <span className="text-[10px] font-extrabold uppercase tracking-wider text-white/80 group-hover:text-blue-300 transition-colors">Watch Tour</span>
-                 </div>
-              </div>
-
-            </div>
-
-            {/* Disabled Old Button */}
-            <div className="hidden">
-              <div className="hidden xl:flex flex-col items-center justify-center shrink-0 -ml-6 z-20">
-                 <button onClick={() => navigate('/video')} className="group flex flex-col items-center justify-center gap-3 bg-white/10 backdrop-blur-md hover:bg-white/20 text-white p-5 rounded-3xl transition-all duration-500 shadow-2xl border border-white/20 hover:translate-x-2">
-                   <div className="w-12 h-12 rounded-full bg-slate-900/40 flex items-center justify-center group-hover:bg-slate-900/60 transition-colors shadow-inner">
-                      <PlayCircle className="w-5 h-5 text-white" />
-                   </div>
-                   <span className="text-xs font-bold uppercase tracking-widest max-w-[100px] text-center leading-tight text-white/90">Watch Video Tour</span>
-                </button>
-              </div>
             </div>
           </motion.div>
         </div>
