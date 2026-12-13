@@ -134,3 +134,31 @@ export function compressImage(base64Str: string, maxWidth = 800, maxHeight = 800
   });
 }
 
+export function parseAdmissionDateTimestamp(dateVal?: string): number {
+  if (!dateVal) return 0;
+  const trimmed = dateVal.trim();
+  const ddmmyyyy = trimmed.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (ddmmyyyy) {
+    return new Date(Number(ddmmyyyy[3]), Number(ddmmyyyy[2]) - 1, Number(ddmmyyyy[1])).getTime();
+  }
+  const t = new Date(trimmed).getTime();
+  return isNaN(t) ? 0 : t;
+}
+
+export function buildAdmissionRequestNoMap<T extends { id: string; submitDate?: string; createdAt?: number }>(
+  admissions: T[]
+): Map<string, string> {
+  const sorted = [...admissions].sort((a, b) => {
+    const dateDiff = parseAdmissionDateTimestamp(a.submitDate) - parseAdmissionDateTimestamp(b.submitDate);
+    if (dateDiff !== 0) return dateDiff;
+    const createdDiff = (a.createdAt || 0) - (b.createdAt || 0);
+    if (createdDiff !== 0) return createdDiff;
+    return a.id.localeCompare(b.id);
+  });
+
+  const map = new Map<string, string>();
+  sorted.forEach((item, index) => {
+    map.set(item.id, String(index + 1).padStart(2, '0'));
+  });
+  return map;
+}

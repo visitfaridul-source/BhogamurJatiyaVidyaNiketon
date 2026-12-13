@@ -856,6 +856,7 @@ export default function OnlineAdmission() {
 
       const newAdmission = {
         id: `REQ-${Date.now().toString().slice(-6)}`,
+        createdAt: Date.now(),
         submitDate: ensureDDMMYYYY(new Date()),
         name: (formData.get('fullName') as string).trim(),
         gender: (formData.get('gender') as string) || 'Male',

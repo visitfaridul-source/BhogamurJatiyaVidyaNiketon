@@ -28,6 +28,8 @@ export interface Student {
 
 export interface OnlineAdmissionForm {
   id: string; // temp ID
+  requestNo?: string;
+  createdAt?: number;
   submitDate: string;
   name: string;
   gender?: string;

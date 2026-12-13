@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useSchool } from '../../context/SchoolContext';
 import { useConfirm } from '../../context/ConfirmationContext';
 import { Download, Check, X, Search, Filter, Trash2 } from 'lucide-react';
 import * as XLSX from 'xlsx';
+import { buildAdmissionRequestNoMap } from '../../lib/utils';
 
 const ensureDDMMYYYY = (dateVal: string | Date | undefined | null) => {
   if (!dateVal) return '-';
@@ -48,16 +49,31 @@ export default function AdmissionData() {
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
 
-  const filteredAdmissions = onlineAdmissions.filter((admission) => {
-    const matchesSearch = admission.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
-                          admission.id.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesStatus = statusFilter === 'All' || admission.status === statusFilter;
-    return matchesSearch && matchesStatus;
-  });
+  const requestNoMap = useMemo(
+    () => buildAdmissionRequestNoMap(onlineAdmissions),
+    [onlineAdmissions]
+  );
+
+  const filteredAdmissions = onlineAdmissions
+    .filter((admission) => {
+      const reqNo = requestNoMap.get(admission.id) || '';
+      const q = searchTerm.toLowerCase();
+      const matchesSearch =
+        admission.name.toLowerCase().includes(q) ||
+        admission.id.toLowerCase().includes(q) ||
+        reqNo.toLowerCase().includes(q);
+      const matchesStatus = statusFilter === 'All' || admission.status === statusFilter;
+      return matchesSearch && matchesStatus;
+    })
+    .sort((a, b) => {
+      const numA = Number(requestNoMap.get(a.id) || 0);
+      const numB = Number(requestNoMap.get(b.id) || 0);
+      return numA - numB;
+    });
 
   const handleExportExcel = () => {
     const formattedData = filteredAdmissions.map(a => ({
-      'Request ID': a.id,
+      'Request No': requestNoMap.get(a.id) || a.id,
       'Submit Date': ensureDDMMYYYY(a.submitDate),
       'Name': a.name,
       'Gender': a.gender || 'Male',
@@ -196,7 +212,7 @@ export default function AdmissionData() {
           <table className="w-full text-left text-sm text-slate-600">
             <thead className="bg-slate-50 text-slate-500 border-b border-slate-200">
               <tr>
-                <th className="px-4 py-4 font-semibold whitespace-nowrap">Request ID</th>
+                <th className="px-4 py-4 font-semibold whitespace-nowrap">Request No</th>
                 <th className="px-4 py-4 font-semibold whitespace-nowrap">Submitted On</th>
                 <th className="px-4 py-4 font-semibold whitespace-nowrap">Name</th>
                 <th className="px-4 py-4 font-semibold whitespace-nowrap">Gender</th>
@@ -211,14 +227,16 @@ export default function AdmissionData() {
             <tbody className="divide-y divide-slate-100">
               {filteredAdmissions.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="px-4 py-8 text-center text-slate-500">
+                  <td colSpan={10} className="px-4 py-8 text-center text-slate-500">
                     No admission requests found.
                   </td>
                 </tr>
               ) : (
                 filteredAdmissions.map((admission) => (
                   <tr key={admission.id} className="hover:bg-slate-50/50 transition-colors uppercase">
-                    <td className="px-4 py-3 whitespace-nowrap font-medium text-slate-700">{admission.id}</td>
+                    <td className="px-4 py-3 whitespace-nowrap font-bold text-slate-800">
+                      {requestNoMap.get(admission.id) || admission.id}
+                    </td>
                     <td className="px-4 py-3 whitespace-nowrap text-slate-600">{ensureDDMMYYYY(admission.submitDate)}</td>
                     <td className="px-4 py-3 whitespace-nowrap font-bold text-slate-800">{admission.name}</td>
                     <td className="px-4 py-3 whitespace-nowrap text-slate-600">

@@ -42,6 +42,20 @@ import AttendanceTimeManagerModal from "@/components/attendance/AttendanceTimeMa
 const QRScanner = lazy(() => import("@/components/attendance/QRScanner"));
 const FaceScanner = lazy(() => import("@/components/attendance/FaceScanner"));
 
+const isRealPhotoSrc = (src?: string) =>
+  typeof src === "string" &&
+  src.trim().length > 0 &&
+  !src.includes("dicebear.com") &&
+  !src.includes("ui-avatars.com");
+
+const getMemberPhotoUrl = (member: any): string => {
+  const candidates = [member?.photoUrl, member?.photo, member?.avatar];
+  const realPhoto = candidates.find(isRealPhotoSrc);
+  if (realPhoto) return realPhoto;
+  const fallback = `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(member?.name || "Student")}`;
+  return member?.photoUrl || member?.avatar || fallback;
+};
+
 const initialMockAttendance = [
   {
     id: "1",
@@ -531,7 +545,7 @@ export default function Attendance() {
           type: "Student" as const,
           details: `${s.class} - Sec ${s.section || 'A'}`,
           groupByKey: s.class, // For grouping students by class
-          photoUrl: s.avatar || "",
+          photoUrl: getMemberPhotoUrl(s),
           roll: s.roll || "",
           record
         };
@@ -562,7 +576,7 @@ export default function Attendance() {
           type: "Teacher" as const,
           details: t.subject || "Educator",
           groupByKey: "Teachers",
-          photoUrl: t.avatar || t.photoUrl || "",
+          photoUrl: getMemberPhotoUrl(t),
           roll: "",
           record
         };
@@ -3299,15 +3313,16 @@ export default function Attendance() {
                                   </td>
                                   <td className="px-6 py-4 font-bold text-slate-800 flex items-center gap-3">
                                     <img
-                                      src={
-                                        student.avatar ||
-                                        `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(student.name)}`
-                                      }
-                                      alt="avatar"
-                                      className="w-8 h-8 rounded-full border border-slate-200 bg-white"
+                                      src={getMemberPhotoUrl(student)}
+                                      alt={student.name}
+                                      onError={(e) => {
+                                        const fallback = `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(student.name)}`;
+                                        if (e.currentTarget.src !== fallback) e.currentTarget.src = fallback;
+                                      }}
+                                      className="w-9 h-9 rounded-full border border-slate-200 bg-white object-cover shrink-0 shadow-2xs"
                                       referrerPolicy="no-referrer"
                                     />
-                                    {student.name}
+                                    <span>{student.name}</span>
                                   </td>
                                   <td className="px-6 py-4 font-bold text-slate-600">
                                     {student.class} - {student.section || "A"}
@@ -3489,12 +3504,13 @@ export default function Attendance() {
                                 </td>
                                 <td className="px-6 py-4 font-bold text-slate-800 flex items-center gap-3">
                                   <img
-                                    src={
-                                      teacher.avatar || teacher.photoUrl ||
-                                      `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(teacher.name)}`
-                                    }
-                                    alt="avatar"
-                                    className="w-8 h-8 rounded-full border border-slate-200 bg-white"
+                                    src={getMemberPhotoUrl(teacher)}
+                                    alt={teacher.name}
+                                    onError={(e) => {
+                                      const fallback = `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(teacher.name)}`;
+                                      if (e.currentTarget.src !== fallback) e.currentTarget.src = fallback;
+                                    }}
+                                    className="w-9 h-9 rounded-full border border-slate-200 bg-white object-cover shrink-0 shadow-2xs"
                                     referrerPolicy="no-referrer"
                                   />
                                   <span>
@@ -4368,7 +4384,7 @@ export default function Attendance() {
                     <table className="w-full table-auto border-collapse">
                       <thead>
                         <tr className="bg-slate-50 border-b border-slate-200">
-                          <th className="px-4 py-3 text-left text-[11px] font-black text-slate-400 uppercase tracking-wider sticky left-0 bg-slate-50 z-10 border-r border-slate-200 min-w-[140px]">
+                          <th className="px-4 py-3 text-left text-[11px] font-black text-slate-400 uppercase tracking-wider sticky left-0 bg-slate-50 z-10 border-r border-slate-200 min-w-[190px]">
                             {registerTargetType === "Student" ? "Student Name" : "Teacher Name"}
                           </th>
                           <th className="px-3 py-3 text-center text-[11px] font-black text-slate-400 uppercase tracking-wider border-r border-slate-200 min-w-[60px]">
@@ -4403,13 +4419,27 @@ export default function Attendance() {
                             <tr key={member.id} className="hover:bg-slate-50/50 transition-colors">
                               {/* Name Column */}
                               <td className="px-4 py-2.5 text-xs font-bold text-slate-800 bg-white sticky left-0 z-10 border-r border-slate-150 shadow-[1px_0_0_rgba(226,232,240,0.8)]">
-                                <p className="line-clamp-1">{member.name}</p>
-                                {registerTargetType === "Student" && member.section && (
-                                  <p className="text-[9px] text-slate-400 font-extrabold uppercase mt-0.5">Sec {member.section}</p>
-                                )}
-                                {registerTargetType === "Teacher" && member.subject && (
-                                  <p className="text-[9px] text-indigo-500 font-extrabold uppercase mt-0.5">{member.subject}</p>
-                                )}
+                                <div className="flex items-center gap-2.5">
+                                  <img
+                                    src={getMemberPhotoUrl(member)}
+                                    alt={member.name}
+                                    onError={(e) => {
+                                      const fallback = `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(member.name)}`;
+                                      if (e.currentTarget.src !== fallback) e.currentTarget.src = fallback;
+                                    }}
+                                    className="w-7 h-7 rounded-full border border-slate-200 bg-white object-cover shrink-0"
+                                    referrerPolicy="no-referrer"
+                                  />
+                                  <div className="min-w-0">
+                                    <p className="line-clamp-1">{member.name}</p>
+                                    {registerTargetType === "Student" && member.section && (
+                                      <p className="text-[9px] text-slate-400 font-extrabold uppercase mt-0.5">Sec {member.section}</p>
+                                    )}
+                                    {registerTargetType === "Teacher" && member.subject && (
+                                      <p className="text-[9px] text-indigo-500 font-extrabold uppercase mt-0.5">{member.subject}</p>
+                                    )}
+                                  </div>
+                                </div>
                               </td>
                               {/* Roll/ID Column */}
                               <td className="px-3 py-2.5 text-center text-xs font-semibold text-slate-500 border-r border-slate-150">
@@ -5231,13 +5261,14 @@ function SeparateListsModal({
                           <td className="px-5 py-3.5">
                             <div className="flex items-center gap-2.5">
                               <img
-                                src={
-                                  member.avatar ||
-                                  `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(member.name)}`
-                                }
-                                alt=""
+                                src={getMemberPhotoUrl(member)}
+                                alt={member.name}
+                                onError={(e) => {
+                                  const fallback = `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(member.name)}`;
+                                  if (e.currentTarget.src !== fallback) e.currentTarget.src = fallback;
+                                }}
                                 referrerPolicy="no-referrer"
-                                className="w-7 h-7 rounded-full bg-slate-100 border border-slate-200 object-cover"
+                                className="w-8 h-8 rounded-full bg-slate-100 border border-slate-200 object-cover shrink-0"
                               />
                               <span className="font-extrabold text-slate-900">{member.name}</span>
                             </div>

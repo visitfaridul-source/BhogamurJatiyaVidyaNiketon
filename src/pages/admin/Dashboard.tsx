@@ -26,6 +26,7 @@ import { format } from 'date-fns';
 import { useSchool } from '@/context/SchoolContext';
 import { useWebsite } from '@/context/WebsiteContext';
 import { loadAttendanceTimingConfig } from '@/lib/attendanceTiming';
+import { buildAdmissionRequestNoMap } from '@/lib/utils';
 import React, { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 
@@ -445,11 +446,17 @@ export default function Dashboard() {
     });
   }, [filteredStudents, attendanceMap, attendancePeriod, attendanceDate]);
 
+  const admissionRequestNoMap = useMemo(
+    () => buildAdmissionRequestNoMap(onlineAdmissions),
+    [onlineAdmissions]
+  );
+
   // Match live online admissions from database/state context
   const recentAdmissionsToShow = useMemo(() => {
     if (filteredOnlineAdmissions && filteredOnlineAdmissions.length > 0) {
       return filteredOnlineAdmissions.slice(0, 5).map((adm) => ({
         id: adm.id,
+        requestNo: admissionRequestNoMap.get(adm.id) || adm.requestNo || adm.id,
         name: adm.name,
         class: adm.class,
         date: adm.submitDate || new Date().toISOString(),
@@ -462,11 +469,11 @@ export default function Dashboard() {
         aadhaar: adm.aadhaar,
         pen: adm.pen,
         apaar: adm.apaar,
-        avatar: `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(adm.name)}`
+        avatar: adm.photoUrl || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(adm.name)}`
       }));
     }
     return [];
-  }, [filteredOnlineAdmissions]);
+  }, [filteredOnlineAdmissions, admissionRequestNoMap]);
 
   // Action methods: Approve & auto-enroll
   const handleProcessAdmissionOnDashboard = async (admId: string, finalStatus: 'Approved' | 'Rejected') => {
@@ -866,7 +873,7 @@ export default function Dashboard() {
                 <p className="text-indigo-600 font-bold text-xs bg-indigo-50 border border-indigo-100 px-2 py-0.5 rounded-md inline-block mt-0.5">
                   Proposed Enrollment: {selectedAdmission.class}
                 </p>
-                <p className="text-slate-400 text-[10px] mt-1 font-medium">Form ID: {selectedAdmission.id}</p>
+                <p className="text-slate-400 text-[10px] mt-1 font-medium">Request No: {selectedAdmission.requestNo || selectedAdmission.id}</p>
               </div>
             </div>
 
