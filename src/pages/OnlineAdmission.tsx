@@ -7,6 +7,7 @@ import {
   ArrowLeft,
   Camera,
   CheckCircle2,
+  MapPin,
   Printer,
   RefreshCcw,
   SlidersHorizontal,
@@ -97,6 +98,550 @@ const compressImageDataUrl = (source: HTMLImageElement | HTMLVideoElement, mirro
   return canvas.toDataURL('image/jpeg', 0.65);
 };
 
+interface VillageEntry {
+  name: string;
+  pin: string;
+}
+
+type AddressDirectory = Record<string, Record<string, Record<string, VillageEntry[]>>>;
+
+const OTHER_OPTION = '__OTHER__';
+
+const ADDRESS_DIRECTORY: AddressDirectory = {
+  Assam: {
+    Nagaon: {
+      Samaguri: [
+        { name: 'Bhogamur', pin: '782140' },
+        { name: 'Samaguri', pin: '782140' },
+        { name: 'Ambagan', pin: '782120' },
+        { name: 'Bajiagaon', pin: '782140' },
+        { name: 'Barghat', pin: '782140' },
+        { name: 'Bherbheri', pin: '782140' },
+        { name: 'Bihdubi', pin: '782140' },
+        { name: 'Chapanalla', pin: '782135' },
+        { name: 'Gendhali', pin: '782140' },
+        { name: 'Hatipara', pin: '782140' },
+        { name: 'Konwaritol', pin: '782140' },
+        { name: 'Laokhowa', pin: '782120' },
+        { name: 'Mowamari', pin: '782140' },
+        { name: 'Niz-Bheleuguri', pin: '782140' },
+        { name: 'Pub-Salpara', pin: '782140' },
+        { name: 'Rangagarah', pin: '782140' },
+        { name: 'Singia Potani', pin: '782140' },
+        { name: 'Sonaibera', pin: '782140' },
+        { name: 'Teliagaon', pin: '782140' },
+        { name: 'Udmari', pin: '782140' },
+      ],
+      Rupahi: [
+        { name: 'Rupahi', pin: '782125' },
+        { name: 'Rupahihat', pin: '782125' },
+        { name: 'Fakali', pin: '782125' },
+        { name: 'Gereki', pin: '782125' },
+        { name: 'Hatipukhuri', pin: '782125' },
+        { name: 'Jaynagar', pin: '782125' },
+        { name: 'Jewmari', pin: '782125' },
+        { name: 'Kanchanpur', pin: '782125' },
+        { name: 'Kawaimari', pin: '782125' },
+        { name: 'Mairadhaj', pin: '782125' },
+        { name: 'Pachim Singimari', pin: '782125' },
+        { name: 'Putakhaiti', pin: '782125' },
+        { name: 'Saidoria', pin: '782125' },
+        { name: 'Tarabari', pin: '782125' },
+      ],
+      'Nagaon Sadar': [
+        { name: 'Nagaon Town', pin: '782001' },
+        { name: 'Haibargaon', pin: '782002' },
+        { name: 'Amolapatty', pin: '782001' },
+        { name: 'Bebejia', pin: '782142' },
+        { name: 'Chakalaghat', pin: '782142' },
+        { name: 'Christianpatty', pin: '782001' },
+        { name: 'Daccapatty', pin: '782001' },
+        { name: 'Dimaruguri', pin: '782003' },
+        { name: 'Fauzdaripatty', pin: '782001' },
+        { name: 'Itachali', pin: '782003' },
+        { name: 'Kachalukhowa', pin: '782002' },
+        { name: 'Khutikatia', pin: '782002' },
+        { name: 'Nonoi', pin: '782101' },
+        { name: 'Panigaon', pin: '782001' },
+        { name: 'Puranigudam', pin: '782141' },
+        { name: 'Senchowa', pin: '782002' },
+        { name: 'Uriagaon', pin: '782003' },
+      ],
+      Dhing: [
+        { name: 'Dhing', pin: '782123' },
+        { name: 'Ahotguri', pin: '782123' },
+        { name: 'Alitangani', pin: '782124' },
+        { name: 'Balisatra', pin: '782122' },
+        { name: 'Batadrava', pin: '782122' },
+        { name: 'Bhurbandha', pin: '782123' },
+        { name: 'Bordowa', pin: '782122' },
+        { name: 'Doomdoomia', pin: '782122' },
+        { name: 'Juria', pin: '782124' },
+        { name: 'Kadomoni', pin: '782122' },
+        { name: 'Niz-Dhing', pin: '782123' },
+        { name: 'Rampur Satra', pin: '782122' },
+        { name: 'Rowmari', pin: '782123' },
+        { name: 'Tukutuki', pin: '782124' },
+      ],
+      Kaliabor: [
+        { name: 'Kaliabor', pin: '782137' },
+        { name: 'Borbali', pin: '782137' },
+        { name: 'Burhapahar', pin: '782136' },
+        { name: 'Deopani', pin: '782136' },
+        { name: 'Hatbor', pin: '782136' },
+        { name: 'Jakhalabandha', pin: '782136' },
+        { name: 'Kuthari', pin: '782136' },
+        { name: 'Kuwaritol', pin: '782137' },
+        { name: 'Missamari', pin: '782138' },
+        { name: 'Salna', pin: '782139' },
+        { name: 'Seconee', pin: '782136' },
+        { name: 'Silghat', pin: '782143' },
+        { name: 'Sonaigaon', pin: '782137' },
+        { name: 'Uluani', pin: '782137' },
+      ],
+      Raha: [
+        { name: 'Raha', pin: '782103' },
+        { name: 'Amsoi', pin: '782103' },
+        { name: 'Baghara', pin: '782103' },
+        { name: 'Barapujia', pin: '782103' },
+        { name: 'Bheleuguri', pin: '782103' },
+        { name: 'Chaparmukh', pin: '782425' },
+        { name: 'Dighaliati', pin: '782103' },
+        { name: 'Jajari', pin: '782142' },
+        { name: 'Jongal Balahu', pin: '782103' },
+        { name: 'Phulaguri', pin: '782103' },
+        { name: 'Saranigaon', pin: '782103' },
+      ],
+      Kampur: [
+        { name: 'Kampur', pin: '782426' },
+        { name: 'Jamunamukh', pin: '782428' },
+        { name: 'Kachua', pin: '782426' },
+        { name: 'Kathiatoli', pin: '782427' },
+        { name: 'Lutumari', pin: '782426' },
+        { name: 'Madhavpara', pin: '782426' },
+        { name: 'Patiapam', pin: '782426' },
+        { name: 'Rengbeng', pin: '782427' },
+        { name: 'Singimari', pin: '782426' },
+        { name: 'Tetelisara', pin: '782426' },
+      ],
+    },
+    Hojai: {
+      Hojai: [
+        { name: 'Hojai Town', pin: '782435' },
+        { name: 'Jugijan', pin: '782429' },
+        { name: 'Nilbagan', pin: '782445' },
+        { name: 'Radhanagar', pin: '782435' },
+      ],
+      Doboka: [
+        { name: 'Doboka', pin: '782440' },
+        { name: 'Murajhar', pin: '782439' },
+        { name: 'Changjurai', pin: '782440' },
+        { name: 'Dighaljar', pin: '782440' },
+      ],
+      Lanka: [
+        { name: 'Lanka', pin: '782446' },
+        { name: 'Lumding', pin: '782447' },
+        { name: 'Kaki', pin: '782446' },
+        { name: 'Udalbari', pin: '782446' },
+      ],
+    },
+    Morigaon: {
+      Morigaon: [
+        { name: 'Morigaon Town', pin: '782105' },
+        { name: 'Jagiroad', pin: '782410' },
+        { name: 'Dharamtul', pin: '782412' },
+        { name: 'Niz-Mikirbheta', pin: '782106' },
+      ],
+      Mayong: [
+        { name: 'Mayong', pin: '782411' },
+        { name: 'Jhargaon', pin: '782411' },
+        { name: 'Pobitora', pin: '782411' },
+      ],
+      Laharighat: [
+        { name: 'Laharighat', pin: '782127' },
+        { name: 'Bhuragaon', pin: '782121' },
+        { name: 'Moirabari', pin: '782126' },
+      ],
+    },
+    Sonitpur: {
+      Tezpur: [
+        { name: 'Tezpur Town', pin: '784001' },
+        { name: 'Bihaguri', pin: '784153' },
+        { name: 'Bindukuri', pin: '784502' },
+        { name: 'Parbatia', pin: '784001' },
+      ],
+      Dhekiajuli: [
+        { name: 'Dhekiajuli', pin: '784110' },
+        { name: 'Borsola', pin: '784110' },
+        { name: 'Rakhyasmari', pin: '784110' },
+      ],
+      Chariduar: [
+        { name: 'Balipara', pin: '784101' },
+        { name: 'Chariduar', pin: '784103' },
+        { name: 'Rangapara', pin: '784505' },
+      ],
+      Naduar: [
+        { name: 'Jamugurihat', pin: '784180' },
+        { name: 'Sootea', pin: '784175' },
+      ],
+    },
+    Biswanath: {
+      Biswanath: [
+        { name: 'Biswanath Chariali', pin: '784176' },
+        { name: 'Behali', pin: '784166' },
+        { name: 'Borgang', pin: '784167' },
+      ],
+      Gohpur: [
+        { name: 'Gohpur', pin: '784168' },
+        { name: 'Kalabari', pin: '784178' },
+      ],
+      Helem: [
+        { name: 'Helem', pin: '784170' },
+        { name: 'Bramajan', pin: '784170' },
+      ],
+    },
+    'Kamrup Metropolitan': {
+      Dispur: [
+        { name: 'Dispur', pin: '781006' },
+        { name: 'Beltola', pin: '781028' },
+        { name: 'Ganeshguri', pin: '781005' },
+        { name: 'Hatigaon', pin: '781038' },
+        { name: 'Six Mile', pin: '781022' },
+      ],
+      Guwahati: [
+        { name: 'Panbazar', pin: '781001' },
+        { name: 'Paltan Bazar', pin: '781008' },
+        { name: 'Chandmari', pin: '781003' },
+        { name: 'Maligaon', pin: '781011' },
+        { name: 'Noonmati', pin: '781020' },
+      ],
+      Sonapur: [
+        { name: 'Sonapur', pin: '782402' },
+        { name: 'Khetri', pin: '782403' },
+        { name: 'Digaru', pin: '782402' },
+      ],
+      Azara: [
+        { name: 'Azara', pin: '781017' },
+        { name: 'Borjhar', pin: '781015' },
+        { name: 'Mirza', pin: '781125' },
+      ],
+    },
+    Kamrup: {
+      Rangia: [
+        { name: 'Rangia', pin: '781354' },
+        { name: 'Baihata Chariali', pin: '781381' },
+        { name: 'Kendukona', pin: '781380' },
+      ],
+      Hajo: [
+        { name: 'Hajo', pin: '781102' },
+        { name: 'Sualkuchi', pin: '781103' },
+      ],
+      Palasbari: [
+        { name: 'Palasbari', pin: '781128' },
+        { name: 'Chhaygaon', pin: '781124' },
+        { name: 'Boko', pin: '781123' },
+      ],
+      Kamalpur: [
+        { name: 'Kamalpur', pin: '781380' },
+        { name: 'Changasari', pin: '781101' },
+      ],
+    },
+    Baksa: {
+      Goreswar: [
+        { name: 'Goreswar', pin: '781366' },
+        { name: 'Maharipara', pin: '781366' },
+        { name: 'Naokata', pin: '781364' },
+      ],
+      Mushalpur: [
+        { name: 'Mushalpur', pin: '781372' },
+        { name: 'Nikashi', pin: '781372' },
+      ],
+      Barama: [
+        { name: 'Barama', pin: '781346' },
+        { name: 'Baganpara', pin: '781344' },
+      ],
+    },
+    Tamulpur: {
+      Tamulpur: [
+        { name: 'Tamulpur', pin: '781367' },
+        { name: 'Kumarikata', pin: '781360' },
+        { name: 'Nagrijuli', pin: '781368' },
+      ],
+    },
+    Darrang: {
+      Mangaldoi: [
+        { name: 'Mangaldoi', pin: '784125' },
+        { name: 'Kharupetia', pin: '784115' },
+      ],
+      Sipajhar: [
+        { name: 'Sipajhar', pin: '784145' },
+        { name: 'Pathorighat', pin: '784144' },
+      ],
+      Dalgaon: [
+        { name: 'Dalgaon', pin: '784116' },
+        { name: 'Bechimari', pin: '784514' },
+      ],
+    },
+    Barpeta: {
+      Barpeta: [
+        { name: 'Barpeta Town', pin: '781301' },
+        { name: 'Howly', pin: '781316' },
+      ],
+      Sarthebari: [
+        { name: 'Sarthebari', pin: '781307' },
+        { name: 'Sarukhetri', pin: '781307' },
+      ],
+      Kalgachia: [
+        { name: 'Kalgachia', pin: '781319' },
+        { name: 'Baghbar', pin: '781308' },
+      ],
+    },
+    Jorhat: {
+      'Jorhat East': [
+        { name: 'Jorhat Town', pin: '785001' },
+        { name: 'Cinnamara', pin: '785008' },
+      ],
+      Titabor: [
+        { name: 'Titabor', pin: '785630' },
+        { name: 'Mariani', pin: '785634' },
+      ],
+      Teok: [
+        { name: 'Teok', pin: '785112' },
+        { name: 'Kaliapani', pin: '785112' },
+      ],
+    },
+    Golaghat: {
+      Golaghat: [
+        { name: 'Golaghat Town', pin: '785621' },
+        { name: 'Dergaon', pin: '785614' },
+        { name: 'Furkating', pin: '785610' },
+      ],
+      Bokakhat: [
+        { name: 'Bokakhat', pin: '785612' },
+        { name: 'Kohora', pin: '785609' },
+      ],
+      Sarupathar: [
+        { name: 'Sarupathar', pin: '785601' },
+        { name: 'Barpathar', pin: '785602' },
+      ],
+    },
+    Dibrugarh: {
+      'Dibrugarh East': [
+        { name: 'Dibrugarh Town', pin: '786001' },
+        { name: 'Chabua', pin: '786184' },
+      ],
+      Naharkatiya: [
+        { name: 'Naharkatiya', pin: '786610' },
+        { name: 'Duliajan', pin: '786602' },
+      ],
+      Moran: [
+        { name: 'Moranhat', pin: '785670' },
+        { name: 'Khowang', pin: '785675' },
+      ],
+    },
+    Sivasagar: {
+      Sivasagar: [
+        { name: 'Sivasagar Town', pin: '785640' },
+        { name: 'Joysagar', pin: '785665' },
+      ],
+      Amguri: [
+        { name: 'Amguri', pin: '785680' },
+        { name: 'Gaurisagar', pin: '785664' },
+      ],
+      Nazira: [
+        { name: 'Nazira', pin: '785685' },
+        { name: 'Simaluguri', pin: '785686' },
+      ],
+    },
+    Tinsukia: {
+      Tinsukia: [
+        { name: 'Tinsukia Town', pin: '786125' },
+        { name: 'Makum', pin: '786170' },
+      ],
+      Margherita: [
+        { name: 'Margherita', pin: '786181' },
+        { name: 'Digboi', pin: '786171' },
+      ],
+      Doomdooma: [
+        { name: 'Doomdooma', pin: '786151' },
+        { name: 'Sadiya', pin: '786157' },
+      ],
+    },
+    Lakhimpur: {
+      'North Lakhimpur': [
+        { name: 'North Lakhimpur', pin: '787001' },
+        { name: 'Laluk', pin: '784160' },
+      ],
+      Bihpuria: [
+        { name: 'Bihpuria', pin: '784161' },
+        { name: 'Narayanpur', pin: '784164' },
+      ],
+      Dhakuakhana: [
+        { name: 'Dhakuakhana', pin: '787055' },
+        { name: 'Ghilamara', pin: '787053' },
+      ],
+    },
+    Cachar: {
+      Silchar: [
+        { name: 'Silchar Town', pin: '788001' },
+        { name: 'Meherpur', pin: '788015' },
+      ],
+      Sonai: [
+        { name: 'Sonai', pin: '788119' },
+        { name: 'Dholai', pin: '788114' },
+      ],
+      Lakhipur: [
+        { name: 'Lakhipur', pin: '788103' },
+        { name: 'Udharbond', pin: '788030' },
+      ],
+    },
+    'Karbi Anglong': {
+      Diphu: [
+        { name: 'Diphu Town', pin: '782460' },
+        { name: 'Manja', pin: '782461' },
+      ],
+      Bokajan: [
+        { name: 'Bokajan', pin: '782480' },
+        { name: 'Khatkhati', pin: '782480' },
+      ],
+      Howraghat: [
+        { name: 'Howraghat', pin: '782481' },
+        { name: 'Dokmoka', pin: '782441' },
+      ],
+    },
+    Nalbari: {
+      Nalbari: [
+        { name: 'Nalbari Town', pin: '781335' },
+        { name: 'Ghograpar', pin: '781369' },
+      ],
+      Tihu: [
+        { name: 'Tihu', pin: '781371' },
+        { name: 'Belsor', pin: '781304' },
+      ],
+    },
+    Goalpara: {
+      Balijana: [
+        { name: 'Goalpara Town', pin: '783101' },
+        { name: 'Agia', pin: '783120' },
+      ],
+      Dudhnai: [
+        { name: 'Dudhnai', pin: '783124' },
+        { name: 'Krishnai', pin: '783126' },
+      ],
+    },
+    Dhubri: {
+      Dhubri: [
+        { name: 'Dhubri Town', pin: '783301' },
+        { name: 'Gauripur', pin: '783331' },
+      ],
+      Bilasipara: [
+        { name: 'Bilasipara', pin: '783348' },
+        { name: 'Chapar', pin: '783371' },
+      ],
+    },
+  },
+  Meghalaya: {
+    'East Khasi Hills': {
+      Mylliem: [
+        { name: 'Shillong', pin: '793001' },
+        { name: 'Mawlai', pin: '793008' },
+      ],
+      Sohra: [{ name: 'Cherrapunji', pin: '793108' }],
+    },
+    'Ri Bhoi': {
+      Nongpoh: [
+        { name: 'Nongpoh', pin: '793102' },
+        { name: 'Byrnihat', pin: '793101' },
+      ],
+    },
+  },
+  'Arunachal Pradesh': {
+    'Papum Pare': {
+      Itanagar: [
+        { name: 'Itanagar', pin: '791111' },
+        { name: 'Naharlagun', pin: '791110' },
+      ],
+    },
+    'East Siang': {
+      Pasighat: [{ name: 'Pasighat', pin: '791102' }],
+    },
+  },
+  Nagaland: {
+    Dimapur: {
+      Dimapur: [
+        { name: 'Dimapur', pin: '797112' },
+        { name: 'Chumukedima', pin: '797103' },
+      ],
+    },
+    Kohima: {
+      Kohima: [{ name: 'Kohima', pin: '797001' }],
+    },
+  },
+  Manipur: {
+    'Imphal West': {
+      Lamphelpat: [{ name: 'Imphal', pin: '795001' }],
+    },
+  },
+  Mizoram: {
+    Aizawl: {
+      Tlangnuam: [{ name: 'Aizawl', pin: '796001' }],
+    },
+  },
+  Tripura: {
+    'West Tripura': {
+      Sadar: [{ name: 'Agartala', pin: '799001' }],
+    },
+  },
+  'West Bengal': {
+    Kolkata: {
+      Kolkata: [
+        { name: 'Esplanade', pin: '700001' },
+        { name: 'Salt Lake', pin: '700091' },
+      ],
+    },
+    Darjeeling: {
+      Siliguri: [{ name: 'Siliguri', pin: '734001' }],
+      Darjeeling: [{ name: 'Darjeeling', pin: '734101' }],
+    },
+    'Cooch Behar': {
+      'Cooch Behar': [{ name: 'Cooch Behar', pin: '736101' }],
+    },
+  },
+  Bihar: {
+    Patna: {
+      'Patna Sadar': [{ name: 'Patna', pin: '800001' }],
+    },
+  },
+  'Uttar Pradesh': {
+    Lucknow: {
+      Lucknow: [{ name: 'Lucknow', pin: '226001' }],
+    },
+  },
+  Delhi: {
+    'New Delhi': {
+      Chanakyapuri: [{ name: 'New Delhi', pin: '110001' }],
+    },
+  },
+  Maharashtra: {
+    Mumbai: {
+      Mumbai: [{ name: 'Mumbai', pin: '400001' }],
+    },
+    Pune: {
+      'Pune City': [{ name: 'Pune', pin: '411001' }],
+    },
+  },
+  Karnataka: {
+    'Bengaluru Urban': {
+      'Bengaluru North': [{ name: 'Bengaluru', pin: '560001' }],
+    },
+  },
+  'Tamil Nadu': {
+    Chennai: {
+      Egmore: [{ name: 'Chennai', pin: '600008' }],
+    },
+  },
+};
+
 export default function OnlineAdmission() {
   const navigate = useNavigate();
   const { setOnlineAdmissions } = useSchool();
@@ -105,6 +650,16 @@ export default function OnlineAdmission() {
   const [submitted, setSubmitted] = useState(false);
   const [submittedData, setSubmittedData] = useState<any>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Cascading Residential Address state
+  const [selectedState, setSelectedState] = useState('');
+  const [selectedDistrict, setSelectedDistrict] = useState('');
+  const [customDistrict, setCustomDistrict] = useState('');
+  const [selectedSubDistrict, setSelectedSubDistrict] = useState('');
+  const [customSubDistrict, setCustomSubDistrict] = useState('');
+  const [selectedVillage, setSelectedVillage] = useState('');
+  const [customVillage, setCustomVillage] = useState('');
+  const [pinCode, setPinCode] = useState('');
 
   // Student Photo Capture & Upload states
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
@@ -116,6 +671,83 @@ export default function OnlineAdmission() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const availableStates = Object.keys(ADDRESS_DIRECTORY);
+  const availableDistricts = selectedState ? Object.keys(ADDRESS_DIRECTORY[selectedState] || {}) : [];
+  const availableSubDistricts =
+    selectedState && selectedDistrict && selectedDistrict !== OTHER_OPTION
+      ? Object.keys(ADDRESS_DIRECTORY[selectedState]?.[selectedDistrict] || {})
+      : [];
+  const availableVillages: VillageEntry[] =
+    selectedState &&
+    selectedDistrict &&
+    selectedDistrict !== OTHER_OPTION &&
+    selectedSubDistrict &&
+    selectedSubDistrict !== OTHER_OPTION
+      ? ADDRESS_DIRECTORY[selectedState]?.[selectedDistrict]?.[selectedSubDistrict] || []
+      : [];
+
+  const isPinAutoFilled =
+    Boolean(selectedVillage) && selectedVillage !== OTHER_OPTION && availableVillages.some((v) => v.name === selectedVillage);
+
+  const resolvedDistrict = selectedDistrict === OTHER_OPTION ? customDistrict.trim() : selectedDistrict;
+  const resolvedSubDistrict =
+    selectedDistrict === OTHER_OPTION || selectedSubDistrict === OTHER_OPTION
+      ? customSubDistrict.trim()
+      : selectedSubDistrict;
+  const resolvedVillage =
+    selectedDistrict === OTHER_OPTION || selectedSubDistrict === OTHER_OPTION || selectedVillage === OTHER_OPTION
+      ? customVillage.trim()
+      : selectedVillage;
+
+  const formattedAddress = [
+    resolvedVillage,
+    resolvedSubDistrict,
+    resolvedDistrict,
+    selectedState,
+  ]
+    .filter(Boolean)
+    .join(', ') + (pinCode.trim() ? ` - ${pinCode.trim()}` : '');
+
+  const handleStateChange = (value: string) => {
+    setSelectedState(value);
+    setSelectedDistrict('');
+    setCustomDistrict('');
+    setSelectedSubDistrict('');
+    setCustomSubDistrict('');
+    setSelectedVillage('');
+    setCustomVillage('');
+    setPinCode('');
+  };
+
+  const handleDistrictChange = (value: string) => {
+    setSelectedDistrict(value);
+    setCustomDistrict('');
+    setSelectedSubDistrict(value === OTHER_OPTION ? OTHER_OPTION : '');
+    setCustomSubDistrict('');
+    setSelectedVillage(value === OTHER_OPTION ? OTHER_OPTION : '');
+    setCustomVillage('');
+    setPinCode('');
+  };
+
+  const handleSubDistrictChange = (value: string) => {
+    setSelectedSubDistrict(value);
+    setCustomSubDistrict('');
+    setSelectedVillage(value === OTHER_OPTION ? OTHER_OPTION : '');
+    setCustomVillage('');
+    setPinCode('');
+  };
+
+  const handleVillageChange = (value: string) => {
+    setSelectedVillage(value);
+    setCustomVillage('');
+    if (!value || value === OTHER_OPTION) {
+      setPinCode('');
+      return;
+    }
+    const matched = availableVillages.find((v) => v.name === value);
+    setPinCode(matched ? matched.pin : '');
+  };
 
   const stopCamera = () => {
     if (mediaStreamRef.current) {
@@ -224,7 +856,7 @@ export default function OnlineAdmission() {
         parentName: (formData.get('fatherName') as string).trim(),
         motherName: (formData.get('motherName') as string).trim(),
         phone: (formData.get('mobile') as string).trim(),
-        address: (formData.get('address') as string).trim(),
+        address: formattedAddress || ((formData.get('address') as string) || '').trim(),
         aadhaar: ((formData.get('aadhaar') as string) || '').trim(),
         pen: ((formData.get('pen') as string) || '').trim(),
         apaar: ((formData.get('apaar') as string) || '').trim(),
@@ -700,17 +1332,256 @@ export default function OnlineAdmission() {
                     required
                   />
                 </div>
-                <div className="sm:col-span-2">
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Residential Address *
-                  </label>
-                  <textarea
-                    name="address"
-                    rows={2}
-                    className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 outline-none resize-none text-sm text-slate-900"
-                    placeholder="Village / Street, Post Office, District, PIN Code..."
-                    required
-                  />
+                <div className="sm:col-span-2 rounded-xl border-2 border-indigo-200 bg-gradient-to-br from-indigo-50 via-sky-50 to-emerald-50 p-4 space-y-3.5 shadow-sm">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-indigo-200/80 pb-2.5">
+                    <div className="flex items-center gap-2">
+                      <span className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-gradient-to-br from-indigo-600 to-blue-600 text-white shadow-xs">
+                        <MapPin className="w-4 h-4" />
+                      </span>
+                      <div>
+                        <label className="block text-xs font-bold uppercase tracking-wider text-indigo-950">
+                          Residential Address *
+                        </label>
+                        <p className="text-[11px] font-medium text-indigo-700">
+                          Select State → District → Sub-District → Village (PIN fills automatically)
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <input type="hidden" name="address" value={formattedAddress} />
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    {/* 1. State */}
+                    <div className="rounded-lg bg-indigo-100/70 border border-indigo-300 p-2.5">
+                      <label className="flex items-center gap-1.5 text-xs font-bold text-indigo-900 mb-1.5">
+                        <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-indigo-600 text-white text-[10px]">
+                          1
+                        </span>
+                        State *
+                      </label>
+                      <select
+                        value={selectedState}
+                        onChange={(e) => handleStateChange(e.target.value)}
+                        className="w-full px-2.5 py-2 bg-white border border-indigo-300 rounded-lg focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-600 outline-none text-sm font-medium text-indigo-950"
+                        required
+                      >
+                        <option value="">Select State</option>
+                        {availableStates.map((st) => (
+                          <option key={st} value={st}>
+                            {st}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    {/* 2. District */}
+                    <div
+                      className={`rounded-lg border p-2.5 transition-colors ${
+                        selectedState
+                          ? 'bg-sky-100/75 border-sky-300'
+                          : 'bg-sky-50/50 border-sky-200/80 opacity-80'
+                      }`}
+                    >
+                      <label className="flex items-center gap-1.5 text-xs font-bold text-sky-900 mb-1.5">
+                        <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-sky-600 text-white text-[10px]">
+                          2
+                        </span>
+                        District *
+                      </label>
+                      <select
+                        value={selectedDistrict}
+                        onChange={(e) => handleDistrictChange(e.target.value)}
+                        disabled={!selectedState}
+                        className="w-full px-2.5 py-2 bg-white border border-sky-300 rounded-lg focus:ring-2 focus:ring-sky-500/25 focus:border-sky-600 outline-none text-sm font-medium text-sky-950 disabled:bg-sky-50 disabled:text-sky-700/60"
+                        required
+                      >
+                        <option value="">
+                          {selectedState ? 'Select District' : 'Select State first'}
+                        </option>
+                        {availableDistricts.map((dist) => (
+                          <option key={dist} value={dist}>
+                            {dist}
+                          </option>
+                        ))}
+                        {selectedState && (
+                          <option value={OTHER_OPTION}>Other District (Enter Manually)</option>
+                        )}
+                      </select>
+                      {selectedDistrict === OTHER_OPTION && (
+                        <input
+                          type="text"
+                          value={customDistrict}
+                          onChange={(e) => setCustomDistrict(e.target.value)}
+                          placeholder="Enter District name"
+                          className="mt-2 w-full px-2.5 py-1.5 bg-white border border-sky-300 rounded-lg focus:ring-2 focus:ring-sky-500/25 focus:border-sky-600 outline-none text-sm text-sky-950"
+                          required
+                        />
+                      )}
+                    </div>
+
+                    {/* 3. Sub-District */}
+                    <div
+                      className={`rounded-lg border p-2.5 transition-colors ${
+                        selectedDistrict
+                          ? 'bg-teal-100/75 border-teal-300'
+                          : 'bg-teal-50/50 border-teal-200/80 opacity-80'
+                      }`}
+                    >
+                      <label className="flex items-center gap-1.5 text-xs font-bold text-teal-900 mb-1.5">
+                        <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-teal-600 text-white text-[10px]">
+                          3
+                        </span>
+                        Sub-District *
+                      </label>
+                      {selectedDistrict === OTHER_OPTION ? (
+                        <input
+                          type="text"
+                          value={customSubDistrict}
+                          onChange={(e) => setCustomSubDistrict(e.target.value)}
+                          placeholder="Enter Sub-District / Circle"
+                          className="w-full px-2.5 py-2 bg-white border border-teal-300 rounded-lg focus:ring-2 focus:ring-teal-500/25 focus:border-teal-600 outline-none text-sm font-medium text-teal-950"
+                          required
+                        />
+                      ) : (
+                        <>
+                          <select
+                            value={selectedSubDistrict}
+                            onChange={(e) => handleSubDistrictChange(e.target.value)}
+                            disabled={!selectedDistrict}
+                            className="w-full px-2.5 py-2 bg-white border border-teal-300 rounded-lg focus:ring-2 focus:ring-teal-500/25 focus:border-teal-600 outline-none text-sm font-medium text-teal-950 disabled:bg-teal-50 disabled:text-teal-700/60"
+                            required
+                          >
+                            <option value="">
+                              {selectedDistrict ? 'Select Sub-District' : 'Select District first'}
+                            </option>
+                            {availableSubDistricts.map((sub) => (
+                              <option key={sub} value={sub}>
+                                {sub}
+                              </option>
+                            ))}
+                            {selectedDistrict && (
+                              <option value={OTHER_OPTION}>Other Sub-District (Enter Manually)</option>
+                            )}
+                          </select>
+                          {selectedSubDistrict === OTHER_OPTION && (
+                            <input
+                              type="text"
+                              value={customSubDistrict}
+                              onChange={(e) => setCustomSubDistrict(e.target.value)}
+                              placeholder="Enter Sub-District / Circle"
+                              className="mt-2 w-full px-2.5 py-1.5 bg-white border border-teal-300 rounded-lg focus:ring-2 focus:ring-teal-500/25 focus:border-teal-600 outline-none text-sm text-teal-950"
+                              required
+                            />
+                          )}
+                        </>
+                      )}
+                    </div>
+
+                    {/* 4. Village */}
+                    <div
+                      className={`sm:col-span-2 lg:col-span-2 rounded-lg border p-2.5 transition-colors ${
+                        selectedSubDistrict
+                          ? 'bg-emerald-100/75 border-emerald-300'
+                          : 'bg-emerald-50/50 border-emerald-200/80 opacity-80'
+                      }`}
+                    >
+                      <label className="flex items-center gap-1.5 text-xs font-bold text-emerald-900 mb-1.5">
+                        <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-emerald-600 text-white text-[10px]">
+                          4
+                        </span>
+                        Village / Town *
+                      </label>
+                      {selectedDistrict === OTHER_OPTION || selectedSubDistrict === OTHER_OPTION ? (
+                        <input
+                          type="text"
+                          value={customVillage}
+                          onChange={(e) => setCustomVillage(e.target.value)}
+                          placeholder="Enter Village / Town name"
+                          className="w-full px-2.5 py-2 bg-white border border-emerald-300 rounded-lg focus:ring-2 focus:ring-emerald-500/25 focus:border-emerald-600 outline-none text-sm font-medium text-emerald-950"
+                          required
+                        />
+                      ) : (
+                        <>
+                          <select
+                            value={selectedVillage}
+                            onChange={(e) => handleVillageChange(e.target.value)}
+                            disabled={!selectedSubDistrict}
+                            className="w-full px-2.5 py-2 bg-white border border-emerald-300 rounded-lg focus:ring-2 focus:ring-emerald-500/25 focus:border-emerald-600 outline-none text-sm font-medium text-emerald-950 disabled:bg-emerald-50 disabled:text-emerald-700/60"
+                            required
+                          >
+                            <option value="">
+                              {selectedSubDistrict ? 'Select Village' : 'Select Sub-District first'}
+                            </option>
+                            {availableVillages.map((v) => (
+                              <option key={`${v.name}-${v.pin}`} value={v.name}>
+                                {v.name} ({v.pin})
+                              </option>
+                            ))}
+                            {selectedSubDistrict && (
+                              <option value={OTHER_OPTION}>Other Village (Enter Manually)</option>
+                            )}
+                          </select>
+                          {selectedVillage === OTHER_OPTION && (
+                            <input
+                              type="text"
+                              value={customVillage}
+                              onChange={(e) => setCustomVillage(e.target.value)}
+                              placeholder="Enter Village / Town name"
+                              className="mt-2 w-full px-2.5 py-1.5 bg-white border border-emerald-300 rounded-lg focus:ring-2 focus:ring-emerald-500/25 focus:border-emerald-600 outline-none text-sm text-emerald-950"
+                              required
+                            />
+                          )}
+                        </>
+                      )}
+                    </div>
+
+                    {/* 5. PIN Code (Auto-filled) */}
+                    <div
+                      className={`rounded-lg border p-2.5 transition-colors ${
+                        pinCode
+                          ? 'bg-amber-100/85 border-amber-400'
+                          : 'bg-amber-50/70 border-amber-200'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between mb-1.5">
+                        <label className="flex items-center gap-1.5 text-xs font-bold text-amber-900">
+                          <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-amber-600 text-white text-[10px]">
+                            5
+                          </span>
+                          PIN Code *
+                        </label>
+                        {isPinAutoFilled && (
+                          <span className="text-[10px] font-bold uppercase tracking-wide text-emerald-800 bg-emerald-200/80 px-1.5 py-0.5 rounded">
+                            Auto-filled
+                          </span>
+                        )}
+                      </div>
+                      <input
+                        type="text"
+                        value={pinCode}
+                        readOnly={isPinAutoFilled}
+                        maxLength={6}
+                        pattern="\d{6}"
+                        onChange={(e) => setPinCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                        placeholder={isPinAutoFilled ? '' : 'Auto-fills on Village'}
+                        className={`w-full px-2.5 py-2 border rounded-lg outline-none text-sm font-bold tracking-wider ${
+                          isPinAutoFilled
+                            ? 'bg-amber-50 border-amber-400 text-amber-950 cursor-default'
+                            : 'bg-white border-amber-300 text-amber-950 focus:ring-2 focus:ring-amber-500/25 focus:border-amber-600'
+                        }`}
+                        required
+                      />
+                    </div>
+                  </div>
+
+                  {formattedAddress && (
+                    <div className="rounded-lg bg-gradient-to-r from-indigo-600 via-teal-600 to-emerald-600 px-3.5 py-2 text-xs text-white flex items-center gap-2 shadow-xs">
+                      <MapPin className="w-3.5 h-3.5 shrink-0 text-amber-200" />
+                      <span className="font-semibold text-indigo-100 shrink-0">Selected Address:</span>
+                      <span className="font-bold truncate">{formattedAddress}</span>
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
