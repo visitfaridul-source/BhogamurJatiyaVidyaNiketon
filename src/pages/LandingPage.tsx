@@ -161,39 +161,27 @@ export default function LandingPage() {
           )}
         </div>
         
-        <div className="max-w-4xl mx-auto relative z-10 w-full mt-4 lg:mt-6 flex flex-col items-center px-2 sm:px-6">
+        <div className="max-w-6xl mx-auto relative z-10 w-full mt-4 lg:mt-6 flex flex-col lg:flex-row items-center justify-between gap-8 lg:gap-12 px-2 sm:px-6">
           
-          {/* Hero Content */}
+          {/* Left Side: Hero Content (No background behind Assamese title) */}
           <motion.div 
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
+            initial={{ opacity: 0, x: -25 }}
+            animate={{ opacity: 1, x: 0 }}
             transition={{ duration: 0.6 }}
-            className="w-full flex flex-col items-center text-center relative z-50"
+            className="w-full lg:w-3/5 flex flex-col items-center lg:items-start text-center lg:text-left relative z-50"
           >
-            {/* Premium Interactive School Title Plate with Moving Neon Border */}
-            <div className="relative p-[3px] rounded-[2rem] overflow-hidden shadow-2xl flex items-center justify-center w-full max-w-3xl group mb-5 lg:mb-6 mt-1 select-none">
-              {/* Spinning Neon Aura Borders */}
-              <div className="absolute inset-[-300%] bg-[conic-gradient(from_0deg,transparent_0_340deg,#3b82f6_360deg)] animate-[spin_5s_linear_infinite]" />
-              <div className="absolute inset-[-300%] bg-[conic-gradient(from_180deg,transparent_0_340deg,#e879f9_360deg)] animate-[spin_5s_linear_infinite]" />
-              
-              <div className="relative w-full h-full rounded-[calc(2rem-3px)] px-5 sm:px-8 py-5 sm:py-6 overflow-hidden bg-slate-950/90 backdrop-blur-md flex items-center justify-center isolate border border-white/10">
-                <h1 
-                  className="text-3xl sm:text-4xl md:text-4xl lg:text-5xl xl:text-5xl font-tiro font-bold tracking-tight leading-[1.45] bg-gradient-to-r from-amber-300 via-white to-cyan-300 bg-clip-text text-transparent text-center py-2 antialiased"
-                >
-                  {settings.heroHeadline}
-                </h1>
-                
-                {/* Sleek highlight sweep scan */}
-                <div className="absolute inset-y-0 left-0 w-1/3 h-full bg-gradient-to-r from-transparent via-white/10 to-transparent pointer-events-none group-hover:animate-[shimmer_1.5s_ease-in-out_infinite] z-20" />
-              </div>
-            </div>
+            <h1 
+              className="text-3xl sm:text-4xl md:text-5xl lg:text-5xl xl:text-6xl font-tiro font-bold tracking-tight leading-[1.35] bg-gradient-to-r from-amber-300 via-white to-cyan-300 bg-clip-text text-transparent py-2 antialiased select-none"
+            >
+              {settings.heroHeadline}
+            </h1>
             
-            <p className="text-slate-200 text-sm sm:text-base md:text-xl font-tiro font-bold mt-3 lg:mt-4 max-w-2xl mx-auto leading-relaxed border-l-4 border-green-500 pl-4 py-1.5 bg-gradient-to-r from-green-500/10 to-transparent text-left">
+            <p className="text-slate-200 text-sm sm:text-base md:text-xl font-tiro font-bold mt-3 lg:mt-4 max-w-2xl mx-auto lg:mx-0 leading-relaxed border-l-4 border-green-500 pl-4 py-1.5 bg-gradient-to-r from-green-500/10 to-transparent text-left">
                {settings.aboutText || "য’ত সপোনৰ আৰম্ভণি হয় আৰু ভৱিষ্যত উজলি উঠে।"}
             </p>
             
             {/* Call to Action Buttons */}
-            <div className="flex flex-row flex-wrap items-center justify-center gap-3 mt-6 lg:mt-8 w-full">
+            <div className="flex flex-row flex-wrap items-center justify-center lg:justify-start gap-3 mt-6 lg:mt-8 w-full">
               <button 
                 onClick={() => navigate('/courses')}
                 className="flex items-center justify-center gap-2 bg-white text-slate-900 font-bold text-sm sm:text-base px-6 py-3 rounded-full shadow-lg hover:shadow-xl transition-all duration-300 hover:-translate-y-0.5 active:scale-95 whitespace-nowrap"
@@ -216,6 +204,26 @@ export default function LandingPage() {
                 Watch Tour
               </button>
             </div>
+          </motion.div>
+
+          {/* Right Side: Big School Logo */}
+          <motion.div
+            initial={{ opacity: 0, scale: 0.92 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: 0.6, delay: 0.15 }}
+            className="w-full lg:w-2/5 flex items-center justify-center relative z-30"
+          >
+            {settings.logoUrl ? (
+              <img
+                src={settings.logoUrl}
+                alt={settings.schoolName || 'School Logo'}
+                className="w-52 h-52 sm:w-64 sm:h-64 lg:w-72 lg:h-72 xl:w-80 xl:h-80 object-contain drop-shadow-[0_20px_40px_rgba(59,130,246,0.3)]"
+              />
+            ) : (
+              <div className="w-48 h-48 sm:w-60 sm:h-60 lg:w-72 lg:h-72 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-white shadow-2xl border border-white/20">
+                <BookOpen className="w-24 h-24 sm:w-28 sm:h-28" />
+              </div>
+            )}
           </motion.div>
         </div>
       </section>

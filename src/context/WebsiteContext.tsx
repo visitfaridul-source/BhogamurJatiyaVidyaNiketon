@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useRef, ReactNode } from 'react';
-import { db, handleFirestoreError, OperationType, auth } from '../firebase';
-import { doc, onSnapshot, setDoc } from 'firebase/firestore';
+import { db, auth } from '../firebase';
+import { collection, doc, onSnapshot, setDoc } from 'firebase/firestore';
+import { onAuthStateChanged } from 'firebase/auth';
 
 export interface WebsiteStaffMember {
   id: string;
@@ -248,7 +249,7 @@ const defaultSettings: WebsiteSettings = {
       name: "Dr. S. K. Sharma",
       role: "Principal & Director",
       bio: "An outstanding educator with over 20 years of experience in leading and organizing educational systems to cultivate academic and moral success.",
-      imageUrl: "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&q=80&w=400",
+      imageUrl: "",
       email: "principal@bjvn.edu",
       phone: "+91 94350-00101"
     },
@@ -257,7 +258,7 @@ const defaultSettings: WebsiteSettings = {
       name: "Pranjal Dutta",
       role: "Senior Assamese Language Educator",
       bio: "Dedicated to nurturing love for Assamese literature and language, encouraging creative writing, and fostering cultural pride among students.",
-      imageUrl: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&q=80&w=400",
+      imageUrl: "",
       email: "pranjal@bjvn.edu",
       phone: "+91 94350-00102"
     },
@@ -266,7 +267,7 @@ const defaultSettings: WebsiteSettings = {
       name: "Nabanita Baruah",
       role: "Senior Science & Physics Teacher",
       bio: "Passionate about making scientific concepts digestible and engaging through interactive lab sessions and practical examples.",
-      imageUrl: "https://images.unsplash.com/photo-1567532939604-b6b5b0db2604?auto=format&fit=crop&q=80&w=400",
+      imageUrl: "",
       email: "nabanita@bjvn.edu",
       phone: "+91 94350-00103"
     },
@@ -275,19 +276,14 @@ const defaultSettings: WebsiteSettings = {
       name: "Mridupavan Gogoi",
       role: "Mathematics & Analytical Logic Faculty",
       bio: "Committed to building computational reasoning, arithmetic brilliance, and problem-solving skills in high-school students.",
-      imageUrl: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&q=80&w=400",
+      imageUrl: "",
       email: "mridupavan@bjvn.edu",
       phone: "+91 94350-00104"
     }
   ],
   heroHeadline: "ভগামুৰ জাতীয় বিদ্যা নিকেতন",
   heroSubtitle: "A premium, colorful, and fully responsive platform for administration, teachers, students, and parents. Simplify attendance, fees, exams, and more in one unified dashboard.",
-  heroGalleryImages: [
-    "https://images.unsplash.com/photo-1577896851231-70ef18881754?auto=format&fit=crop&q=80&w=800",
-    "https://images.unsplash.com/photo-1503676260728-1c00da094a0b?auto=format&fit=crop&q=80&w=800",
-    "https://images.unsplash.com/photo-1427504494785-319ce808e063?auto=format&fit=crop&q=80&w=800",
-    "https://images.unsplash.com/photo-1509062522246-3755977927d7?auto=format&fit=crop&q=80&w=800"
-  ],
+  heroGalleryImages: [],
   
   featuresTitle: "Capabilities",
   featuresSubtitle: "Everything you need to run your school",
@@ -301,7 +297,6 @@ const defaultSettings: WebsiteSettings = {
       title: "Admission Open for 2026-2027",
       date: "May 01, 2026",
       description: "Admissions are now open for all classes. Please visit the online admission portal to apply.",
-      imageUrl: "https://images.unsplash.com/photo-1523050854058-8df90110c9f1?q=80&w=800&auto=format&fit=crop",
       isImportant: true
     },
     {
@@ -309,7 +304,6 @@ const defaultSettings: WebsiteSettings = {
       title: "Annual Sports Week",
       date: "April 15, 2026",
       description: "The annual sports week will commence from the 2nd week of May. Students are encouraged to register their names.",
-      imageUrl: "https://images.unsplash.com/photo-1511629091441-ee46146481b6?q=80&w=800&auto=format&fit=crop",
       isImportant: false
     },
     {
@@ -317,7 +311,6 @@ const defaultSettings: WebsiteSettings = {
       title: "Holiday Announcement",
       date: "April 10, 2026",
       description: "The school will remain closed on account of Bihu holidays from 13th to 16th April.",
-      imageUrl: "https://images.unsplash.com/photo-1546410531-bb4caa6b424d?q=80&w=800&auto=format&fit=crop",
       isImportant: true
     }
   ],
@@ -331,8 +324,7 @@ const defaultSettings: WebsiteSettings = {
       rank: "State Rank 1",
       percentage: "99.2%",
       stream: "HSLC",
-      year: "2025",
-      imageUrl: "https://api.dicebear.com/7.x/avataaars/svg?seed=Ravi"
+      year: "2025"
     },
     {
       id: "t2",
@@ -340,8 +332,7 @@ const defaultSettings: WebsiteSettings = {
       rank: "State Rank 3",
       percentage: "98.5%",
       stream: "Science (HS)",
-      year: "2025",
-      imageUrl: "https://api.dicebear.com/7.x/avataaars/svg?seed=Priya"
+      year: "2025"
     },
     {
       id: "t3",
@@ -349,8 +340,7 @@ const defaultSettings: WebsiteSettings = {
       rank: "State Rank 5",
       percentage: "97.8%",
       stream: "Arts (HS)",
-      year: "2025",
-      imageUrl: "https://api.dicebear.com/7.x/avataaars/svg?seed=Amit"
+      year: "2025"
     },
     {
       id: "t4",
@@ -358,8 +348,7 @@ const defaultSettings: WebsiteSettings = {
       rank: "District Topper",
       percentage: "96.5%",
       stream: "HSLC",
-      year: "2024",
-      imageUrl: "https://api.dicebear.com/7.x/avataaars/svg?seed=Sneha"
+      year: "2024"
     },
     {
       id: "t5",
@@ -367,8 +356,7 @@ const defaultSettings: WebsiteSettings = {
       rank: "State Rank 8",
       percentage: "97.1%",
       stream: "Commerce (HS)",
-      year: "2025",
-      imageUrl: "https://api.dicebear.com/7.x/avataaars/svg?seed=Rahul"
+      year: "2025"
     },
     {
       id: "t6",
@@ -376,8 +364,7 @@ const defaultSettings: WebsiteSettings = {
       rank: "District Rank 2",
       percentage: "95.9%",
       stream: "Science (HS)",
-      year: "2024",
-      imageUrl: "https://api.dicebear.com/7.x/avataaars/svg?seed=Kavita"
+      year: "2024"
     }
   ],
 
@@ -397,17 +384,7 @@ const defaultSettings: WebsiteSettings = {
   
   galleryPageTitle: "School Gallery",
   galleryPageSubtitle: "Explore the vibrant life, extraordinary facilities, and memorable moments captured at our campus.",
-  galleryPageItems: [
-    { id: 1, src: 'https://images.unsplash.com/photo-1523050854058-8df90110c9f1?q=80&w=800&auto=format&fit=crop', category: 'Campus', title: 'Main Building Front' },
-    { id: 2, src: 'https://images.unsplash.com/photo-1577896849786-738ed6c78bc3?q=80&w=800&auto=format&fit=crop', category: 'Events', title: 'Annual Science Fair' },
-    { id: 3, src: 'https://images.unsplash.com/photo-1546410531-bb4caa6b424d?q=80&w=800&auto=format&fit=crop', category: 'Academics', title: 'Computer Lab' },
-    { id: 4, src: 'https://images.unsplash.com/photo-1519452328224-2ce1b16bbd90?q=80&w=800&auto=format&fit=crop', category: 'Campus', title: 'Library Study Area' },
-    { id: 5, src: 'https://images.unsplash.com/photo-1587691592099-24045742c181?q=80&w=800&auto=format&fit=crop', category: 'Academics', title: 'Physics Experiment' },
-    { id: 6, src: 'https://images.unsplash.com/photo-1511629091441-ee46146481b6?q=80&w=800&auto=format&fit=crop', category: 'Events', title: 'Sports Day 2023' },
-    { id: 7, src: 'https://images.unsplash.com/photo-1509062522246-3755977927d7?q=80&w=800&auto=format&fit=crop', category: 'Campus', title: 'Classroom Overview' },
-    { id: 8, src: 'https://images.unsplash.com/photo-1427504494785-3a9ca7044f45?q=80&w=800&auto=format&fit=crop', category: 'Academics', title: 'Group Study' },
-    { id: 9, src: 'https://images.unsplash.com/photo-1526628953301-3e589a6a8b74?q=80&w=800&auto=format&fit=crop', category: 'Events', title: 'Graduation Ceremony' },
-  ],
+  galleryPageItems: [],
   
   staffPageTitle: "Meet Our",
   staffPageTitleHighlight: "Educators",
@@ -434,11 +411,11 @@ const defaultSettings: WebsiteSettings = {
   address: "Bhogamur, Nagaon, Assam, 782140",
   aboutText: "য’ত সপোনৰ আৰম্ভণি হয় আৰু ভৱিষ্যত উজলি উঠে।",
   galleryImages: [],
-  principalImageUrl: "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&q=80&w=800",
+  principalImageUrl: undefined,
   principalName: "Dr. S. K. Sharma",
-  principalHeroImage: "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&q=80&w=400",
+  principalHeroImage: undefined,
   principalHeroName: "Dr. S. K. Sharma",
-  vicePrincipalHeroImage: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&q=80&w=400",
+  vicePrincipalHeroImage: undefined,
   vicePrincipalHeroName: "Pranjal Dutta",
   principalTitle: "Principal",
   principalMessageTitle: "From the Principal's Desk",
@@ -503,7 +480,140 @@ interface WebsiteContextType {
 
 const WebsiteContext = createContext<WebsiteContextType | undefined>(undefined);
 
-// Helper to remove any fields with undefined values recursively, as Firestore does not allow standard undefined fields
+const MEDIA_DOC_SENTINEL = '__MEDIA_DOC__';
+const LOCAL_CLEARED_SENTINEL = '__CLEARED__';
+const LOCAL_SETTINGS_KEY = 'bjvn_website_settings';
+const LOCAL_MEDIA_VAULT_KEY = 'bjvn_website_media_vault';
+const LOCAL_MEDIA_PREFIX = 'bjvn_media_';
+const UNPUSHED_KEYS_STORAGE = 'bjvn_website_unpushed_keys';
+
+const DEDICATED_MEDIA_KEYS: (keyof WebsiteSettings)[] = [
+  'logoUrl',
+  'heroOverlayImageUrl',
+  'idCardBackBackgroundUrl',
+  'idCardSchoolPhoto',
+  'watermarkUrl',
+  'principalSignatureUrl',
+  'principalImageUrl',
+  'principalHeroImage',
+  'vicePrincipalHeroImage',
+  'loginSidebarLogoUrl',
+  'loginSidebarQuoteAvatarUrl',
+];
+
+const readLegacyMediaVault = (): Partial<Record<keyof WebsiteSettings, string | null>> => {
+  try {
+    const raw = localStorage.getItem(LOCAL_MEDIA_VAULT_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch {
+    // Ignore storage read error
+  }
+  return {};
+};
+
+const readUnpushedKeys = (): Set<keyof WebsiteSettings> => {
+  try {
+    const raw = localStorage.getItem(UNPUSHED_KEYS_STORAGE);
+    if (raw) {
+      const arr = JSON.parse(raw);
+      if (Array.isArray(arr)) {
+        return new Set(arr as (keyof WebsiteSettings)[]);
+      }
+    }
+  } catch {
+    // Ignore storage read error
+  }
+  return new Set();
+};
+
+const writeUnpushedKeys = (keys: Set<keyof WebsiteSettings>) => {
+  try {
+    if (keys.size === 0) {
+      localStorage.removeItem(UNPUSHED_KEYS_STORAGE);
+    } else {
+      localStorage.setItem(UNPUSHED_KEYS_STORAGE, JSON.stringify(Array.from(keys)));
+    }
+  } catch {
+    // Ignore storage write error
+  }
+};
+
+const writeLocalSettingsAndMedia = (settingsObj: WebsiteSettings) => {
+  const settingsCopy: Record<string, any> = { ...settingsObj };
+
+  // Store each dedicated media slot in its own independent localStorage key so
+  // we avoid 2x JSON duplication and keep the main settings blob compact.
+  for (const key of DEDICATED_MEDIA_KEYS) {
+    const k = String(key);
+    const val = settingsObj[key];
+    try {
+      if (val === null || val === undefined || val === '') {
+        localStorage.setItem(`${LOCAL_MEDIA_PREFIX}${k}`, LOCAL_CLEARED_SENTINEL);
+        settingsCopy[k] = null;
+      } else if (typeof val === 'string' && val !== MEDIA_DOC_SENTINEL) {
+        localStorage.setItem(`${LOCAL_MEDIA_PREFIX}${k}`, val);
+        const isLarge = val.startsWith('data:') || val.length > 500;
+        settingsCopy[k] = isLarge ? MEDIA_DOC_SENTINEL : val;
+      }
+    } catch {
+      // Ignore individual media quota error; keep inline if small
+    }
+  }
+
+  try {
+    localStorage.setItem(LOCAL_SETTINGS_KEY, JSON.stringify(settingsCopy));
+  } catch {
+    // Fallback: strip any large inline arrays if quota is tight
+    try {
+      const compactCopy = { ...settingsCopy };
+      localStorage.setItem(LOCAL_SETTINGS_KEY, JSON.stringify(compactCopy));
+    } catch {
+      // Ignore final quota error
+    }
+  }
+};
+
+const loadInitialSettings = (): WebsiteSettings => {
+  try {
+    const localRaw = localStorage.getItem(LOCAL_SETTINGS_KEY);
+    const legacyVault = readLegacyMediaVault();
+    const parsedLocal: Partial<WebsiteSettings> = localRaw ? JSON.parse(localRaw) : {};
+    const hydrated: WebsiteSettings = { ...defaultSettings, ...parsedLocal };
+
+    for (const key of DEDICATED_MEDIA_KEYS) {
+      const k = String(key);
+      let perKeyVal: string | null = null;
+      try {
+        perKeyVal = localStorage.getItem(`${LOCAL_MEDIA_PREFIX}${k}`);
+      } catch {
+        perKeyVal = null;
+      }
+
+      if (perKeyVal === LOCAL_CLEARED_SENTINEL) {
+        (hydrated as any)[key] = key === 'logoUrl' ? null : undefined;
+      } else if (perKeyVal && perKeyVal !== MEDIA_DOC_SENTINEL) {
+        (hydrated as any)[key] = perKeyVal;
+      } else {
+        const localVal = parsedLocal[key];
+        const legacyVal = legacyVault[key];
+        if ((localVal === MEDIA_DOC_SENTINEL || localVal === undefined) && legacyVal !== undefined) {
+          (hydrated as any)[key] = legacyVal === null ? (key === 'logoUrl' ? null : undefined) : legacyVal;
+        } else if (localVal === null && key !== 'logoUrl') {
+          (hydrated as any)[key] = undefined;
+        } else if (localVal === MEDIA_DOC_SENTINEL) {
+          (hydrated as any)[key] = key === 'logoUrl' ? null : undefined;
+        }
+      }
+    }
+
+    return hydrated;
+  } catch (e) {
+    console.error("Failed to load local storage settings fallback:", e);
+  }
+  return defaultSettings;
+};
+
+// Helper to normalize undefined fields cleanly while preserving explicit nulls on dedicated media keys
 const removeUndefined = (obj: any): any => {
   if (Array.isArray(obj)) {
     return obj.map(item => removeUndefined(item));
@@ -521,32 +631,155 @@ const removeUndefined = (obj: any): any => {
 
 export const WebsiteProvider = ({ children }: { children: ReactNode }) => {
   const saveTimeoutRef = useRef<any>(null);
+  const pendingWriteRef = useRef<number>(0);
+  const latestSettingsRef = useRef<WebsiteSettings>(defaultSettings);
+  const unpushedKeysRef = useRef<Set<keyof WebsiteSettings>>(readUnpushedKeys());
+  const syncedInlineMigrationRef = useRef<Set<keyof WebsiteSettings>>(new Set());
+
   const [settings, setSettings] = useState<WebsiteSettings>(() => {
-    try {
-      const local = localStorage.getItem('bjvn_website_settings');
-      if (local) {
-        return { ...defaultSettings, ...JSON.parse(local) };
-      }
-    } catch (e) {
-      console.error("Failed to load local storage settings fallback:", e);
-    }
-    return defaultSettings;
+    const initial = loadInitialSettings();
+    latestSettingsRef.current = initial;
+    return initial;
   });
 
-  // Firestore Snapshot listener for live website settings
+  const persistToFirestore = async (
+    targetSettings: WebsiteSettings,
+    changedKeys?: Set<keyof WebsiteSettings>
+  ) => {
+    // Combine any previously unpushed keys with current changedKeys
+    const keysToMark = new Set<keyof WebsiteSettings>(unpushedKeysRef.current);
+    if (changedKeys) {
+      changedKeys.forEach((k) => keysToMark.add(k));
+    }
+
+    if (!auth.currentUser) {
+      // User is not Firebase-authenticated (e.g., local preview / fallback session).
+      // Keep local storage authoritative and flush automatically once authenticated.
+      if (keysToMark.size > 0) {
+        unpushedKeysRef.current = keysToMark;
+        writeUnpushedKeys(keysToMark);
+      }
+      return;
+    }
+
+    pendingWriteRef.current += 1;
+    try {
+      const websitePayload: Record<string, any> = { ...targetSettings };
+
+      // Shard dedicated media keys into individual `settings/media_<key>` docs so
+      // `settings/website` never exceeds Firestore's 1MB limit and cleared keys stay null.
+      for (const key of DEDICATED_MEDIA_KEYS) {
+        const rawVal = targetSettings[key];
+        const normalizedVal = rawVal === undefined || rawVal === '' ? null : rawVal;
+        const isLargeMedia = typeof normalizedVal === 'string' && (normalizedVal.startsWith('data:') || normalizedVal.length > 500);
+        const isChanged = !changedKeys || keysToMark.has(key);
+        const needsInlineMigration = isLargeMedia && !syncedInlineMigrationRef.current.has(key);
+
+        if ((isChanged || needsInlineMigration) && normalizedVal !== MEDIA_DOC_SENTINEL) {
+          await setDoc(
+            doc(db, 'settings', `media_${String(key)}`),
+            { value: normalizedVal, updatedAt: Date.now() },
+            { merge: true }
+          );
+          if (isLargeMedia) {
+            syncedInlineMigrationRef.current.add(key);
+          }
+        }
+
+        if (isLargeMedia) {
+          websitePayload[key as string] = MEDIA_DOC_SENTINEL;
+        } else {
+          websitePayload[key as string] = normalizedVal;
+        }
+      }
+
+      const sanitizedSettings = removeUndefined(websitePayload);
+      await setDoc(doc(db, 'settings', 'website'), sanitizedSettings, { merge: true });
+
+      // Clear unpushed marker once Firestore write succeeds
+      unpushedKeysRef.current = new Set<keyof WebsiteSettings>();
+      writeUnpushedKeys(unpushedKeysRef.current);
+    } catch (err: any) {
+      unpushedKeysRef.current = keysToMark;
+      writeUnpushedKeys(keysToMark);
+      console.warn(
+        "Firestore write did not sync, but settings are saved successfully in your local browser storage: ",
+        err.message || String(err)
+      );
+    } finally {
+      pendingWriteRef.current = Math.max(0, pendingWriteRef.current - 1);
+    }
+  };
+
+  // Flush any unpushed local edits automatically when Firebase Auth signs in
   useEffect(() => {
-    const docRef = doc(db, 'settings', 'website');
-    const unsub = onSnapshot(docRef, (snapshot) => {
-      if (snapshot.exists()) {
-        const parsed = snapshot.data() as WebsiteSettings;
-        
+    const unsubAuth = onAuthStateChanged(auth, (firebaseUser) => {
+      if (firebaseUser && unpushedKeysRef.current.size > 0) {
+        const keysToFlush = new Set<keyof WebsiteSettings>(Array.from(unpushedKeysRef.current));
+        void persistToFirestore(latestSettingsRef.current, keysToFlush);
+      }
+    });
+    return () => unsubAuth();
+  }, []);
+
+  // Firestore Snapshot listener for live website settings + sharded media docs
+  useEffect(() => {
+    const colRef = collection(db, 'settings');
+    const unsub = onSnapshot(colRef, (querySnapshot) => {
+      // Never overwrite local unsaved/in-flight media edits with stale server snapshots
+      if (pendingWriteRef.current > 0) {
+        return;
+      }
+
+      let websiteDocExists = false;
+      let websiteData: Partial<WebsiteSettings> = {};
+      const mediaDocValues: Record<string, string | null | undefined> = {};
+
+      querySnapshot.forEach((docSnap) => {
+        if (docSnap.id === 'website') {
+          websiteDocExists = true;
+          websiteData = docSnap.data() as Partial<WebsiteSettings>;
+        } else if (docSnap.id.startsWith('media_')) {
+          const mediaKey = docSnap.id.slice('media_'.length);
+          const data = docSnap.data() as { value?: string | null };
+          mediaDocValues[mediaKey] = data?.value ?? null;
+        }
+      });
+
+      if (websiteDocExists) {
+        const parsed: any = { ...websiteData };
+
+        // Hydrate dedicated media fields from `settings/media_<key>` if available
+        for (const key of DEDICATED_MEDIA_KEYS) {
+          const k = key as string;
+          if (Object.prototype.hasOwnProperty.call(mediaDocValues, k)) {
+            const mediaVal = mediaDocValues[k];
+            syncedInlineMigrationRef.current.add(key);
+            parsed[k] = mediaVal === null ? undefined : mediaVal;
+            if (key === 'logoUrl' && mediaVal === null) {
+              parsed[k] = null;
+            }
+          } else if (parsed[k] === MEDIA_DOC_SENTINEL) {
+            // Preserve local backup if sentinel exists without its media doc yet
+            const localFallback = latestSettingsRef.current[key];
+            parsed[k] = localFallback !== MEDIA_DOC_SENTINEL ? localFallback : undefined;
+          } else if (parsed[k] === null && key !== 'logoUrl') {
+            parsed[k] = undefined;
+          }
+        }
+
+        // Preserve any locally edited keys that haven't synced to Firestore yet
+        for (const unpushedKey of unpushedKeysRef.current) {
+          parsed[unpushedKey as string] = latestSettingsRef.current[unpushedKey];
+        }
+
         // Filter out mock staff members
         if (parsed.staffMembers) {
           const mockStaffIds = ["staff-1", "staff-2", "staff-3"];
-          parsed.staffMembers = parsed.staffMembers.filter(member => !mockStaffIds.includes(member.id));
+          parsed.staffMembers = parsed.staffMembers.filter((member: WebsiteStaffMember) => !mockStaffIds.includes(member.id));
         }
-        
-        // Migration for old default values
+
+        // Migration for old default text values only (never touch uploaded images/logo/backgrounds)
         if (
             parsed.heroHeadline === "Manage your school with complete ease." ||
             parsed.heroHeadline === "Bhogamur Jatiya Vidya Niketon" ||
@@ -556,7 +789,7 @@ export const WebsiteProvider = ({ children }: { children: ReactNode }) => {
         ) {
             parsed.heroHeadline = "ভগামুৰ জাতীয় বিদ্যা নিকেতন";
         }
-        
+
         if (
             !parsed.aboutText ||
             parsed.aboutText === "The most comprehensive and beautifully designed Bhogamur Jatiya Vidya Niketon available." ||
@@ -564,9 +797,9 @@ export const WebsiteProvider = ({ children }: { children: ReactNode }) => {
         ) {
             parsed.aboutText = "য’ত সপোনৰ আৰম্ভণি হয় আৰু ভৱিষ্যত উজলি উঠে।";
         }
-        
+
         if (
-            parsed.schoolName === "School Management System" || 
+            parsed.schoolName === "School Management System" ||
             parsed.schoolName === "Smart School" ||
             parsed.schoolName === "My App" ||
             !parsed.schoolName
@@ -574,58 +807,62 @@ export const WebsiteProvider = ({ children }: { children: ReactNode }) => {
             parsed.schoolName = "Bhogamur Jatiya Vidya Niketon";
         }
 
-        const mergedSettings = { ...defaultSettings, ...parsed };
+        const mergedSettings: WebsiteSettings = { ...defaultSettings, ...parsed };
+        latestSettingsRef.current = mergedSettings;
         setSettings(mergedSettings);
-        try {
-          localStorage.setItem('bjvn_website_settings', JSON.stringify(mergedSettings));
-        } catch (e) {}
-      } else {
-        // If settings doc doesn't exist in Firestore yet, bootstrap if signed in as an admin
+        writeLocalSettingsAndMedia(mergedSettings);
+      } else if (!querySnapshot.metadata.fromCache) {
+        // Bootstrap Firestore from existing local user settings (never inject sample images)
         const userEmail = auth.currentUser?.email?.toLowerCase();
         const allowedAdminEmails = ['visitfaridul@gmail.com', 'bjvnhs@gmail.com'];
         if (userEmail && allowedAdminEmails.includes(userEmail)) {
-          console.log("Admin logged in. Bootstrapping default website settings template to Firestore...");
-          setDoc(doc(db, 'settings', 'website'), removeUndefined(defaultSettings)).catch(err => {
-            console.error("Failed to bootstrap default website settings on Firestore: ", err);
-          });
+          const initialToSync = loadInitialSettings();
+          void persistToFirestore(initialToSync);
         }
       }
     }, () => {
-      // Suppress background listener error in console and load local fallback silently
+      // Suppress background listener error in console and keep local fallback silently
     });
 
     return () => unsub();
   }, []);
 
   const updateSettings = async (newSettings: Partial<WebsiteSettings>) => {
-    setSettings((prev) => {
-      const nextSettings = { ...prev, ...newSettings };
+    const changedKeys = new Set(Object.keys(newSettings) as (keyof WebsiteSettings)[]);
+    changedKeys.forEach((k) => unpushedKeysRef.current.add(k));
+    writeUnpushedKeys(unpushedKeysRef.current);
 
-      // Save to local storage immediately
-      try {
-        localStorage.setItem('bjvn_website_settings', JSON.stringify(nextSettings));
-      } catch (e) {
-        console.error("Local storage save failed:", e);
-      }
+    const hasMediaChange =
+      DEDICATED_MEDIA_KEYS.some((k) => changedKeys.has(k)) ||
+      changedKeys.has('heroGalleryImages') ||
+      changedKeys.has('galleryImages') ||
+      changedKeys.has('galleryPageItems') ||
+      changedKeys.has('staffMembers');
 
-      // Debounce the Firestore write to avoid hitting resource limits and preventing UI lag
-      if (saveTimeoutRef.current) {
-        clearTimeout(saveTimeoutRef.current);
-      }
+    const nextSettings: WebsiteSettings = { ...latestSettingsRef.current, ...newSettings };
+    latestSettingsRef.current = nextSettings;
+    setSettings(nextSettings);
 
+    // Save to local storage immediately
+    writeLocalSettingsAndMedia(nextSettings);
+
+    if (saveTimeoutRef.current) {
+      clearTimeout(saveTimeoutRef.current);
+      saveTimeoutRef.current = null;
+    }
+
+    // Flush immediately whenever uploaded images/logo/background change so reloads never drop them
+    if (hasMediaChange) {
+      await persistToFirestore(nextSettings, changedKeys);
+      return;
+    }
+
+    await new Promise<void>((resolve) => {
       saveTimeoutRef.current = setTimeout(async () => {
-        try {
-          const sanitizedSettings = removeUndefined(nextSettings);
-          await setDoc(doc(db, 'settings', 'website'), sanitizedSettings, { merge: true });
-        } catch (err: any) {
-          console.warn(
-            "Firestore write did not sync, but settings are saved successfully in your local browser storage: ", 
-            err.message || String(err)
-          );
-        }
-      }, 1000); // 1 second debounce for DB write
-
-      return nextSettings;
+        saveTimeoutRef.current = null;
+        await persistToFirestore(latestSettingsRef.current, changedKeys);
+        resolve();
+      }, 600);
     });
   };
 

@@ -14,31 +14,89 @@ export default function Settings() {
   const [saved, setSaved] = useState(false);
   const [activeCategory, setActiveCategory] = useState(categoryParam);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  
-  const lastSettingsRef = useRef(settings);
-  const isDirtyRef = useRef(false);
+
+  const formDataRef = useRef(formData);
+  formDataRef.current = formData;
+  const lastSavedRef = useRef(settings);
+  const dirtyKeysRef = useRef<Set<string>>(new Set());
+  const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const flushDiffKeys = async (keysToFlush: string[], sourceData = formDataRef.current) => {
+    if (keysToFlush.length === 0) return;
+    const patch: Record<string, any> = {};
+    for (const key of keysToFlush) {
+      patch[key] = (sourceData as any)[key];
+    }
+    await updateSettings(patch);
+    for (const key of keysToFlush) {
+      (lastSavedRef.current as any)[key] = patch[key];
+      if (JSON.stringify((formDataRef.current as any)[key]) === JSON.stringify(patch[key])) {
+        dirtyKeysRef.current.delete(key);
+      }
+    }
+  };
 
   useEffect(() => {
-    // If settings change from outside, and we haven't modified the form, update it safely
-    if (!isDirtyRef.current) {
-      lastSettingsRef.current = settings;
-      setFormData(settings);
+    // Sync external settings into formData only for keys that are not currently being edited locally
+    let hasExternalUpdate = false;
+    const nextFormData: any = { ...formDataRef.current };
+    const allKeys = new Set([...Object.keys(settings), ...Object.keys(lastSavedRef.current)]);
+    allKeys.forEach((key) => {
+      if (!dirtyKeysRef.current.has(key)) {
+        const incoming = (settings as any)[key];
+        if (JSON.stringify(nextFormData[key]) !== JSON.stringify(incoming)) {
+          nextFormData[key] = incoming;
+          hasExternalUpdate = true;
+        }
+        (lastSavedRef.current as any)[key] = incoming;
+      }
+    });
+    if (hasExternalUpdate) {
+      formDataRef.current = nextFormData;
+      setFormData(nextFormData);
     }
   }, [settings]);
 
   useEffect(() => {
-    // Detect if user modified formData locally compared to last known baseline settings
-    const isUserModified = JSON.stringify(formData) !== JSON.stringify(lastSettingsRef.current);
-    if (isUserModified) {
-      isDirtyRef.current = true;
-      const timer = setTimeout(() => {
-        updateSettings(formData);
-        // Sync our reference baseline to match so we don't loop or trigger again unnecessarily
-        lastSettingsRef.current = formData;
-      }, 500); // 500ms typing pause debounce for real-time preview sync
-      return () => clearTimeout(timer);
+    const changedKeys: string[] = [];
+    const allKeys = new Set([...Object.keys(formData), ...Object.keys(lastSavedRef.current)]);
+    allKeys.forEach((key) => {
+      if (JSON.stringify((formData as any)[key]) !== JSON.stringify((lastSavedRef.current as any)[key])) {
+        dirtyKeysRef.current.add(key);
+        changedKeys.push(key);
+      }
+    });
+
+    if (changedKeys.length > 0) {
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current);
+      }
+      debounceTimerRef.current = setTimeout(() => {
+        debounceTimerRef.current = null;
+        void flushDiffKeys(Array.from(dirtyKeysRef.current));
+      }, 500);
+      return () => {
+        if (debounceTimerRef.current) {
+          clearTimeout(debounceTimerRef.current);
+          debounceTimerRef.current = null;
+        }
+      };
     }
   }, [formData, updateSettings]);
+
+  const applyImmediateMediaUpdate = (patch: Partial<typeof formData>) => {
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
+    }
+    const keys = Object.keys(patch);
+    keys.forEach((k) => dirtyKeysRef.current.add(k));
+    const next = { ...formDataRef.current, ...patch };
+    formDataRef.current = next;
+    setFormData(next);
+    setSaved(false);
+    void flushDiffKeys(Array.from(dirtyKeysRef.current), next);
+  };
 
   useEffect(() => {
     if (categoryParam !== activeCategory) {
@@ -53,15 +111,24 @@ export default function Settings() {
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target;
-    isDirtyRef.current = true;
+    dirtyKeysRef.current.add(name);
     setFormData(prev => ({ ...prev, [name]: value }));
     setSaved(false);
   };
 
-  const handleSave = () => {
-    isDirtyRef.current = false;
-    updateSettings(formData);
-    lastSettingsRef.current = formData;
+  const handleSave = async () => {
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
+    }
+    const current = formDataRef.current;
+    const allKeys = new Set<string>(Array.from(dirtyKeysRef.current));
+    new Set([...Object.keys(current), ...Object.keys(lastSavedRef.current)]).forEach((key) => {
+      if (JSON.stringify((current as any)[key]) !== JSON.stringify((lastSavedRef.current as any)[key])) {
+        allKeys.add(key);
+      }
+    });
+    await flushDiffKeys(Array.from(allKeys), current);
     setSaved(true);
     setTimeout(() => setSaved(false), 3000);
   };
@@ -73,17 +140,16 @@ export default function Settings() {
       reader.onload = async (event) => {
         if (event.target?.result) {
           const compressed = await compressImage(event.target!.result as string, 300, 300, 0.85);
-          setFormData(prev => ({ ...prev, logoUrl: compressed }));
-          setSaved(false);
+          applyImmediateMediaUpdate({ logoUrl: compressed });
         }
       };
       reader.readAsDataURL(file);
     }
+    e.target.value = '';
   };
 
   const removeLogo = () => {
-    setFormData(prev => ({ ...prev, logoUrl: null }));
-    setSaved(false);
+    applyImmediateMediaUpdate({ logoUrl: null });
   };
 
   return (
@@ -216,7 +282,7 @@ export default function Settings() {
                 {formData.principalSignatureUrl ? (
                   <div className="relative bg-black/5 p-2 rounded-lg">
                     <img src={formData.principalSignatureUrl} alt="Signature" className="h-16 object-contain " />
-                    <button onClick={() => { setFormData(prev => ({...prev, principalSignatureUrl: undefined})); setSaved(false); }} className="absolute -top-3 -right-3 bg-rose-500 text-white w-6 h-6 rounded-full flex items-center justify-center shadow-md">
+                    <button onClick={() => applyImmediateMediaUpdate({ principalSignatureUrl: undefined })} className="absolute -top-3 -right-3 bg-rose-500 text-white w-6 h-6 rounded-full flex items-center justify-center shadow-md">
                       ×
                     </button>
                   </div>
@@ -237,12 +303,12 @@ export default function Settings() {
                       reader.onload = async (event) => {
                         if (event.target?.result) {
                           const compressed = await compressImage(event.target!.result as string, 300, 150, 0.8);
-                          setFormData(prev => ({ ...prev, principalSignatureUrl: compressed }));
-                          setSaved(false);
+                          applyImmediateMediaUpdate({ principalSignatureUrl: compressed });
                         }
                       };
                       reader.readAsDataURL(e.target.files[0]);
                     }
+                    e.target.value = '';
                   }} 
                   accept="image/*" 
                   className="absolute inset-0 w-full h-full opacity-0 cursor-pointer" 
@@ -267,7 +333,7 @@ export default function Settings() {
                 {formData.watermarkUrl ? (
                   <div className="relative">
                     <img src={formData.watermarkUrl} alt="Watermark" className="h-16 object-contain opacity-50" />
-                    <button onClick={() => { setFormData(prev => ({...prev, watermarkUrl: undefined})); setSaved(false); }} className="absolute -top-3 -right-3 bg-rose-500 text-white w-6 h-6 rounded-full flex items-center justify-center shadow-md">
+                    <button onClick={() => applyImmediateMediaUpdate({ watermarkUrl: undefined })} className="absolute -top-3 -right-3 bg-rose-500 text-white w-6 h-6 rounded-full flex items-center justify-center shadow-md">
                       ×
                     </button>
                   </div>
@@ -288,12 +354,12 @@ export default function Settings() {
                       reader.onload = async (event) => {
                         if (event.target?.result) {
                           const compressed = await compressImage(event.target!.result as string, 400, 400, 0.6);
-                          setFormData(prev => ({ ...prev, watermarkUrl: compressed }));
-                          setSaved(false);
+                          applyImmediateMediaUpdate({ watermarkUrl: compressed });
                         }
                       };
                       reader.readAsDataURL(e.target.files[0]);
                     }
+                    e.target.value = '';
                   }} 
                   accept="image/*" 
                   className="absolute inset-0 w-full h-full opacity-0 cursor-pointer" 
@@ -318,7 +384,7 @@ export default function Settings() {
                 {formData.idCardBackBackgroundUrl ? (
                   <div className="relative w-full h-full">
                     <img src={formData.idCardBackBackgroundUrl} alt="Back Background" className="w-full h-full object-cover rounded-lg" />
-                    <button onClick={() => { setFormData(prev => ({...prev, idCardBackBackgroundUrl: undefined})); setSaved(false); }} className="absolute -top-3 -right-3 bg-rose-500 text-white w-6 h-6 rounded-full flex items-center justify-center shadow-md z-10">
+                    <button onClick={() => { localStorage.removeItem('idCardBackBackgroundUrl'); applyImmediateMediaUpdate({ idCardBackBackgroundUrl: undefined }); }} className="absolute -top-3 -right-3 bg-rose-500 text-white w-6 h-6 rounded-full flex items-center justify-center shadow-md z-10">
                       ×
                     </button>
                   </div>
@@ -339,12 +405,12 @@ export default function Settings() {
                       reader.onload = async (event) => {
                         if (event.target?.result) {
                           const compressed = await compressImage(event.target!.result as string, 800, 1200, 0.7);
-                          setFormData(prev => ({ ...prev, idCardBackBackgroundUrl: compressed }));
-                          setSaved(false);
+                          applyImmediateMediaUpdate({ idCardBackBackgroundUrl: compressed });
                         }
                       };
                       reader.readAsDataURL(e.target.files[0]);
                     }
+                    e.target.value = '';
                   }} 
                   accept="image/*" 
                   className="absolute inset-0 w-full h-full opacity-0 cursor-pointer" 
@@ -369,7 +435,7 @@ export default function Settings() {
                 {formData.idCardSchoolPhoto ? (
                   <div className="relative w-full h-full">
                     <img src={formData.idCardSchoolPhoto} alt="School Photo" className="w-full h-full object-cover rounded-lg" />
-                    <button onClick={() => { setFormData(prev => ({...prev, idCardSchoolPhoto: undefined})); localStorage.removeItem('idCardSchoolPhoto'); setSaved(false); }} className="absolute -top-3 -right-3 bg-rose-500 text-white w-6 h-6 rounded-full flex items-center justify-center shadow-md z-10">
+                    <button onClick={() => { localStorage.removeItem('idCardSchoolPhoto'); applyImmediateMediaUpdate({ idCardSchoolPhoto: undefined }); }} className="absolute -top-3 -right-3 bg-rose-500 text-white w-6 h-6 rounded-full flex items-center justify-center shadow-md z-10">
                       ×
                     </button>
                   </div>
@@ -390,13 +456,17 @@ export default function Settings() {
                       reader.onload = async (event) => {
                         if (event.target?.result) {
                           const compressed = await compressImage(event.target!.result as string, 800, 600, 0.75);
-                          setFormData(prev => ({ ...prev, idCardSchoolPhoto: compressed }));
-                          localStorage.setItem('idCardSchoolPhoto', compressed);
-                          setSaved(false);
+                          try {
+                            localStorage.setItem('idCardSchoolPhoto', compressed);
+                          } catch {
+                            // Ignore quota error
+                          }
+                          applyImmediateMediaUpdate({ idCardSchoolPhoto: compressed });
                         }
                       };
                       reader.readAsDataURL(e.target.files[0]);
                     }
+                    e.target.value = '';
                   }} 
                   accept="image/*" 
                   className="absolute inset-0 w-full h-full opacity-0 cursor-pointer" 
@@ -410,7 +480,15 @@ export default function Settings() {
                   value={formData.idCardSchoolPhoto || ''}
                   onChange={(e) => {
                     handleChange(e);
-                    localStorage.setItem('idCardSchoolPhoto', e.target.value);
+                    try {
+                      if (e.target.value) {
+                        localStorage.setItem('idCardSchoolPhoto', e.target.value);
+                      } else {
+                        localStorage.removeItem('idCardSchoolPhoto');
+                      }
+                    } catch {
+                      // Ignore quota error
+                    }
                   }}
                   placeholder="Or paste school photo URL here"
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm text-slate-800 focus:outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20"
@@ -470,7 +548,7 @@ export default function Settings() {
                         <div key={i} className="relative group rounded-xl overflow-hidden aspect-[4/3] bg-slate-100 border border-slate-200">
                            <img src={img} alt={`Hero Gallery ${i}`} className="w-full h-full object-cover" />
                            <button 
-                             onClick={() => setFormData(prev => ({...prev, heroGalleryImages: prev.heroGalleryImages.filter((_, idx) => idx !== i)}))}
+                             onClick={() => applyImmediateMediaUpdate({ heroGalleryImages: (formDataRef.current.heroGalleryImages || []).filter((_, idx) => idx !== i) })}
                              className="absolute top-2 right-2 bg-rose-500 text-white w-6 h-6 rounded-full flex items-center justify-center shadow-md opacity-0 group-hover:opacity-100 transition-opacity"
                            >
                              ×
@@ -491,8 +569,7 @@ export default function Settings() {
                                  reader.onload = async (event) => {
                                    if (event.target?.result) {
                                      const compressed = await compressImage(event.target!.result as string, 800, 600, 0.75);
-                                     setFormData(prev => ({ ...prev, heroGalleryImages: [...(prev.heroGalleryImages || []), compressed] }));
-                                     setSaved(false);
+                                     applyImmediateMediaUpdate({ heroGalleryImages: [...(formDataRef.current.heroGalleryImages || []), compressed] });
                                    }
                                  };
                                  reader.readAsDataURL(e.target.files[0]);
@@ -514,8 +591,7 @@ export default function Settings() {
                                 e.preventDefault();
                                 const val = e.currentTarget.value;
                                 if (val) {
-                                   setFormData(prev => ({ ...prev, heroGalleryImages: [...(prev.heroGalleryImages || []), val] }));
-                                   setSaved(false);
+                                   applyImmediateMediaUpdate({ heroGalleryImages: [...(formDataRef.current.heroGalleryImages || []), val] });
                                    e.currentTarget.value = '';
                                 }
                              }
@@ -526,8 +602,7 @@ export default function Settings() {
                           onClick={(e) => {
                             const input = e.currentTarget.previousElementSibling as HTMLInputElement;
                             if (input && input.value) {
-                               setFormData(prev => ({ ...prev, heroGalleryImages: [...(prev.heroGalleryImages || []), input.value] }));
-                               setSaved(false);
+                               applyImmediateMediaUpdate({ heroGalleryImages: [...(formDataRef.current.heroGalleryImages || []), input.value] });
                                input.value = '';
                             }
                           }}
@@ -545,7 +620,7 @@ export default function Settings() {
                       {formData.heroOverlayImageUrl ? (
                         <div className="relative w-full h-full">
                           <img src={formData.heroOverlayImageUrl} alt="Hero Overlay" className="w-full h-full object-cover rounded-xl" />
-                          <button onClick={(e) => { e.preventDefault(); setFormData(prev => ({...prev, heroOverlayImageUrl: undefined})); setSaved(false); }} className="absolute top-2 right-2 bg-rose-500 text-white w-6 h-6 rounded-full flex items-center justify-center shadow-md">
+                          <button onClick={(e) => { e.preventDefault(); applyImmediateMediaUpdate({ heroOverlayImageUrl: undefined }); }} className="absolute top-2 right-2 bg-rose-500 text-white w-6 h-6 rounded-full flex items-center justify-center shadow-md">
                             ×
                           </button>
                         </div>
@@ -569,8 +644,7 @@ export default function Settings() {
                             reader.onload = async (event) => {
                               if (event.target?.result) {
                                 const compressed = await compressImage(event.target!.result as string, 800, 600, 0.7);
-                                setFormData(prev => ({ ...prev, heroOverlayImageUrl: compressed }));
-                                setSaved(false);
+                                applyImmediateMediaUpdate({ heroOverlayImageUrl: compressed });
                               }
                             };
                             reader.readAsDataURL(e.target.files[0]);
@@ -1146,7 +1220,7 @@ export default function Settings() {
                            <img src={formData.principalImageUrl} alt="Principal" className="w-full h-full object-contain rounded-xl p-1 bg-slate-50" />
                            <button 
                              type="button"
-                             onClick={() => { setFormData(prev => ({...prev, principalImageUrl: ''})); setSaved(false); }} 
+                             onClick={() => applyImmediateMediaUpdate({ principalImageUrl: undefined })} 
                              className="absolute top-1 right-1 bg-rose-500 text-white w-5 h-5 rounded-full flex items-center justify-center text-xs shadow-md hover:bg-rose-600 transition-colors z-10"
                            >
                              ×
@@ -1169,12 +1243,12 @@ export default function Settings() {
                              reader.onload = async (event) => {
                                if (event.target?.result) {
                                  const compressed = await compressImage(event.target!.result as string, 500, 500, 0.75);
-                                 setFormData(prev => ({ ...prev, principalImageUrl: compressed }));
-                                 setSaved(false);
+                                 applyImmediateMediaUpdate({ principalImageUrl: compressed });
                                }
                              };
                              reader.readAsDataURL(e.target.files[0]);
                            }
+                           e.target.value = '';
                          }} 
                          accept="image/*" 
                          className="absolute inset-0 w-full h-full opacity-0 cursor-pointer" 
@@ -1343,7 +1417,7 @@ export default function Settings() {
                         {formData.loginSidebarLogoUrl ? (
                           <div className="relative">
                             <img src={formData.loginSidebarLogoUrl} alt="Login Logo" className="h-[72px] object-contain" />
-                            <button onClick={() => { setFormData(prev => ({...prev, loginSidebarLogoUrl: undefined})); setSaved(false); }} className="absolute -top-3 -right-3 bg-rose-500 text-white w-6 h-6 rounded-full flex items-center justify-center shadow-md">
+                            <button onClick={() => applyImmediateMediaUpdate({ loginSidebarLogoUrl: undefined })} className="absolute -top-3 -right-3 bg-rose-500 text-white w-6 h-6 rounded-full flex items-center justify-center shadow-md">
                               ×
                             </button>
                           </div>
@@ -1363,12 +1437,12 @@ export default function Settings() {
                               reader.onload = async (event) => {
                                 if (event.target?.result) {
                                   const compressed = await compressImage(event.target!.result as string, 400, 400, 0.8);
-                                  setFormData(prev => ({ ...prev, loginSidebarLogoUrl: compressed }));
-                                  setSaved(false);
+                                  applyImmediateMediaUpdate({ loginSidebarLogoUrl: compressed });
                                 }
                               };
                               reader.readAsDataURL(e.target.files[0]);
                             }
+                            e.target.value = '';
                           }} 
                           accept="image/*" 
                           className="absolute inset-0 w-full h-full opacity-0 cursor-pointer" 
@@ -1393,7 +1467,7 @@ export default function Settings() {
                         {formData.loginSidebarQuoteAvatarUrl ? (
                           <div className="relative">
                             <img src={formData.loginSidebarQuoteAvatarUrl} alt="Avatar" className="w-16 h-16 rounded-full object-cover shadow-sm bg-slate-800" />
-                            <button onClick={() => { setFormData(prev => ({...prev, loginSidebarQuoteAvatarUrl: undefined})); setSaved(false); }} className="absolute -top-2 -right-2 bg-rose-500 text-white w-6 h-6 rounded-full flex items-center justify-center shadow-md">
+                            <button onClick={() => applyImmediateMediaUpdate({ loginSidebarQuoteAvatarUrl: undefined })} className="absolute -top-2 -right-2 bg-rose-500 text-white w-6 h-6 rounded-full flex items-center justify-center shadow-md">
                               ×
                             </button>
                           </div>
@@ -1413,12 +1487,12 @@ export default function Settings() {
                               reader.onload = async (event) => {
                                 if (event.target?.result) {
                                   const compressed = await compressImage(event.target!.result as string, 200, 200, 0.75);
-                                  setFormData(prev => ({ ...prev, loginSidebarQuoteAvatarUrl: compressed }));
-                                  setSaved(false);
+                                  applyImmediateMediaUpdate({ loginSidebarQuoteAvatarUrl: compressed });
                                 }
                               };
                               reader.readAsDataURL(e.target.files[0]);
                             }
+                            e.target.value = '';
                           }} 
                           accept="image/*" 
                           className="absolute inset-0 w-full h-full opacity-0 cursor-pointer" 
@@ -1823,7 +1897,7 @@ export default function Settings() {
                    <button
                      type="button"
                      onClick={() => {
-                       isDirtyRef.current = true;
+                       dirtyKeysRef.current.add('enableFaceAttendance');
                        setFormData(prev => ({ 
                          ...prev, 
                          enableFaceAttendance: prev.enableFaceAttendance === undefined ? false : !prev.enableFaceAttendance 
@@ -1849,7 +1923,7 @@ export default function Settings() {
                    <button
                      type="button"
                      onClick={() => {
-                       isDirtyRef.current = true;
+                       dirtyKeysRef.current.add('enableQrAttendance');
                        setFormData(prev => ({ 
                          ...prev, 
                          enableQrAttendance: prev.enableQrAttendance === undefined ? false : !prev.enableQrAttendance 
