@@ -335,7 +335,9 @@ export default function LandingPage() {
 
                 <div className="relative z-10 flex-1 min-w-0 lg:w-full lg:pt-1">
                   <p className="text-xs font-medium text-blue-300">
-                    {settings.principalTitle || 'Principal'}
+                    {!settings.principalTitle || settings.principalTitle.trim().toLowerCase() === 'principal'
+                      ? 'Director'
+                      : settings.principalTitle}
                   </p>
                   <h3 className="text-lg sm:text-xl font-tiro font-bold text-white leading-snug mt-0.5 truncate">
                     {!settings.principalName || settings.principalName.trim().toLowerCase() === 'dr. s. k. sharma'
@@ -350,7 +352,7 @@ export default function LandingPage() {
                     <div className="mt-3 pt-3 border-t border-white/10">
                       <img
                         src={settings.principalSignatureUrl}
-                        alt="Principal Signature"
+                        alt="Director Signature"
                         referrerPolicy="no-referrer"
                         className="h-9 object-contain brightness-0 invert opacity-85"
                       />
@@ -364,13 +366,16 @@ export default function LandingPage() {
                 <div className="space-y-4">
                   <div className="flex items-center justify-between gap-3">
                     <span className="text-xs font-semibold text-blue-700 tracking-wide">
-                      Principal&apos;s Message
+                      Director&apos;s Message
                     </span>
                     <Quote className="w-6 h-6 text-slate-200 shrink-0" aria-hidden="true" />
                   </div>
 
                   <h2 className="text-2xl sm:text-3xl font-tiro font-bold text-slate-900 leading-tight text-balance">
-                    {settings.principalMessageTitle || "From the Principal's Desk"}
+                    {!settings.principalMessageTitle ||
+                    settings.principalMessageTitle.trim().toLowerCase() === "from the principal's desk"
+                      ? "From the Director's Desk"
+                      : settings.principalMessageTitle}
                   </h2>
 
                   <blockquote className="text-base sm:text-lg font-tiro italic text-slate-800 leading-relaxed border-y border-slate-100 py-3">

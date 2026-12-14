@@ -1289,7 +1289,7 @@ export default function Settings() {
                       name="principalTitle"
                       value={formData.principalTitle || ''}
                       onChange={handleChange}
-                      placeholder="e.g. Principal"
+                      placeholder="e.g. Director"
                       className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm text-slate-800 font-medium focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
                     />
                  </div>
@@ -1300,7 +1300,7 @@ export default function Settings() {
                       name="principalMessageTitle"
                       value={formData.principalMessageTitle || ''}
                       onChange={handleChange}
-                      placeholder="e.g. From the Principal's Desk"
+                      placeholder="e.g. From the Director's Desk"
                       className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm text-slate-800 font-medium focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
                     />
                  </div>

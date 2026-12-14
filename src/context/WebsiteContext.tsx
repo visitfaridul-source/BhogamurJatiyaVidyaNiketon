@@ -247,7 +247,7 @@ const defaultSettings: WebsiteSettings = {
     {
       id: "edu-1",
       name: "Mubarak Hussain",
-      role: "Principal & Director",
+      role: "Director",
       bio: "An outstanding educator with over 20 years of experience in leading and organizing educational systems to cultivate academic and moral success.",
       imageUrl: "",
       email: "principal@bjvn.edu",
@@ -417,8 +417,8 @@ const defaultSettings: WebsiteSettings = {
   principalHeroName: "Mubarak Hussain",
   vicePrincipalHeroImage: undefined,
   vicePrincipalHeroName: "Pranjal Dutta",
-  principalTitle: "Principal",
-  principalMessageTitle: "From the Principal's Desk",
+  principalTitle: "Director",
+  principalMessageTitle: "From the Director's Desk",
   principalMessageQuote: "Education is not just about academic excellence, but about nurturing character, creativity, and compassion in every child.",
   principalMessageBody: "Dear Parents, Students, and Well-wishers,\n\nIt gives me immense pleasure to welcome you to our distinguished institution. We have consistently strived to create an environment that encourages curiosity, critical thinking, and innovation. We believe that every child is unique and possesses extraordinary potential waiting to be discovered.\n\nOur dedicated faculty focuses on delivering a holistic educational experience. Beyond the rigorous academic curriculum, we emphasize the importance of sports, arts, and moral values. We aim to equip our students not just with knowledge, but with the wisdom to use it for the betterment of society.\n\nAs we navigate the challenges and opportunities of the 21st century, our focus remains steadfast on preparing our youth to be responsible global citizens. We value the partnership of our parents in this deeply rewarding journey and look forward to building a brighter future together.\n\nLet us work hand in hand to help our students soar to new heights.",
   principalSignatureUrl: undefined,
@@ -611,6 +611,12 @@ const loadInitialSettings = (): WebsiteSettings => {
     }
     if (!hydrated.principalHeroName || hydrated.principalHeroName.trim().toLowerCase() === 'dr. s. k. sharma') {
       hydrated.principalHeroName = 'Mubarak Hussain';
+    }
+    if (!hydrated.principalTitle || hydrated.principalTitle.trim().toLowerCase() === 'principal') {
+      hydrated.principalTitle = 'Director';
+    }
+    if (!hydrated.principalMessageTitle || hydrated.principalMessageTitle.trim().toLowerCase() === "from the principal's desk") {
+      hydrated.principalMessageTitle = "From the Director's Desk";
     }
 
     return hydrated;
@@ -819,6 +825,12 @@ export const WebsiteProvider = ({ children }: { children: ReactNode }) => {
         }
         if (!parsed.principalHeroName || String(parsed.principalHeroName).trim().toLowerCase() === 'dr. s. k. sharma') {
             parsed.principalHeroName = "Mubarak Hussain";
+        }
+        if (!parsed.principalTitle || String(parsed.principalTitle).trim().toLowerCase() === 'principal') {
+            parsed.principalTitle = "Director";
+        }
+        if (!parsed.principalMessageTitle || String(parsed.principalMessageTitle).trim().toLowerCase() === "from the principal's desk") {
+            parsed.principalMessageTitle = "From the Director's Desk";
         }
 
         const mergedSettings: WebsiteSettings = { ...defaultSettings, ...parsed };

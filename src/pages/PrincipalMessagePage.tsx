@@ -87,7 +87,10 @@ export default function PrincipalMessagePage() {
               )}
 
               <h1 className="text-3xl sm:text-5xl font-tiro font-bold text-center text-slate-900 mb-6 drop-shadow-sm leading-tight">
-                {settings.principalMessageTitle || "From the Principal's Desk"}
+                {!settings.principalMessageTitle ||
+                settings.principalMessageTitle.trim().toLowerCase() === "from the principal's desk"
+                  ? "From the Director's Desk"
+                  : settings.principalMessageTitle}
               </h1>
               <div className="w-24 h-1.5 bg-gradient-to-r from-blue-600 to-indigo-600 mx-auto rounded-full mb-12"></div>
 
@@ -132,7 +135,11 @@ export default function PrincipalMessagePage() {
                         ? 'Mubarak Hussain'
                         : settings.principalName}
                     </h3>
-                    <p className="text-blue-600 font-semibold tracking-wide text-sm uppercase">{settings.principalTitle || "Principal"}</p>
+                    <p className="text-blue-600 font-semibold tracking-wide text-sm uppercase">
+                      {!settings.principalTitle || settings.principalTitle.trim().toLowerCase() === 'principal'
+                        ? 'Director'
+                        : settings.principalTitle}
+                    </p>
                     <p className="text-slate-500 text-sm mt-1">{settings.schoolName}</p>
                   </div>
                   

@@ -112,7 +112,7 @@ export default function AdminLayout() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 flex overflow-hidden print:overflow-visible print:block print:h-auto">
+    <div className="h-screen h-[100dvh] bg-slate-50 flex overflow-hidden print:overflow-visible print:block print:h-auto">
       {/* Mobile Sidebar Overlay */}
       <AnimatePresence>
         {sidebarOpen && (
@@ -130,12 +130,12 @@ export default function AdminLayout() {
       <motion.aside
         initial={false}
         className={cn(
-          "fixed md:static inset-y-0 left-0 z-50 flex flex-col bg-slate-900 text-slate-300 w-[280px] print:hidden",
+          "fixed md:static inset-y-0 left-0 z-50 flex flex-col h-full bg-slate-900 text-slate-300 w-[280px] shrink-0 print:hidden",
           "transition-transform duration-300 ease-in-out md:transform-none md:translate-x-0 md:relative",
           !sidebarOpen && "-translate-x-full"
         )}
       >
-        <div className="flex items-center justify-between h-20 px-6 border-b border-slate-800 bg-slate-950">
+        <div className="flex items-center justify-between h-20 px-6 border-b border-slate-800 bg-slate-950 shrink-0">
           <button onClick={() => navigate('/')} className="flex items-center gap-3 hover:opacity-80 transition-opacity whitespace-nowrap overflow-hidden text-left">
              {settings.logoUrl ? (
                 <img src={settings.logoUrl} alt={settings.schoolName} className="h-10 object-contain shrink-0" />
@@ -151,7 +151,7 @@ export default function AdminLayout() {
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto py-6 px-4 flex flex-col gap-2">
+        <div className="flex-1 min-h-0 overflow-y-scroll sidebar-scrollbar py-6 px-4 flex flex-col gap-2">
           {/* Top Navigation Items (Dashboard, Students, Admin Data, Courses, Promotions) */}
           {primaryNavItemsBeforeStaff.filter(item => {
             if (user.role === 'Super Admin' || user.role === 'Admin') return true;
@@ -461,7 +461,7 @@ export default function AdminLayout() {
           )}
         </div>
 
-        <div className="p-4 border-t border-white/10 flex flex-col gap-2">
+        <div className="p-4 border-t border-white/10 flex flex-col gap-2 shrink-0">
           <button 
             onClick={() => navigate('/')}
             className="flex items-center gap-4 px-4 py-3.5 rounded-2xl font-medium text-slate-300 hover:bg-white/5 hover:text-white transition-all w-full md:hidden"
@@ -480,9 +480,9 @@ export default function AdminLayout() {
       </motion.aside>
 
       {/* Main Content */}
-      <div className="flex-1 flex flex-col min-w-0 print:block print:h-auto print:overflow-visible">
+      <div className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden print:block print:h-auto print:overflow-visible">
         {/* Topbar */}
-        <header className="h-16 md:h-20 bg-white border-b border-slate-200 flex items-center justify-between px-4 md:px-8 sticky top-0 z-30 print:hidden">
+        <header className="h-16 md:h-20 bg-white border-b border-slate-200 flex items-center justify-between px-4 md:px-8 shrink-0 sticky top-0 z-30 print:hidden">
           <div className="flex items-center gap-4">
             <button 
               className="md:hidden p-2 rounded-xl bg-white shadow-sm border border-slate-100 hover:bg-slate-50 transition-colors"
