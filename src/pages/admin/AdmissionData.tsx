@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from 'react';
-import { useSchool } from '../../context/SchoolContext';
+import { createPortal } from 'react-dom';
+import { useSchool, OnlineAdmissionForm } from '../../context/SchoolContext';
 import { useConfirm } from '../../context/ConfirmationContext';
-import { Download, Check, X, Search, Filter, Trash2 } from 'lucide-react';
+import { Download, Check, X, Search, Trash2, Eye, Phone, MapPin, Calendar, User, ShieldCheck, Hash } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { buildAdmissionRequestNoMap } from '../../lib/utils';
 
@@ -48,6 +49,7 @@ export default function AdmissionData() {
   const { confirm } = useConfirm();
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
+  const [viewingAdmission, setViewingAdmission] = useState<OnlineAdmissionForm | null>(null);
 
   const requestNoMap = useMemo(
     () => buildAdmissionRequestNoMap(onlineAdmissions),
@@ -262,17 +264,27 @@ export default function AdmissionData() {
                     </td>
                     <td className="px-4 py-3 whitespace-nowrap text-right">
                       <div className="flex items-center justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setViewingAdmission(admission)}
+                          className="p-1.5 text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors border border-indigo-200 cursor-pointer"
+                          title="View Application Details"
+                        >
+                          <Eye className="w-4 h-4" />
+                        </button>
                         {admission.status === 'Pending' ? (
                           <>
                             <button 
+                              type="button"
                               onClick={() => handleUpdateStatus(admission.id, 'Approved')}
-                              className="p-1.5 text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors border border-emerald-200" title="Approve & Enroll"
+                              className="p-1.5 text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors border border-emerald-200 cursor-pointer" title="Approve & Enroll"
                             >
                               <Check className="w-4 h-4" />
                             </button>
                             <button 
+                              type="button"
                               onClick={() => handleUpdateStatus(admission.id, 'Rejected')}
-                              className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg transition-colors border border-rose-200" title="Reject">
+                              className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg transition-colors border border-rose-200 cursor-pointer" title="Reject">
                               <X className="w-4 h-4" />
                             </button>
                           </>
@@ -280,8 +292,9 @@ export default function AdmissionData() {
                           <span className="text-xs font-bold text-slate-400 mr-1.5">Processed</span>
                         )}
                         <button 
+                          type="button"
                           onClick={() => handleDeleteAdmission(admission.id)}
-                          className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors border border-slate-200 hover:border-rose-200"
+                          className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors border border-slate-200 hover:border-rose-200 cursor-pointer"
                           title="Delete Request"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -295,6 +308,174 @@ export default function AdmissionData() {
           </table>
         </div>
       </div>
+
+      {viewingAdmission && createPortal(
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-sm animate-fade-in"
+          onClick={() => setViewingAdmission(null)}
+        >
+          <div
+            className="bg-white rounded-3xl w-full max-w-2xl max-h-[92vh] overflow-hidden shadow-2xl border border-slate-200 flex flex-col"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Modal Header */}
+            <div className="bg-gradient-to-r from-indigo-950 via-slate-900 to-indigo-900 text-white px-5 py-4 flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="px-2.5 py-0.5 rounded-lg bg-cyan-500/20 border border-cyan-400/40 text-cyan-200 text-xs font-black tracking-wider">
+                    REQ #{requestNoMap.get(viewingAdmission.id) || viewingAdmission.id}
+                  </span>
+                  <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                    viewingAdmission.status === 'Approved' ? 'bg-emerald-500/20 text-emerald-200 border border-emerald-400/40' :
+                    viewingAdmission.status === 'Rejected' ? 'bg-rose-500/20 text-rose-200 border border-rose-400/40' :
+                    'bg-amber-500/20 text-amber-200 border border-amber-400/40'
+                  }`}>
+                    {viewingAdmission.status}
+                  </span>
+                </div>
+                <p className="text-xs text-indigo-200 mt-1">
+                  Submitted on {ensureDDMMYYYY(viewingAdmission.submitDate)}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setViewingAdmission(null)}
+                className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer shrink-0"
+                aria-label="Close application view"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Modal Body */}
+            <div className="p-5 overflow-y-auto space-y-5">
+              {/* Applicant Hero Strip */}
+              <div className="flex flex-col sm:flex-row items-center sm:items-start gap-4 p-4 rounded-2xl bg-slate-50 border border-slate-200/80">
+                <img
+                  src={viewingAdmission.photoUrl || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(viewingAdmission.name || 'Student')}`}
+                  alt={viewingAdmission.name || 'Applicant'}
+                  referrerPolicy="no-referrer"
+                  onError={(e) => {
+                    const fallback = `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(viewingAdmission.name || 'Student')}`;
+                    if (e.currentTarget.src !== fallback) e.currentTarget.src = fallback;
+                  }}
+                  className="w-24 h-24 rounded-2xl object-cover border-2 border-white shadow-md bg-white shrink-0"
+                />
+                <div className="text-center sm:text-left min-w-0 flex-1 space-y-1.5">
+                  <h2 className="text-lg sm:text-xl font-black text-slate-900 uppercase tracking-tight break-words">
+                    {viewingAdmission.name || '-'}
+                  </h2>
+                  <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+                    <span className="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-bold">
+                      Class Applied: {viewingAdmission.class || '-'}
+                    </span>
+                    <span className={`px-2.5 py-1 rounded-lg text-xs font-bold border ${
+                      viewingAdmission.gender === 'Female' ? 'bg-fuchsia-50 text-fuchsia-700 border-fuchsia-200' :
+                      viewingAdmission.gender === 'Other' ? 'bg-slate-100 text-slate-700 border-slate-200' :
+                      'bg-sky-50 text-sky-700 border-sky-200'
+                    }`}>
+                      {viewingAdmission.gender || 'Male'}
+                    </span>
+                  </div>
+                  <p className="text-xs font-mono text-slate-500">
+                    Reference ID: {viewingAdmission.id}
+                  </p>
+                </div>
+              </div>
+
+              {/* Application Details Grid */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+                <div className="p-3.5 rounded-2xl bg-slate-50/70 border border-slate-200/70">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                    <User className="w-3.5 h-3.5 text-indigo-500" /> Father's Name
+                  </p>
+                  <p className="font-bold text-slate-800 mt-1 uppercase">{viewingAdmission.parentName || '-'}</p>
+                </div>
+
+                <div className="p-3.5 rounded-2xl bg-slate-50/70 border border-slate-200/70">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                    <User className="w-3.5 h-3.5 text-fuchsia-500" /> Mother's Name
+                  </p>
+                  <p className="font-bold text-slate-800 mt-1 uppercase">{viewingAdmission.motherName || '-'}</p>
+                </div>
+
+                <div className="p-3.5 rounded-2xl bg-slate-50/70 border border-slate-200/70">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                    <Calendar className="w-3.5 h-3.5 text-emerald-500" /> Date of Birth
+                  </p>
+                  <p className="font-bold text-slate-800 mt-1">{ensureDDMMYYYY(viewingAdmission.dob)}</p>
+                </div>
+
+                <div className="p-3.5 rounded-2xl bg-slate-50/70 border border-slate-200/70">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                    <Phone className="w-3.5 h-3.5 text-sky-500" /> Mobile Number
+                  </p>
+                  <p className="font-bold text-slate-800 mt-1">{viewingAdmission.phone || '-'}</p>
+                </div>
+
+                <div className="sm:col-span-2 p-3.5 rounded-2xl bg-slate-50/70 border border-slate-200/70">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                    <MapPin className="w-3.5 h-3.5 text-rose-500" /> Residential Address
+                  </p>
+                  <p className="font-semibold text-slate-800 mt-1 uppercase">{viewingAdmission.address || '-'}</p>
+                </div>
+
+                <div className="p-3.5 rounded-2xl bg-slate-50/70 border border-slate-200/70">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                    <ShieldCheck className="w-3.5 h-3.5 text-amber-500" /> Aadhaar Number
+                  </p>
+                  <p className="font-bold font-mono text-slate-800 mt-1">{viewingAdmission.aadhaar || '-'}</p>
+                </div>
+
+                <div className="p-3.5 rounded-2xl bg-slate-50/70 border border-slate-200/70">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                    <Hash className="w-3.5 h-3.5 text-teal-500" /> PEN / APAAR ID
+                  </p>
+                  <p className="font-bold font-mono text-slate-800 mt-1">
+                    PEN: {viewingAdmission.pen || '-'} &bull; APAAR: {viewingAdmission.apaar || '-'}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Modal Footer */}
+            <div className="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-end gap-2.5">
+              {viewingAdmission.status === 'Pending' && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleUpdateStatus(viewingAdmission.id, 'Rejected');
+                      setViewingAdmission(null);
+                    }}
+                    className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold transition-colors cursor-pointer"
+                  >
+                    <X className="w-4 h-4" /> Reject
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleUpdateStatus(viewingAdmission.id, 'Approved');
+                      setViewingAdmission(null);
+                    }}
+                    className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition-colors cursor-pointer"
+                  >
+                    <Check className="w-4 h-4" /> Approve & Enroll
+                  </button>
+                </>
+              )}
+              <button
+                type="button"
+                onClick={() => setViewingAdmission(null)}
+                className="px-4 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-bold transition-colors cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
     </div>
   );
 }
