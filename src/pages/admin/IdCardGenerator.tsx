@@ -67,7 +67,7 @@ export default function IdCardGenerator() {
       const local = localStorage.getItem('school_administrators_v1');
       if (local) return JSON.parse(local);
     } catch (e) {}
-    return DEFAULT_ADMINISTRATORS;
+    return [];
   });
 
   useEffect(() => {
@@ -77,18 +77,16 @@ export default function IdCardGenerator() {
         snapshot.forEach((docSnap) => list.push({ id: docSnap.id, ...(docSnap.data() as any) }));
         setOtherStaffList(list);
       }
-    }, (err) => {
-      console.warn("Silent fallback to local other-staff:", err);
+    }, () => {
+      // Silent fallback to local cache
     });
 
     const unsubAdmins = onSnapshot(collection(db, 'administrators'), (snapshot) => {
-      if (!snapshot.empty) {
-        const list: AdministratorMember[] = [];
-        snapshot.forEach((docSnap) => list.push({ id: docSnap.id, ...(docSnap.data() as any) }));
-        setAdminList(list);
-      }
-    }, (err) => {
-      console.warn("Silent fallback to local administrators:", err);
+      const list: AdministratorMember[] = [];
+      snapshot.forEach((docSnap) => list.push({ id: docSnap.id, ...(docSnap.data() as any) }));
+      setAdminList(list);
+    }, () => {
+      // Silent fallback to local cache
     });
 
     return () => {

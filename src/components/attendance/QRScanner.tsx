@@ -127,7 +127,7 @@ export default function QRScanner({
       const local = localStorage.getItem('school_administrators_v1');
       if (local) return JSON.parse(local);
     } catch (e) {}
-    return DEFAULT_ADMINISTRATORS;
+    return [];
   });
 
   useEffect(() => {
@@ -140,11 +140,9 @@ export default function QRScanner({
     }, () => {});
 
     const unsubAdmins = onSnapshot(collection(db, 'administrators'), (snapshot) => {
-      if (!snapshot.empty) {
-        const list: AdministratorMember[] = [];
-        snapshot.forEach((docSnap) => list.push({ id: docSnap.id, ...(docSnap.data() as any) }));
-        setAdminList(list);
-      }
+      const list: AdministratorMember[] = [];
+      snapshot.forEach((docSnap) => list.push({ id: docSnap.id, ...(docSnap.data() as any) }));
+      setAdminList(list);
     }, () => {});
 
     return () => {

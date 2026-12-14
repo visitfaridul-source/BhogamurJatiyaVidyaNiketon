@@ -51,76 +51,7 @@ export interface AdministratorMember {
   isPrimarySignatory?: boolean;
 }
 
-export const DEFAULT_ADMINISTRATORS: AdministratorMember[] = [
-  {
-    id: 'ADM-EXEC-01',
-    name: 'MUBARAK HUSSAIN',
-    designation: 'Principal & Director',
-    gender: 'Male',
-    phone: '+91 94350-00101',
-    email: 'principal@bjvn.edu',
-    qualification: 'M.A., M.Ed., Ph.D. in Educational Leadership',
-    officeLocation: 'Principal Office, Administrative Block - Room 101',
-    officeHours: '09:00 AM - 02:30 PM (Mon-Sat)',
-    joiningDate: '01/06/2015',
-    responsibilities: 'Overall institutional administration, academic leadership, board governance, and faculty development.',
-    bio: 'Dedicated educator and leader with over 25 years of service in holistic education and academic excellence.',
-    status: 'Active',
-    avatar: '',
-    isPrimarySignatory: true
-  },
-  {
-    id: 'ADM-EXEC-02',
-    name: 'SMT. ANJANA HAZARIKA',
-    designation: 'Vice Principal',
-    gender: 'Female',
-    phone: '+91 94350-00102',
-    email: 'viceprincipal@bjvn.edu',
-    qualification: 'M.Sc. (Physics), B.Ed., PGDEMA',
-    officeLocation: 'Vice Principal Suite, Academic Wing - Room 102',
-    officeHours: '08:30 AM - 03:00 PM (Mon-Sat)',
-    joiningDate: '15/07/2017',
-    responsibilities: 'Curriculum supervision, student discipline, parent relations, and daily school operations.',
-    bio: 'Pioneering educator specializing in student counseling, pedagogical innovations, and institutional co-curriculars.',
-    status: 'Active',
-    avatar: 'https://images.unsplash.com/photo-1567532939604-b6b5b0db2604?auto=format&fit=crop&q=80&w=400',
-    isPrimarySignatory: true
-  },
-  {
-    id: 'ADM-EXEC-03',
-    name: 'PRANJAL DUTTA',
-    designation: 'Academic Coordinator & Senior Admin',
-    gender: 'Male',
-    phone: '+91 94350-00103',
-    email: 'academics@bjvn.edu',
-    qualification: 'M.A. (Assamese Literature), B.Ed.',
-    officeLocation: 'Academic Coordination Cell - Room 104',
-    officeHours: '08:00 AM - 03:00 PM',
-    joiningDate: '01/04/2018',
-    responsibilities: 'Teacher allocations, timetable execution, examination scheduling, and co-curricular programs.',
-    bio: 'Senior academic coordinator fostering regional literary pride and structured evaluation methodologies.',
-    status: 'Active',
-    avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&q=80&w=400',
-    isPrimarySignatory: false
-  },
-  {
-    id: 'ADM-EXEC-04',
-    name: 'KESHAB CHANDRA BARUAH',
-    designation: 'Examination Controller',
-    gender: 'Male',
-    phone: '+91 94350-00104',
-    email: 'exams@bjvn.edu',
-    qualification: 'M.Sc. (Mathematics), M.Phil.',
-    officeLocation: 'Exam Confidential Cell - Block C',
-    officeHours: '09:00 AM - 04:00 PM',
-    joiningDate: '10/01/2019',
-    responsibilities: 'SEBA/Board exam registrations, internal assessments, report card generation, and evaluation logs.',
-    bio: 'Experienced evaluation officer overseeing fair, timely, and disciplined examination standards.',
-    status: 'Active',
-    avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=KeshabBaruah',
-    isPrimarySignatory: false
-  }
-];
+export const DEFAULT_ADMINISTRATORS: AdministratorMember[] = [];
 
 const PRESET_DESIGNATIONS = [
   'Principal & Director',
@@ -144,7 +75,7 @@ export default function Administrators() {
       const local = localStorage.getItem('school_administrators_v1');
       if (local) return JSON.parse(local);
     } catch (e) {}
-    return DEFAULT_ADMINISTRATORS;
+    return [];
   });
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -260,28 +191,19 @@ export default function Administrators() {
     };
   }, [mediaStream]);
 
-  // Sync with Firestore
+  // Sync with Firestore (strictly user-managed records only — never auto-seed AI sample data)
   useEffect(() => {
     let unsub = () => {};
     if (user) {
       unsub = onSnapshot(collection(db, 'administrators'), (snapshot) => {
-        if (!snapshot.empty) {
-          const list: AdministratorMember[] = [];
-          snapshot.forEach((docSnap) => {
-            list.push({ id: docSnap.id, ...(docSnap.data() as any) });
-          });
-          setAdminList(list);
-          safeSaveRosterCache('school_administrators_v1', list);
-        } else {
-          // If firestore empty, seed defaults
-          DEFAULT_ADMINISTRATORS.forEach((item) => {
-            setDoc(doc(db, 'administrators', item.id), item).catch(() => {});
-          });
-          setAdminList(DEFAULT_ADMINISTRATORS);
-          safeSaveRosterCache('school_administrators_v1', DEFAULT_ADMINISTRATORS);
-        }
-      }, (err) => {
-        console.warn('Silent fallback to local administrators:', err);
+        const list: AdministratorMember[] = [];
+        snapshot.forEach((docSnap) => {
+          list.push({ id: docSnap.id, ...(docSnap.data() as any) });
+        });
+        setAdminList(list);
+        safeSaveRosterCache('school_administrators_v1', list);
+      }, () => {
+        // Suppress background permission errors and keep local state
       });
     }
     return () => unsub();
@@ -310,7 +232,7 @@ export default function Administrators() {
       responsibilities: '',
       bio: '',
       status: 'Active',
-      avatar: `https://api.dicebear.com/7.x/avataaars/svg?seed=${newId}`,
+      avatar: '',
       isPrimarySignatory: false
     });
     setErrorMsg(null);
@@ -652,11 +574,18 @@ export default function Administrators() {
 
               {/* Profile Details */}
               <div className="flex items-start gap-4 mb-4">
-                <img
-                  src={admin.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${admin.id}`}
-                  alt={admin.name}
-                  className="w-16 h-16 rounded-2xl object-cover border-2 border-indigo-100 shadow-sm shrink-0 bg-slate-50"
-                />
+                {admin.avatar ? (
+                  <img
+                    src={admin.avatar}
+                    alt={admin.name}
+                    referrerPolicy="no-referrer"
+                    className="w-16 h-16 rounded-2xl object-cover border-2 border-indigo-100 shadow-sm shrink-0 bg-slate-50"
+                  />
+                ) : (
+                  <div className="w-16 h-16 rounded-2xl border-2 border-indigo-100 bg-slate-50 shrink-0 flex items-center justify-center text-indigo-700 font-black text-lg">
+                    {(admin.name || 'A').trim().slice(0, 2).toUpperCase()}
+                  </div>
+                )}
                 <div>
                   <h3 className="text-base font-black text-slate-900 tracking-tight">
                     {admin.name}
@@ -728,6 +657,32 @@ export default function Administrators() {
           </div>
         ))}
       </div>
+
+      {filteredAdmins.length === 0 && (
+        <div className="bg-white rounded-3xl border border-slate-200/80 p-10 text-center shadow-xs">
+          <div className="w-14 h-14 mx-auto mb-3 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center border border-indigo-100">
+            <ShieldCheck className="w-7 h-7" />
+          </div>
+          <h3 className="text-base font-bold text-slate-900">
+            {adminList.length === 0 ? 'No Administrators Added Yet' : 'No Matching Administrators'}
+          </h3>
+          <p className="text-xs sm:text-sm text-slate-500 mt-1 max-w-md mx-auto">
+            {adminList.length === 0
+              ? 'Only the administrators you create or upload appear here. Click "Add Administrator" to add your school authorities.'
+              : 'Try clearing your search or switching the designation filter.'}
+          </p>
+          {adminList.length === 0 && (
+            <button
+              type="button"
+              onClick={handleOpenAdd}
+              className="mt-4 inline-flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 text-white rounded-xl text-xs font-bold shadow-md shadow-indigo-600/20 cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Add Administrator</span>
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Add / Edit Administrator Modal */}
       {isModalOpen && (
@@ -818,11 +773,19 @@ export default function Administrators() {
                       </>
                     ) : (
                       <>
-                        <img
-                          src={formData.avatar || 'https://api.dicebear.com/7.x/avataaars/svg?seed=admin'}
-                          alt="Admin Preview"
-                          className="w-full h-full object-cover"
-                        />
+                        {formData.avatar ? (
+                          <img
+                            src={formData.avatar}
+                            alt="Admin Preview"
+                            referrerPolicy="no-referrer"
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <div className="flex flex-col items-center justify-center text-slate-400 text-[11px] font-semibold text-center px-2">
+                            <Camera className="w-6 h-6 text-slate-300 mb-1" />
+                            <span>No Photo</span>
+                          </div>
+                        )}
                         {formData.avatar && (
                           <div className="absolute top-1.5 right-1.5 bg-emerald-500 text-white rounded-full p-0.5 shadow-xs">
                             <CheckCircle2 className="w-3 h-3" />
@@ -879,7 +842,7 @@ export default function Administrators() {
                     value={formData.name || ''}
                     onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                     className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 outline-none focus:ring-2 focus:ring-indigo-500"
-                    placeholder="e.g. DR. S. K. SHARMA"
+                    placeholder="e.g. MUBARAK HUSSAIN"
                   />
                 </div>
 
