@@ -617,28 +617,24 @@ export default function Students() {
   };
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto pb-12">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">Student Management</h1>
-          <p className="text-slate-500 text-sm mt-1 font-medium">Manage enrollments, profiles, and ID cards.</p>
-        </div>
-        <div className="flex flex-wrap gap-3">
+    <div className="space-y-4 sm:space-y-5 max-w-7xl mx-auto pb-12">
+      <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 rounded-2xl border border-indigo-500/25 shadow-md p-2 sm:p-2.5">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center justify-end gap-2">
           {selectedStudentIds.size > 0 && (
             <button 
               onClick={handleBulkDelete}
-              className="flex items-center gap-2 bg-rose-50 text-rose-600 px-4 py-2.5 rounded-xl text-sm font-bold hover:bg-rose-100 transition-colors border border-rose-200 shadow-sm"
+              className="flex items-center justify-center gap-1.5 bg-gradient-to-r from-rose-500 to-red-600 hover:from-rose-600 hover:to-red-700 text-white px-3 py-2 rounded-xl text-xs font-bold transition-all shadow-sm shadow-rose-500/25 active:scale-[0.98] whitespace-nowrap cursor-pointer"
             >
-              <Trash2 className="w-4 h-4" />
-              Delete {selectedStudentIds.size}
+              <Trash2 className="w-3.5 h-3.5 shrink-0" />
+              <span>Delete ({selectedStudentIds.size})</span>
             </button>
           )}
           <button 
             onClick={handleAutoSequenceRolls}
-            className="flex items-center gap-2 bg-amber-50 text-amber-800 px-3.5 py-2.5 rounded-xl text-sm font-bold hover:bg-amber-100 transition-colors border border-amber-200 shadow-sm"
+            className="flex items-center justify-center gap-1.5 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white px-3 py-2 rounded-xl text-xs font-bold transition-all shadow-sm shadow-amber-500/25 active:scale-[0.98] whitespace-nowrap cursor-pointer"
             title="Auto-format and sequence roll numbers into 1, 2, 3... serial format section-wise"
           >
-            <ListOrdered className="w-4 h-4 text-amber-700" />
+            <ListOrdered className="w-3.5 h-3.5 shrink-0" />
             <span className="hidden sm:inline">Sequence Rolls (1, 2, 3...)</span>
             <span className="sm:hidden">Rolls 1,2,3...</span>
           </button>
@@ -654,31 +650,31 @@ export default function Students() {
               setBulkGridData(Array.from({ length: 15 }, () => Array(15).fill('')));
               setShowBulkPasteModal(true);
             }}
-            className="flex items-center gap-2 bg-indigo-50 text-indigo-700 px-4 py-2.5 rounded-xl text-sm font-bold hover:bg-indigo-100 transition-colors border border-indigo-200 shadow-sm"
+            className="flex items-center justify-center gap-1.5 bg-gradient-to-r from-indigo-500 to-violet-600 hover:from-indigo-600 hover:to-violet-700 text-white px-3 py-2 rounded-xl text-xs font-bold transition-all shadow-sm shadow-indigo-500/25 active:scale-[0.98] whitespace-nowrap cursor-pointer"
           >
-            <FileSpreadsheet className="w-4 h-4" />
-            Excel Copy-Paste
+            <FileSpreadsheet className="w-3.5 h-3.5 shrink-0" />
+            <span>Excel Copy-Paste</span>
           </button>
           <button 
             onClick={() => fileInputRef.current?.click()}
-            className="flex items-center gap-2 bg-emerald-50 text-emerald-700 px-4 py-2.5 rounded-xl text-sm font-bold hover:bg-emerald-100 transition-colors border border-emerald-200"
+            className="flex items-center justify-center gap-1.5 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white px-3 py-2 rounded-xl text-xs font-bold transition-all shadow-sm shadow-emerald-500/25 active:scale-[0.98] whitespace-nowrap cursor-pointer"
           >
-            <Upload className="w-4 h-4" />
-            Import Excel
+            <Upload className="w-3.5 h-3.5 shrink-0" />
+            <span>Import Excel</span>
           </button>
           <button 
             onClick={handleExportExcel}
-            className="flex items-center gap-2 bg-white text-slate-700 border border-slate-200 px-4 py-2.5 rounded-xl text-sm font-bold hover:bg-slate-50 transition-colors shadow-sm"
+            className="flex items-center justify-center gap-1.5 bg-gradient-to-r from-cyan-500 to-sky-600 hover:from-cyan-600 hover:to-sky-700 text-white px-3 py-2 rounded-xl text-xs font-bold transition-all shadow-sm shadow-cyan-500/25 active:scale-[0.98] whitespace-nowrap cursor-pointer"
           >
-            <Download className="w-4 h-4" />
-            Export
+            <Download className="w-3.5 h-3.5 shrink-0" />
+            <span>Export</span>
           </button>
           <button 
             onClick={() => setIsAddStudentModalOpen(true)}
-            className="flex items-center gap-2 bg-blue-600 text-white px-5 py-2.5 rounded-xl text-sm font-bold hover:bg-blue-700 transition-colors shadow-sm"
+            className={`${selectedStudentIds.size === 0 ? 'col-span-2 sm:col-span-1' : ''} flex items-center justify-center gap-1.5 bg-gradient-to-r from-fuchsia-500 via-pink-500 to-rose-500 hover:from-fuchsia-600 hover:to-rose-600 text-white px-4 py-2 rounded-xl text-xs font-extrabold transition-all shadow-md shadow-pink-500/30 active:scale-[0.98] whitespace-nowrap cursor-pointer sm:ml-auto`}
           >
-            <Plus className="w-4 h-4" />
-            Add Student
+            <Plus className="w-3.5 h-3.5 shrink-0" />
+            <span>Add Student</span>
           </button>
         </div>
       </div>

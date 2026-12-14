@@ -85,6 +85,9 @@ export default function QRScanner({
 
   const handleTargetRoleChange = (newRole: "student" | "teacher" | "all") => {
     setTargetRole(newRole);
+    setStatusMessage(null);
+    lastScannedTextRef.current = "";
+    lastScannedTimeRef.current = 0;
     if (newRole === "teacher") {
       setManualType("teacher");
       if (onRoleChange) onRoleChange("Teacher");
@@ -156,6 +159,7 @@ export default function QRScanner({
 
   const html5QrcodeRef = useRef<Html5Qrcode | null>(null);
   const wakeLockRef = useRef<any>(null);
+  const handleScannedDataRef = useRef<(payload: string) => void>(() => {});
   const cooldownsRef = useRef<Record<string, number>>({});
   const lastScannedTextRef = useRef<string>("");
   const lastScannedTimeRef = useRef<number>(0);
@@ -568,7 +572,7 @@ export default function QRScanner({
 
         lastScannedTextRef.current = decodedText;
         lastScannedTimeRef.current = now;
-        handleScannedData(decodedText);
+        handleScannedDataRef.current(decodedText);
       },
       () => {
         // Quiet mode for live scan tick errors
@@ -595,7 +599,7 @@ export default function QRScanner({
           if (isProcessingRef.current) return;
           lastScannedTextRef.current = decodedText;
           lastScannedTimeRef.current = now;
-          handleScannedData(decodedText);
+          handleScannedDataRef.current(decodedText);
         },
         () => {}
       )
@@ -1728,6 +1732,9 @@ export default function QRScanner({
       setServerSaveStep("");
     }
   };
+
+  // Always keep latest handleScannedData accessible from long-lived camera callbacks
+  handleScannedDataRef.current = handleScannedData;
 
   // Switch camera manual triggers
   const cycleCamera = () => {
