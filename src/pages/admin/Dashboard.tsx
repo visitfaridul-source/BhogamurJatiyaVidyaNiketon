@@ -533,51 +533,70 @@ export default function Dashboard() {
   };
 
   return (
-    <div className="space-y-4 max-w-7xl mx-auto animate-fade-in relative pb-10">
+    <div className="flex flex-col gap-3 sm:gap-4 max-w-7xl mx-auto animate-fade-in relative pb-6 sm:pb-10">
       
-      {/* Top Header Section — More Compact */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center p-4 bg-slate-50 border border-slate-200/80 rounded-2xl gap-3">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
-            <span className="w-1.5 h-6 rounded-full bg-indigo-600 block"></span>
-            Dashboard Overview
-          </h1>
-          <p className="text-slate-500 text-xs sm:text-sm font-medium">Bhogamur Jatiya Vidya Niketon • Live Status Update Panel</p>
-        </div>
-        
-        <div className="flex flex-row items-center gap-2 w-full sm:w-auto">
-          {sessions && sessions.length > 0 && (
-            <div className="bg-white px-3 py-1.5 rounded-xl shadow-xs border border-slate-200 flex items-center gap-2">
-              <span className="text-xs text-slate-500 font-bold uppercase tracking-wider">Session:</span>
-              <select 
-                value={selectedSessionId}
-                onChange={(e) => setSelectedSessionId(e.target.value)}
-                className="text-xs sm:text-sm font-bold text-indigo-700 bg-transparent outline-none border-none cursor-pointer"
-              >
-                <option value="all">All Time (Cross Session)</option>
-                {sessions.map(s => (
-                  <option key={s.id} value={s.id}>{s.name} {s.isActive ? '(Active)' : ''}</option>
-                ))}
-              </select>
-            </div>
-          )}
+      {/* Top Command Header — Compact Futuristic Cyber-Prism Banner */}
+      <div className="order-1 relative overflow-hidden rounded-2xl border border-indigo-500/30 bg-gradient-to-br from-slate-950 via-indigo-950 to-violet-950 p-3.5 sm:p-5 text-white shadow-lg shadow-indigo-950/20">
+        {/* Futuristic Ambient Glow Mesh */}
+        <div className="pointer-events-none absolute -top-16 -right-12 h-40 w-40 rounded-full bg-cyan-500/20 blur-2xl" />
+        <div className="pointer-events-none absolute -bottom-16 left-1/3 h-36 w-36 rounded-full bg-fuchsia-500/20 blur-2xl" />
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-cyan-400 via-indigo-400 to-fuchsia-500" />
+
+        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 sm:gap-3">
+          <div className="min-w-0">
+            <h1 className="text-lg sm:text-2xl font-extrabold tracking-tight flex items-center gap-2 text-white">
+              <span className="w-1.5 h-5 sm:h-6 rounded-full bg-gradient-to-b from-cyan-400 to-fuchsia-500 shrink-0" />
+              <span className="truncate bg-gradient-to-r from-white via-cyan-100 to-indigo-200 bg-clip-text text-transparent">
+                Dashboard Overview
+              </span>
+            </h1>
+            <p className="text-indigo-200/85 text-[11px] sm:text-sm font-medium mt-0.5 truncate">
+              Bhogamur Jatiya Vidya Niketon · Live Status Update Panel
+            </p>
+          </div>
           
-          <div className="bg-white px-3.5 py-1.5 rounded-xl shadow-xs border border-slate-200 flex items-center gap-2">
-            <CalendarCheck className="w-4 h-4 text-indigo-600 shrink-0" />
-            <span className="font-bold text-slate-800 text-xs sm:text-sm">{format(new Date(), 'EEEE, MMMM d, yyyy')}</span>
+          <div className="grid grid-cols-2 sm:flex sm:flex-row items-center gap-2 w-full lg:w-auto">
+            {sessions && sessions.length > 0 && (
+              <div className="bg-white/10 backdrop-blur-md px-2.5 sm:px-3 min-h-[40px] rounded-xl border border-white/15 flex items-center gap-1.5 sm:gap-2 min-w-0">
+                <span className="text-[10px] sm:text-xs text-cyan-300 font-bold uppercase tracking-wider shrink-0">Session</span>
+                <select 
+                  value={selectedSessionId}
+                  onChange={(e) => setSelectedSessionId(e.target.value)}
+                  className="w-full min-w-0 truncate text-xs sm:text-sm font-bold text-white bg-transparent outline-none border-none cursor-pointer"
+                >
+                  <option value="all" className="bg-slate-900 text-white">All Time (Cross Session)</option>
+                  {sessions.map(s => (
+                    <option key={s.id} value={s.id} className="bg-slate-900 text-white">
+                      {s.name} {s.isActive ? '(Active)' : ''}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+            
+            <div className={`bg-white/10 backdrop-blur-md px-2.5 sm:px-3.5 min-h-[40px] rounded-xl border border-white/15 flex items-center gap-1.5 sm:gap-2 min-w-0 ${!(sessions && sessions.length > 0) ? 'col-span-2' : ''}`}>
+              <CalendarCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-cyan-300 shrink-0" />
+              <span className="font-bold text-white text-[11px] sm:text-sm truncate sm:hidden tabular-nums">
+                {format(new Date(), 'EEE, MMM d, yy')}
+              </span>
+              <span className="font-bold text-white text-xs sm:text-sm hidden sm:inline whitespace-nowrap tabular-nums">
+                {format(new Date(), 'EEEE, MMMM d, yyyy')}
+              </span>
+            </div>
           </div>
         </div>
       </div>
 
-      {/* Metrics Row — Shrunk Padding, Tighter layouts, Highly Compact ("Chota Chota") */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      {/* Metrics Row — Economical 2x2 Mobile Matrix with Colorful Futuristic Prism Gradients */}
+      <div className="order-2 grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
         <StatCard 
           title="Total Students" 
           value={filteredStudents.length.toLocaleString()} 
           icon={GraduationCap} 
           trend="Registered Students"
           trendUp={true}
-          lightColors="bg-indigo-50 text-indigo-600 border-indigo-100"
+          cardGradient="from-blue-700 via-indigo-700 to-cyan-600 border-cyan-400/40 shadow-indigo-500/20"
+          iconBg="bg-white/15 border-white/25 text-cyan-200"
         />
         <StatCard 
           title="Total Teachers" 
@@ -585,24 +604,22 @@ export default function Dashboard() {
           icon={Users} 
           trend="Active Faculty"
           trendUp={true}
-          lightColors="bg-sky-50 text-sky-600 border-sky-100"
+          cardGradient="from-violet-700 via-purple-700 to-fuchsia-600 border-fuchsia-400/40 shadow-purple-500/20"
+          iconBg="bg-white/15 border-white/25 text-fuchsia-200"
           onClick={() => navigate('/admin/attendance', { state: { activeTab: 'absent-manager', monitorCategoryFilter: 'Teacher' } })}
         >
-          <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between gap-1 flex-wrap">
-            <span className="flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-100 text-[10px] font-bold hover:bg-emerald-100 transition-colors">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-              Present: {todayTeacherStats.present}
+          <div className="mt-2 pt-2 border-t border-white/20 grid grid-cols-3 gap-1 text-center">
+            <span className="px-1 py-1 rounded-lg bg-emerald-500/25 border border-emerald-300/30 text-[9px] sm:text-[10px] font-bold text-emerald-100 tabular-nums truncate">
+              P: {todayTeacherStats.present}
             </span>
-            <span className="flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-amber-50 text-amber-700 border border-amber-100 text-[10px] font-bold hover:bg-amber-100 transition-colors">
-              <span className="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
-              Late: {todayTeacherStats.late}
+            <span className="px-1 py-1 rounded-lg bg-amber-500/25 border border-amber-300/30 text-[9px] sm:text-[10px] font-bold text-amber-100 tabular-nums truncate">
+              L: {todayTeacherStats.late}
             </span>
-            <span className="flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-rose-50 text-rose-700 border border-rose-100 text-[10px] font-bold hover:bg-rose-100 transition-colors">
-              <span className="w-1.5 h-1.5 rounded-full bg-rose-500"></span>
-              Early: {todayTeacherStats.earlyOut}
+            <span className="px-1 py-1 rounded-lg bg-rose-500/25 border border-rose-300/30 text-[9px] sm:text-[10px] font-bold text-rose-100 tabular-nums truncate">
+              E: {todayTeacherStats.earlyOut}
             </span>
           </div>
-          <div className="text-[9px] text-slate-400 text-center mt-2 font-medium">
+          <div className="text-[9px] text-white/75 text-center mt-1.5 font-medium">
             (Click to view detailed list)
           </div>
         </StatCard>
@@ -612,7 +629,10 @@ export default function Dashboard() {
           icon={UserX} 
           trend={absentStudentsCount > 0 ? `${absentStudentsCount} absent today` : "100% Present"}
           trendUp={absentStudentsCount === 0}
-          lightColors={absentStudentsCount > 0 ? "bg-rose-50 text-rose-600 border-rose-100" : "bg-emerald-50 text-emerald-600 border-emerald-100"}
+          cardGradient={absentStudentsCount > 0 
+            ? "from-rose-700 via-pink-600 to-orange-500 border-rose-300/40 shadow-rose-500/20" 
+            : "from-emerald-700 via-teal-600 to-cyan-600 border-emerald-300/40 shadow-emerald-500/20"}
+          iconBg="bg-white/15 border-white/25 text-white"
           onClick={() => navigate('/admin/attendance', { state: { activeTab: 'absent-manager', monitorCategoryFilter: 'Student', monitorStatusFilter: 'Absent' } })}
         />
         <StatCard 
@@ -621,33 +641,40 @@ export default function Dashboard() {
           icon={UserMinus} 
           trend={absentTeachersCount > 0 ? `${absentTeachersCount} absent today` : "All Faculty Present"}
           trendUp={absentTeachersCount === 0}
-          lightColors={absentTeachersCount > 0 ? "bg-amber-50 text-amber-600 border-amber-150" : "bg-indigo-50 text-indigo-600 border-indigo-100"}
+          cardGradient={absentTeachersCount > 0 
+            ? "from-amber-600 via-orange-600 to-rose-600 border-amber-300/40 shadow-orange-500/20" 
+            : "from-sky-700 via-blue-700 to-indigo-700 border-sky-300/40 shadow-sky-500/20"}
+          iconBg="bg-white/15 border-white/25 text-white"
           onClick={() => navigate('/admin/attendance', { state: { activeTab: 'absent-manager', monitorCategoryFilter: 'Teacher', monitorStatusFilter: 'Absent' } })}
         />
       </div>
 
-      {/* Charts Grid — Height reduced to h-[240px] for high-density elegance */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      {/* Charts Grid — Ordered cleanly below Quick Actions on Mobile, Priority Row on Desktop */}
+      <div className="order-4 lg:order-3 grid grid-cols-1 lg:grid-cols-3 gap-3 sm:gap-4">
         {/* Class-Wise Student Attendance 3D Chart */}
-        <div className="lg:col-span-2 relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-4 shadow-xs animate-fade-in">
-          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 mb-4">
-            <h2 className="text-base font-bold text-slate-800 flex items-center gap-2">
-              <span className="w-1.5 h-5 rounded-full bg-indigo-600"></span>
-              Class-wise Attendance Analysis (3D View)
-            </h2>
+        <div className="lg:col-span-2 relative overflow-hidden rounded-2xl border border-indigo-200/80 bg-white p-3.5 sm:p-4 shadow-sm animate-fade-in">
+          <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-cyan-500 via-indigo-500 to-fuchsia-500" />
+          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2.5 mb-3 sm:mb-4 pt-1">
+            <div className="flex items-center justify-between w-full sm:w-auto gap-2">
+              <h2 className="text-sm sm:text-base font-bold text-slate-900 flex items-center gap-2">
+                <span className="w-1.5 h-5 rounded-full bg-gradient-to-b from-cyan-500 to-indigo-600 shrink-0"></span>
+                <span>Class-wise Attendance Analysis (3D View)</span>
+              </h2>
+              <span className="sm:hidden text-[10px] font-bold text-indigo-600 shrink-0">Swipe →</span>
+            </div>
             
             {/* Range Selectors & Date picker */}
-            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+            <div className="flex items-center justify-between sm:justify-end gap-2 w-full sm:w-auto">
               {/* Daily / Monthly / Yearly Tabs */}
-              <div className="flex rounded-lg bg-slate-100 p-0.5 border border-slate-200/60 font-medium">
+              <div className="flex rounded-xl bg-slate-100 p-0.5 border border-slate-200/80 font-medium">
                 {(['Daily', 'Monthly', 'Yearly'] as const).map((period) => (
                   <button
                     key={period}
                     type="button"
                     onClick={() => setAttendancePeriod(period)}
-                    className={`px-3 py-1 text-xs font-bold rounded-md transition-all ${
+                    className={`px-2.5 sm:px-3 min-h-[34px] text-[11px] sm:text-xs font-bold rounded-lg transition-all whitespace-nowrap cursor-pointer ${
                       attendancePeriod === period 
-                        ? 'bg-white text-indigo-600 shadow-sm' 
+                        ? 'bg-gradient-to-r from-indigo-600 to-cyan-600 text-white shadow-sm' 
                         : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
@@ -661,23 +688,23 @@ export default function Dashboard() {
                 type="date"
                 value={attendanceDate}
                 onChange={(e) => setAttendanceDate(e.target.value)}
-                className="bg-slate-50 border border-slate-200 text-slate-700 text-xs rounded-lg px-2 py-1 outline-none font-semibold cursor-pointer focus:ring-1 focus:ring-indigo-500"
+                className="bg-indigo-50/70 border border-indigo-200/80 text-indigo-950 text-[11px] sm:text-xs rounded-xl px-2 sm:px-2.5 min-h-[36px] outline-none font-bold cursor-pointer focus:ring-2 focus:ring-indigo-500/30 tabular-nums"
               />
             </div>
           </div>
           
-          <div className="w-full overflow-x-auto pb-2 scrollbar-thin scrollbar-thumb-slate-200 scrollbar-track-transparent">
-            <div className="h-[220px] min-w-[1100px] pr-4">
+          <div className="w-full overflow-x-auto pb-1 scrollbar-thin scrollbar-thumb-indigo-200 scrollbar-track-transparent">
+            <div className="h-[195px] sm:h-[220px] min-w-[1000px] sm:min-w-[1100px] pr-4">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={classWiseAttendanceData} margin={{ top: 15, right: 10, left: -10, bottom: 0 }}>
                   <XAxis dataKey="name" stroke="#64748b" fontSize={11} fontWeight={600} tickLine={false} axisLine={false} />
                   <YAxis stroke="#64748b" fontSize={11} fontWeight={600} tickLine={false} axisLine={false} />
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
                   <Tooltip 
-                    cursor={{fill: 'rgba(99, 102, 241, 0.04)'}}
-                    contentStyle={{ backgroundColor: '#ffffff', borderRadius: '12px', border: '1px solid #e2e8f0', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.05)' }}
-                    itemStyle={{ fontWeight: 700 }}
-                    labelStyle={{ fontWeight: 600, color: '#475569' }}
+                    cursor={{fill: 'rgba(99, 102, 241, 0.06)'}}
+                    contentStyle={{ backgroundColor: '#0f172a', color: '#ffffff', borderRadius: '12px', border: '1px solid rgba(99, 102, 241, 0.4)', boxShadow: '0 10px 25px -5px rgb(15 23 42 / 0.35)' }}
+                    itemStyle={{ fontWeight: 700, color: '#f8fafc' }}
+                    labelStyle={{ fontWeight: 700, color: '#38bdf8' }}
                   />
                   <Legend iconType="circle" wrapperStyle={{ fontSize: '11px', marginTop: '5px' }} />
                   <Bar 
@@ -701,140 +728,169 @@ export default function Dashboard() {
         </div>
 
         {/* Attendance Chart */}
-        <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-          <h2 className="text-base font-bold text-slate-800 mb-4 flex items-center gap-2">
-            <span className="w-1.5 h-5 rounded-full bg-violet-600"></span>
+        <div className="relative overflow-hidden rounded-2xl border border-violet-200/80 bg-white p-3.5 sm:p-4 shadow-sm">
+          <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-violet-500 via-fuchsia-500 to-pink-500" />
+          <h2 className="text-sm sm:text-base font-bold text-slate-900 mb-3 sm:mb-4 pt-1 flex items-center gap-2">
+            <span className="w-1.5 h-5 rounded-full bg-gradient-to-b from-violet-500 to-fuchsia-500 shrink-0"></span>
             Attendance Ratio
           </h2>
-          <div className="h-[210px] w-full">
+          <div className="h-[195px] sm:h-[210px] w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={dynamicAttendanceData} margin={{ top: 5, right: 5, left: -25, bottom: 0 }}>
                 <XAxis dataKey="name" stroke="#94a3b8" fontSize={11} tickLine={false} axisLine={false} />
                 <YAxis stroke="#94a3b8" fontSize={11} tickLine={false} axisLine={false} />
                 <Tooltip 
-                  cursor={{fill: 'rgba(241, 245, 249, 0.4)'}}
-                  contentStyle={{ backgroundColor: '#ffffff', borderRadius: '12px', border: '1px solid #e2e8f0' }}
-                  itemStyle={{ fontWeight: 600 }}
+                  cursor={{fill: 'rgba(139, 92, 246, 0.08)'}}
+                  contentStyle={{ backgroundColor: '#0f172a', color: '#ffffff', borderRadius: '12px', border: '1px solid rgba(168, 85, 247, 0.4)' }}
+                  itemStyle={{ fontWeight: 700, color: '#f8fafc' }}
+                  labelStyle={{ fontWeight: 700, color: '#e879f9' }}
                 />
                 <Legend iconType="circle" wrapperStyle={{ fontSize: '11px', marginTop: '5px' }} />
-                <Bar dataKey="present" name="Present" fill="#10b981" radius={[4, 4, 0, 0]} barSize={16} />
-                <Bar dataKey="absent" name="Absent" fill="#f43f5e" radius={[4, 4, 0, 0]} barSize={16} />
+                <Bar dataKey="present" name="Present" fill="#10b981" radius={[6, 6, 0, 0]} barSize={16} />
+                <Bar dataKey="absent" name="Absent" fill="#f43f5e" radius={[6, 6, 0, 0]} barSize={16} />
               </BarChart>
             </ResponsiveContainer>
           </div>
         </div>
       </div>
 
-      {/* Two Columns Grid - Recent Admissions List & Quick Actions / Calendar */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      {/* Two Columns Grid — Quick Actions placed Ergonomically high on Mobile, Right Column on Desktop */}
+      <div className="order-3 lg:order-4 grid grid-cols-1 lg:grid-cols-2 gap-3 sm:gap-4">
         
         {/* Recent Admissions with interactive click features */}
-        <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-          <div className="flex justify-between items-center mb-3">
-            <h2 className="text-base font-bold text-slate-800 flex items-center gap-2">
-              <span className="w-1.5 h-5 rounded-full bg-emerald-500"></span>
+        <div className="order-2 lg:order-1 relative overflow-hidden rounded-2xl border border-emerald-200/80 bg-white p-3.5 sm:p-4 shadow-sm">
+          <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-emerald-400 via-teal-500 to-cyan-500" />
+          <div className="flex justify-between items-center mb-2 pt-1">
+            <h2 className="text-sm sm:text-base font-bold text-slate-900 flex items-center gap-2">
+              <span className="w-1.5 h-5 rounded-full bg-gradient-to-b from-emerald-400 to-teal-600 shrink-0"></span>
               Recent Admissions
             </h2>
             <button 
               onClick={() => navigate('/admin/admission-data')}
-              className="text-emerald-600 hover:text-emerald-700 text-xs font-bold bg-emerald-50 border border-emerald-100 hover:bg-emerald-100 px-2.5 py-1.5 rounded-lg transition-colors"
+              className="text-white text-xs font-bold bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 px-3 min-h-[34px] rounded-xl transition-all shadow-xs active:scale-95 whitespace-nowrap cursor-pointer"
             >
               View All
             </button>
           </div>
-          <p className="text-xs text-slate-500 mb-3 font-medium">Click on any pending application to open approval or rejection review panel.</p>
+          <p className="text-[11px] sm:text-xs text-slate-500 mb-3 font-medium">
+            Tap any application to open approval or rejection review panel.
+          </p>
           
-          <div className="space-y-2 max-h-[290px] overflow-y-auto pr-1">
-            {recentAdmissionsToShow.map((student) => (
-              <div 
-                key={student.id + student.name} 
-                onClick={() => setSelectedAdmission(student)}
-                className="flex items-center justify-between p-3 bg-slate-50 hover:bg-slate-100/90 rounded-xl transition-all border border-slate-100 hover:border-slate-300 shadow-2xs cursor-pointer group"
-              >
-                <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-full bg-white overflow-hidden border border-slate-200 shrink-0 group-hover:scale-105 transition-transform">
-                    <img src={student.avatar} alt={student.name} className="w-full h-full object-cover" />
-                  </div>
-                  <div>
-                    <p className="text-xs sm:text-sm font-bold text-slate-900 leading-tight group-hover:text-indigo-600 transition-colors">{student.name}</p>
-                    <p className="text-[11px] font-semibold text-slate-500 mt-0.5">{student.class} • {format(parseDateSafely(student.date), 'MMM d, yyyy')}</p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <div className={`px-2.5 py-1 rounded-full text-[10px] font-bold border ${
-                    student.status === 'Approved' ? 'bg-emerald-50 text-emerald-600 border-emerald-200' : 
-                    student.status === 'Rejected' ? 'bg-rose-50 text-rose-600 border-rose-200' :
-                    'bg-amber-50 text-amber-600 border-amber-200'
-                  }`}>
-                    {student.status}
-                  </div>
-                  <Eye className="w-3.5 h-3.5 text-slate-400 group-hover:text-indigo-500 transition-colors" />
-                </div>
+          <div className="space-y-2 max-h-[280px] sm:max-h-[290px] overflow-y-auto pr-0.5 custom-scrollbar">
+            {recentAdmissionsToShow.length === 0 ? (
+              <div className="py-8 text-center text-xs font-medium text-slate-400 bg-slate-50/80 rounded-xl border border-dashed border-slate-200">
+                No recent online admissions yet.
               </div>
-            ))}
+            ) : (
+              recentAdmissionsToShow.map((student) => (
+                <div 
+                  key={student.id + student.name} 
+                  onClick={() => setSelectedAdmission(student)}
+                  className="flex items-center justify-between p-2.5 sm:p-3 min-h-[56px] bg-gradient-to-r from-slate-50 to-indigo-50/40 hover:from-indigo-50/80 hover:to-cyan-50/60 rounded-xl transition-all border border-slate-200/80 hover:border-indigo-300 cursor-pointer group active:scale-[0.99]"
+                >
+                  <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                    <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-cyan-400 via-indigo-500 to-fuchsia-500 p-[2px] shrink-0 group-hover:scale-105 transition-transform">
+                      <img src={student.avatar} alt={student.name} className="w-full h-full rounded-full object-cover bg-white" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-xs sm:text-sm font-bold text-slate-900 leading-tight truncate group-hover:text-indigo-700 transition-colors">
+                        {student.name}
+                      </p>
+                      <p className="text-[11px] font-medium text-slate-500 mt-0.5 truncate tabular-nums">
+                        {student.class} · {format(parseDateSafely(student.date), 'MMM d, yyyy')}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0 ml-2">
+                    <span className={`text-[11px] font-bold tabular-nums ${
+                      student.status === 'Approved' ? 'text-emerald-600' : 
+                      student.status === 'Rejected' ? 'text-rose-600' :
+                      'text-amber-600'
+                    }`}>
+                      {student.status}
+                    </span>
+                    <div className="w-7 h-7 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-slate-400 group-hover:text-indigo-600 group-hover:border-indigo-200 transition-colors">
+                      <Eye className="w-3.5 h-3.5" />
+                    </div>
+                  </div>
+                </div>
+              ))
+            )}
           </div>
         </div>
 
         {/* Quick Actions Panel & Interactive Calendar Trigger */}
-        <div className="space-y-4">
-          <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-            <h2 className="text-base font-bold text-slate-800 mb-3.5 flex items-center gap-2">
-              <span className="w-1.5 h-5 rounded-full bg-amber-500"></span>
+        <div className="order-1 lg:order-2 space-y-3 sm:space-y-4">
+          <div className="relative overflow-hidden rounded-2xl border border-indigo-200/80 bg-white p-3.5 sm:p-4 shadow-sm">
+            <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-amber-400 via-fuchsia-500 to-indigo-600" />
+            <h2 className="text-sm sm:text-base font-bold text-slate-900 mb-3 pt-1 flex items-center gap-2">
+              <span className="w-1.5 h-5 rounded-full bg-gradient-to-b from-amber-400 to-fuchsia-500 shrink-0"></span>
               Quick Navigation Actions
             </h2>
-            <div className="grid grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-2 gap-2 sm:gap-2.5">
               <QuickActionButton 
                 icon={GraduationCap} 
                 label="Admit Student" 
                 subtext="Review database requests"
-                color="bg-indigo-50 text-indigo-700 hover:bg-indigo-100/80 border-indigo-100/60" 
+                color="bg-gradient-to-br from-indigo-50 via-white to-cyan-50 border-indigo-200/80 hover:border-indigo-400" 
+                iconColor="bg-gradient-to-br from-indigo-600 to-cyan-500 text-white shadow-indigo-500/25"
                 onClick={() => navigate('/admin/admission-data')}
               />
               <QuickActionButton 
                 icon={Wallet} 
                 label="Collect Fees" 
                 subtext="Settle bills & UPI receipt"
-                color="bg-emerald-50 text-emerald-700 hover:bg-emerald-100/80 border-emerald-100/60" 
+                color="bg-gradient-to-br from-emerald-50 via-white to-teal-50 border-emerald-200/80 hover:border-emerald-400" 
+                iconColor="bg-gradient-to-br from-emerald-600 to-teal-500 text-white shadow-emerald-500/25"
                 onClick={() => navigate('/admin/fees')}
               />
               <QuickActionButton 
                 icon={CalendarCheck} 
                 label="Mark Attendance" 
                 subtext="Log manually / scanner"
-                color="bg-purple-50 text-purple-700 hover:bg-purple-100/80 border-purple-100/60" 
+                color="bg-gradient-to-br from-fuchsia-50 via-white to-violet-50 border-fuchsia-200/80 hover:border-fuchsia-400" 
+                iconColor="bg-gradient-to-br from-violet-600 to-fuchsia-500 text-white shadow-fuchsia-500/25"
                 onClick={() => setIsAttendanceChoiceOpen(true)}
               />
               <QuickActionButton 
                 icon={Users} 
                 label="Manage Staff" 
                 subtext="Register teachers & workers"
-                color="bg-amber-50 text-amber-700 hover:bg-amber-100/80 border-amber-100/60" 
+                color="bg-gradient-to-br from-amber-50 via-white to-orange-50 border-amber-200/80 hover:border-amber-400" 
+                iconColor="bg-gradient-to-br from-amber-500 to-orange-600 text-white shadow-orange-500/25"
                 onClick={() => navigate('/admin/staffs')}
               />
             </div>
           </div>
           
-          <div className="relative overflow-hidden rounded-2xl bg-slate-900 text-white shadow-xl p-4 flex flex-col justify-between">
-            <div className="flex items-start gap-3">
-              <div className="bg-white/10 w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border border-white/20">
-                <Calendar className="w-5 h-5 text-indigo-300" />
+          <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-950 via-indigo-950 to-purple-950 text-white border border-indigo-500/30 shadow-lg p-3.5 sm:p-4 flex flex-col justify-between">
+            <div className="pointer-events-none absolute -right-10 -top-10 h-28 w-28 rounded-full bg-fuchsia-500/20 blur-2xl" />
+            <div className="pointer-events-none absolute -left-8 -bottom-10 h-24 w-24 rounded-full bg-cyan-500/20 blur-2xl" />
+
+            <div className="relative z-10 flex items-start gap-3">
+              <div className="bg-gradient-to-br from-cyan-500 to-indigo-600 w-10 h-10 rounded-xl flex items-center justify-center shrink-0 shadow-md shadow-cyan-500/25">
+                <Calendar className="w-5 h-5 text-white" />
               </div>
-              <div className="flex-1">
-                <div className="flex justify-between items-center">
-                  <h3 className="font-bold text-sm text-white tracking-tight">Active Event Agenda</h3>
-                  <span className="bg-rose-500/90 text-white text-[9px] font-bold px-2 py-0.5 rounded-full animate-pulse">{filteredEvents.length} Scheduler Entries</span>
+              <div className="flex-1 min-w-0">
+                <div className="flex justify-between items-center gap-2">
+                  <h3 className="font-bold text-sm text-white tracking-tight truncate">Active Event Agenda</h3>
+                  <span className="text-cyan-300 text-[11px] font-bold whitespace-nowrap tabular-nums">
+                    {filteredEvents.length} Scheduler Entries
+                  </span>
                 </div>
-                <p className="text-slate-300 text-[11px] mt-1 leading-relaxed">View school planner. Schedule staff council events, terminal exams & official student holidays.</p>
+                <p className="text-indigo-200/80 text-[11px] mt-1 leading-relaxed">
+                  View school planner. Schedule staff council events, terminal exams & official student holidays.
+                </p>
               </div>
             </div>
             
-            <div className="mt-4 flex gap-2">
+            <div className="relative z-10 mt-3.5 flex gap-2">
               <button 
                 onClick={() => setIsCalendarOpen(true)}
-                className="bg-indigo-600 hover:bg-indigo-700 text-white border-transparent px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 w-full justify-center shadow-md active:scale-95"
+                className="bg-gradient-to-r from-cyan-500 via-indigo-500 to-fuchsia-600 hover:from-cyan-400 hover:via-indigo-400 hover:to-fuchsia-500 text-white border-transparent px-4 min-h-[44px] rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 w-full justify-center shadow-lg shadow-indigo-900/50 active:scale-[0.98] cursor-pointer"
               >
-                <Calendar className="w-3.5 h-3.5" />
-                View & Manage Event Calendar →
+                <Calendar className="w-4 h-4 shrink-0" />
+                <span>View & Manage Event Calendar →</span>
               </button>
             </div>
           </div>
@@ -844,44 +900,46 @@ export default function Dashboard() {
 
       {/* MODAL 1: Admission Quick Review & Status Changer Overlay */}
       {selectedAdmission && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center z-[100] p-4 transition-all">
-          <div className="bg-white rounded-2xl border border-slate-200 max-w-lg w-full overflow-hidden shadow-2xl animate-scale-up">
+        <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-xs flex items-end sm:items-center justify-center z-[100] p-0 sm:p-4 transition-all">
+          <div className="bg-white rounded-t-3xl sm:rounded-2xl border border-indigo-200 max-w-lg w-full max-h-[92vh] overflow-y-auto shadow-2xl animate-scale-up">
             
             {/* Header */}
-            <div className="bg-slate-950 text-white p-4 flex justify-between items-center">
+            <div className="bg-gradient-to-r from-slate-950 via-indigo-950 to-violet-950 text-white p-4 flex justify-between items-center sticky top-0 z-10">
               <div className="flex items-center gap-2">
-                <ShieldAlert className="w-5 h-5 text-indigo-400" />
+                <ShieldAlert className="w-5 h-5 text-cyan-400" />
                 <h3 className="font-bold text-base tracking-tight">Student Admission Review Form</h3>
               </div>
               <button 
                 onClick={() => setSelectedAdmission(null)}
-                className="p-1 hover:bg-white/10 rounded-lg text-slate-300 hover:text-white transition-all"
+                className="p-2 hover:bg-white/10 rounded-xl text-slate-300 hover:text-white transition-all min-w-[40px] min-h-[40px] flex items-center justify-center cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             {/* Profile Brief */}
-            <div className="p-5 border-b border-slate-100 bg-slate-50 flex items-center gap-4">
-              <img 
-                src={selectedAdmission.avatar} 
-                alt={selectedAdmission.name} 
-                className="w-14 h-14 rounded-full bg-white border border-slate-200 outline-none p-0.5 object-cover shrink-0"
-              />
-              <div>
-                <h4 className="font-extrabold text-slate-900 text-lg uppercase tracking-tight">{selectedAdmission.name}</h4>
-                <p className="text-indigo-600 font-bold text-xs bg-indigo-50 border border-indigo-100 px-2 py-0.5 rounded-md inline-block mt-0.5">
+            <div className="p-4 sm:p-5 border-b border-slate-100 bg-gradient-to-r from-slate-50 to-indigo-50/40 flex items-center gap-4">
+              <div className="w-14 h-14 rounded-full bg-gradient-to-tr from-cyan-400 via-indigo-500 to-fuchsia-500 p-0.5 shrink-0">
+                <img 
+                  src={selectedAdmission.avatar} 
+                  alt={selectedAdmission.name} 
+                  className="w-full h-full rounded-full bg-white object-cover"
+                />
+              </div>
+              <div className="min-w-0">
+                <h4 className="font-extrabold text-slate-900 text-base sm:text-lg uppercase tracking-tight truncate">{selectedAdmission.name}</h4>
+                <p className="text-indigo-700 font-bold text-xs mt-0.5">
                   Proposed Enrollment: {selectedAdmission.class}
                 </p>
-                <p className="text-slate-400 text-[10px] mt-1 font-medium">Request No: {selectedAdmission.requestNo || selectedAdmission.id}</p>
+                <p className="text-slate-500 text-[11px] mt-0.5 font-medium tabular-nums">Request No: {selectedAdmission.requestNo || selectedAdmission.id}</p>
               </div>
             </div>
 
             {/* Vital parameters */}
-            <div className="p-5 grid grid-cols-2 gap-4 text-xs">
+            <div className="p-4 sm:p-5 grid grid-cols-2 gap-3.5 text-xs">
               <div>
                 <span className="text-slate-400 font-bold uppercase tracking-wider block text-[9px] mb-0.5">Parent / Guardian:</span>
-                <p className="text-slate-800 font-bold flex items-center gap-1"><User className="w-3.5 h-3.5 text-slate-400" /> {selectedAdmission.parentName || 'N/A'}</p>
+                <p className="text-slate-800 font-bold flex items-center gap-1"><User className="w-3.5 h-3.5 text-indigo-500 shrink-0" /> {selectedAdmission.parentName || 'N/A'}</p>
               </div>
               <div>
                 <span className="text-slate-400 font-bold uppercase tracking-wider block text-[9px] mb-0.5">Mother Name:</span>
@@ -889,34 +947,34 @@ export default function Dashboard() {
               </div>
               <div>
                 <span className="text-slate-400 font-bold uppercase tracking-wider block text-[9px] mb-0.5">Mobile Phone:</span>
-                <p className="text-slate-800 font-bold flex items-center gap-1"><Phone className="w-3.5 h-3.5 text-slate-400" /> {selectedAdmission.phone || 'N/A'}</p>
+                <p className="text-slate-800 font-bold flex items-center gap-1 tabular-nums"><Phone className="w-3.5 h-3.5 text-indigo-500 shrink-0" /> {selectedAdmission.phone || 'N/A'}</p>
               </div>
               <div>
                 <span className="text-slate-400 font-bold uppercase tracking-wider block text-[9px] mb-0.5">Birth Date (DOB):</span>
-                <p className="text-slate-800 font-bold">{selectedAdmission.dob || 'N/A'}</p>
+                <p className="text-slate-800 font-bold tabular-nums">{selectedAdmission.dob || 'N/A'}</p>
               </div>
               <div className="col-span-2">
                 <span className="text-slate-400 font-bold uppercase tracking-wider block text-[9px] mb-0.5">Residential Address:</span>
-                <p className="text-slate-800 font-semibold flex items-start gap-1"><MapPin className="w-3.5 h-3.5 text-slate-400 mt-0.5 shrink-0" /> {selectedAdmission.address || 'N/A'}</p>
+                <p className="text-slate-800 font-semibold flex items-start gap-1"><MapPin className="w-3.5 h-3.5 text-indigo-500 mt-0.5 shrink-0" /> {selectedAdmission.address || 'N/A'}</p>
               </div>
               <div>
                 <span className="text-slate-400 font-bold uppercase tracking-wider block text-[9px] mb-0.5">Aadhaar ID Number:</span>
-                <p className="text-slate-800 font-mono font-medium">{selectedAdmission.aadhaar || 'N/A'}</p>
+                <p className="text-slate-800 font-mono font-medium tabular-nums">{selectedAdmission.aadhaar || 'N/A'}</p>
               </div>
               <div>
                 <span className="text-slate-400 font-bold uppercase tracking-wider block text-[9px] mb-0.5">Assam Board Identifier (PEN):</span>
-                <p className="text-slate-800 font-mono font-medium">{selectedAdmission.pen || 'N/A'}</p>
+                <p className="text-slate-800 font-mono font-medium tabular-nums">{selectedAdmission.pen || 'N/A'}</p>
               </div>
             </div>
 
-            {/* Error alerts or Action Status indicators */}
-            <div className="px-5 py-3.5 bg-slate-50 border-t border-slate-100 flex justify-between items-center gap-3">
-              <span className="text-[11px] font-semibold text-slate-500">
-                Current Status : 
-                <span className={`ml-1 px-2 py-0.5 rounded-full text-[10px] font-bold border ${
-                  selectedAdmission.status === 'Approved' ? 'bg-emerald-50 text-emerald-600 border-emerald-200' : 
-                  selectedAdmission.status === 'Rejected' ? 'bg-rose-50 text-rose-600 border-rose-200' :
-                  'bg-amber-50 text-amber-600 border-amber-200'
+            {/* Action Footer */}
+            <div className="px-4 sm:px-5 py-3.5 bg-slate-50 border-t border-slate-100 flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-3">
+              <span className="text-xs font-semibold text-slate-500">
+                Current Status:{' '}
+                <span className={`font-bold ${
+                  selectedAdmission.status === 'Approved' ? 'text-emerald-600' : 
+                  selectedAdmission.status === 'Rejected' ? 'text-rose-600' :
+                  'text-amber-600'
                 }`}>
                   {selectedAdmission.status}
                 </span>
@@ -927,23 +985,23 @@ export default function Dashboard() {
                   <>
                     <button 
                       onClick={() => handleProcessAdmissionOnDashboard(selectedAdmission.id, 'Rejected')}
-                      className="inline-flex items-center gap-1 bg-rose-50 text-rose-600 border border-rose-200 hover:bg-rose-100 text-xs font-bold px-3 py-1.5 rounded-lg transition-all"
+                      className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1 bg-rose-50 text-rose-600 border border-rose-200 hover:bg-rose-100 text-xs font-bold px-3 min-h-[42px] rounded-xl transition-all cursor-pointer"
                     >
                       <X className="w-3.5 h-3.5" />
                       Reject Form
                     </button>
                     <button 
                       onClick={() => handleProcessAdmissionOnDashboard(selectedAdmission.id, 'Approved')}
-                      className="inline-flex items-center gap-1 bg-emerald-600 text-white hover:bg-emerald-700 text-xs font-bold px-4 py-1.5 rounded-lg shadow-xs transition-all"
+                      className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1 bg-gradient-to-r from-emerald-600 to-teal-600 text-white hover:from-emerald-500 hover:to-teal-500 text-xs font-bold px-4 min-h-[42px] rounded-xl shadow-sm transition-all cursor-pointer"
                     >
                       <Check className="w-3.5 h-3.5" />
-                      Approve & Enroll Direct ✓
+                      Approve & Enroll Direct
                     </button>
                   </>
                 ) : (
                   <button 
                     onClick={() => setSelectedAdmission(null)}
-                    className="bg-slate-800 text-white hover:bg-slate-700 text-xs font-bold px-4 py-1.5 rounded-lg"
+                    className="w-full sm:w-auto bg-slate-900 text-white hover:bg-slate-800 text-xs font-bold px-4 min-h-[42px] rounded-xl cursor-pointer"
                   >
                     Close Sheet
                   </button>
@@ -958,18 +1016,18 @@ export default function Dashboard() {
 
       {/* MODAL 2: Full CRUD Events School Calendar Planner */}
       {isCalendarOpen && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center z-[100] p-4 transition-all overflow-y-auto">
-          <div className="bg-white rounded-2xl border border-slate-200 max-w-2xl w-full overflow-hidden shadow-2xl my-8 animate-scale-up">
+        <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-xs flex items-end sm:items-center justify-center z-[100] p-0 sm:p-4 transition-all overflow-y-auto">
+          <div className="bg-white rounded-t-3xl sm:rounded-2xl border border-indigo-200 max-w-2xl w-full max-h-[92vh] overflow-y-auto shadow-2xl sm:my-8 animate-scale-up">
             
             {/* Header */}
-            <div className="bg-slate-900 text-white p-4 flex justify-between items-center">
+            <div className="bg-gradient-to-r from-slate-950 via-indigo-950 to-purple-950 text-white p-4 flex justify-between items-center sticky top-0 z-10">
               <div className="flex items-center gap-2">
-                <Calendar className="w-5 h-5 text-teal-400" />
-                <h3 className="font-extrabold text-base tracking-tight">Active Academic Event Agenda Planner</h3>
+                <Calendar className="w-5 h-5 text-cyan-400" />
+                <h3 className="font-extrabold text-sm sm:text-base tracking-tight">Active Academic Event Agenda Planner</h3>
               </div>
               <button 
                 onClick={() => setIsCalendarOpen(false)}
-                className="p-1 hover:bg-white/10 rounded-lg text-slate-300 hover:text-white transition-all"
+                className="p-2 hover:bg-white/10 rounded-xl text-slate-300 hover:text-white transition-all min-w-[40px] min-h-[40px] flex items-center justify-center cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -979,8 +1037,8 @@ export default function Dashboard() {
             <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-slate-100">
               
               {/* Left Column: Register New Schedule Event */}
-              <form onSubmit={handleAddEvent} className="p-5 space-y-4">
-                <h4 className="font-bold text-xs uppercase tracking-wider text-slate-400 flex items-center gap-1">
+              <form onSubmit={handleAddEvent} className="p-4 sm:p-5 space-y-3.5">
+                <h4 className="font-bold text-xs uppercase tracking-wider text-indigo-600 flex items-center gap-1">
                   <Plus className="w-3.5 h-3.5" /> Schedule General Event
                 </h4>
 
@@ -992,7 +1050,7 @@ export default function Dashboard() {
                     placeholder="e.g. Teachers General Meet, Sports final"
                     value={newEventTitle}
                     onChange={(e) => setNewEventTitle(e.target.value)}
-                    className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs focus:ring-2 focus:ring-indigo-500 outline-none"
+                    className="w-full border border-slate-200 rounded-xl px-3 min-h-[42px] text-xs focus:ring-2 focus:ring-indigo-500 outline-none"
                   />
                 </div>
 
@@ -1004,7 +1062,7 @@ export default function Dashboard() {
                       required
                       value={newEventDate}
                       onChange={(e) => setNewEventDate(e.target.value)}
-                      className="w-full border border-slate-200 rounded-xl px-3 py-1.5 text-xs focus:ring-2 focus:ring-indigo-500 outline-none"
+                      className="w-full border border-slate-200 rounded-xl px-3 min-h-[40px] text-xs focus:ring-2 focus:ring-indigo-500 outline-none tabular-nums"
                     />
                   </div>
                   <div>
@@ -1012,7 +1070,7 @@ export default function Dashboard() {
                     <select 
                       value={newEventType}
                       onChange={(e) => setNewEventType(e.target.value)}
-                      className="w-full border border-slate-200 rounded-xl px-3 py-1.5 text-xs bg-white focus:ring-2 focus:ring-indigo-500 outline-none"
+                      className="w-full border border-slate-200 rounded-xl px-3 min-h-[40px] text-xs bg-white focus:ring-2 focus:ring-indigo-500 outline-none"
                     >
                       <option value="Academic">Academic</option>
                       <option value="Holiday">School Holiday</option>
@@ -1025,48 +1083,48 @@ export default function Dashboard() {
 
                 <button 
                   type="submit"
-                  className="w-full bg-slate-900 border-none text-white hover:bg-indigo-600 text-xs font-bold py-2.5 rounded-xl transition-all shadow-xs active:scale-97 flex items-center justify-center gap-1.5"
+                  className="w-full bg-gradient-to-r from-indigo-600 via-violet-600 to-fuchsia-600 hover:from-indigo-500 hover:to-fuchsia-500 border-none text-white text-xs font-bold min-h-[44px] rounded-xl transition-all shadow-md active:scale-[0.98] flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <Plus className="w-4 h-4" /> Save To School Calendar
                 </button>
 
-                <div className="pt-3 border-t border-slate-100 flex items-start gap-2 bg-amber-50/50 p-2.5 rounded-xl border border-amber-100">
+                <div className="flex items-start gap-2 bg-amber-50/70 p-2.5 rounded-xl border border-amber-200/80">
                   <Bookmark className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                   <p className="text-[10px] text-amber-800 leading-relaxed">Saving an event will directly publish the update live, allowing teachers and pupils to monitor scheduling alerts.</p>
                 </div>
               </form>
 
               {/* Right Column: Event List agenda */}
-              <div className="p-5 flex flex-col justify-between">
+              <div className="p-4 sm:p-5 flex flex-col justify-between">
                 <div>
-                  <h4 className="font-bold text-xs uppercase tracking-wider text-slate-400 mb-3 flex items-center justify-between">
+                  <h4 className="font-bold text-xs uppercase tracking-wider text-slate-500 mb-3 flex items-center justify-between">
                     <span>Scheduled Agenda</span>
-                    <span className="text-[10px] bg-slate-100 px-2 py-0.5 rounded-lg text-slate-600 normal-case font-bold">{filteredEvents.length} saved events</span>
+                    <span className="text-[11px] text-indigo-600 normal-case font-bold tabular-nums">{filteredEvents.length} saved events</span>
                   </h4>
 
-                  <div className="space-y-2 max-h-[220px] overflow-y-auto pr-1">
+                  <div className="space-y-2 max-h-[220px] overflow-y-auto pr-1 custom-scrollbar">
                     {filteredEvents.length === 0 ? (
                       <div className="p-8 text-center text-slate-400 text-xs">
                         No events logged. Try adding one on the left schema!
                       </div>
                     ) : (
                       filteredEvents.map(ev => (
-                        <div key={ev.id} className="flex justify-between items-center p-2.5 bg-slate-50 hover:bg-slate-100 border border-slate-200/80 rounded-xl text-xs transition-colors group">
-                          <div>
-                            <p className="font-bold text-slate-800 leading-tight">{ev.title}</p>
-                            <p className="text-[10px] text-slate-500 mt-0.5 font-medium">
-                              📅 {format(parseDateSafely(ev.date), 'MMM dd, yyyy')} • 
-                              <span className={`inline-block ml-1 px-1 rounded-sm text-[9px] font-bold ${
-                                ev.type === 'Holiday' ? 'text-rose-600 bg-rose-50' :
-                                ev.type === 'Exam' ? 'text-amber-600 bg-amber-50' :
-                                ev.type === 'Meeting' ? 'text-blue-600 bg-blue-50' :
-                                'text-emerald-600 bg-emerald-50'
+                        <div key={ev.id} className="flex justify-between items-center p-2.5 bg-slate-50 hover:bg-indigo-50/50 border border-slate-200/80 rounded-xl text-xs transition-colors group">
+                          <div className="min-w-0 pr-2">
+                            <p className="font-bold text-slate-800 leading-tight truncate">{ev.title}</p>
+                            <p className="text-[10px] text-slate-500 mt-0.5 font-medium tabular-nums">
+                              {format(parseDateSafely(ev.date), 'MMM dd, yyyy')} ·{' '}
+                              <span className={`font-bold ${
+                                ev.type === 'Holiday' ? 'text-rose-600' :
+                                ev.type === 'Exam' ? 'text-amber-600' :
+                                ev.type === 'Meeting' ? 'text-blue-600' :
+                                'text-emerald-600'
                               }`}>{ev.type}</span>
                             </p>
                           </div>
                           <button 
                             onClick={() => handleDeleteEvent(ev.id)}
-                            className="text-slate-300 hover:text-red-500 hover:bg-red-50 p-1 rounded-md transition-colors"
+                            className="text-slate-400 hover:text-red-500 hover:bg-red-50 p-2 rounded-lg transition-colors min-w-[36px] min-h-[36px] flex items-center justify-center cursor-pointer shrink-0"
                             title="Remove Event"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -1080,7 +1138,7 @@ export default function Dashboard() {
                 <div className="text-right pt-4 border-t border-slate-100 mt-4">
                   <button 
                     onClick={() => setIsCalendarOpen(false)}
-                    className="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold px-4 py-1.5 rounded-lg"
+                    className="w-full sm:w-auto bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold px-4 min-h-[40px] rounded-xl cursor-pointer"
                   >
                     Done Reviewing
                   </button>
@@ -1096,24 +1154,24 @@ export default function Dashboard() {
 
       {/* MODAL 3: Mark Attendance Manual Register vs Face Recognition select Dialog */}
       {isAttendanceChoiceOpen && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center z-[100] p-4 transition-all">
-          <div className="bg-white rounded-2xl border border-slate-200 max-w-sm w-full overflow-hidden shadow-2xl animate-scale-up">
+        <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-xs flex items-end sm:items-center justify-center z-[100] p-0 sm:p-4 transition-all">
+          <div className="bg-white rounded-t-3xl sm:rounded-2xl border border-fuchsia-200 max-w-sm w-full overflow-hidden shadow-2xl animate-scale-up">
             
             {/* Header */}
-            <div className="bg-purple-950 text-white p-4 flex justify-between items-center">
+            <div className="bg-gradient-to-r from-indigo-950 via-purple-950 to-fuchsia-950 text-white p-4 flex justify-between items-center">
               <div className="flex items-center gap-2">
-                <CalendarCheck className="w-5 h-5 text-purple-300" />
+                <CalendarCheck className="w-5 h-5 text-cyan-300" />
                 <h3 className="font-bold text-base tracking-tight select-none">Attendance Log Mode</h3>
               </div>
               <button 
                 onClick={() => setIsAttendanceChoiceOpen(false)}
-                className="p-1 hover:bg-white/10 rounded-lg text-slate-300 hover:text-white transition-all"
+                className="p-2 hover:bg-white/10 rounded-xl text-slate-300 hover:text-white transition-all min-w-[40px] min-h-[40px] flex items-center justify-center cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="p-5 space-y-3">
+            <div className="p-4 sm:p-5 space-y-3">
               <p className="text-xs text-slate-500 leading-relaxed">Choose whether you want to log daily entries manually using standard class registers, or boot the AI Camera Face Scanner of students/faculty members.</p>
               
               <button 
@@ -1121,13 +1179,13 @@ export default function Dashboard() {
                   setIsAttendanceChoiceOpen(false);
                   navigate('/admin/attendance');
                 }}
-                className="w-full flex items-center justify-between p-3 bg-indigo-50 border border-indigo-200 hover:bg-indigo-100/80 rounded-xl transition-all text-left active:scale-98"
+                className="w-full flex items-center justify-between p-3.5 min-h-[56px] bg-gradient-to-r from-indigo-50 to-cyan-50 border border-indigo-200 hover:border-indigo-400 rounded-xl transition-all text-left active:scale-[0.98] cursor-pointer"
               >
                 <div>
-                  <p className="text-xs font-bold text-indigo-900">1. Manual Class Register Mode</p>
+                  <p className="text-xs font-bold text-indigo-950">1. Manual Class Register Mode</p>
                   <p className="text-[10px] text-indigo-600 mt-0.5">Toggle Present / Absent lists manually by section</p>
                 </div>
-                <Users className="w-4 h-4 text-indigo-500 shrink-0" />
+                <Users className="w-4 h-4 text-indigo-600 shrink-0" />
               </button>
 
               <button 
@@ -1135,20 +1193,20 @@ export default function Dashboard() {
                   setIsAttendanceChoiceOpen(false);
                   navigate('/admin/face-recognition');
                 }}
-                className="w-full flex items-center justify-between p-3 bg-purple-50 border border-purple-200 hover:bg-purple-100/80 rounded-xl transition-all text-left active:scale-98"
+                className="w-full flex items-center justify-between p-3.5 min-h-[56px] bg-gradient-to-r from-purple-50 to-fuchsia-50 border border-purple-200 hover:border-fuchsia-400 rounded-xl transition-all text-left active:scale-[0.98] cursor-pointer"
               >
                 <div>
-                  <p className="text-xs font-bold text-purple-900">2. Realtime Face Scanner Mode</p>
+                  <p className="text-xs font-bold text-purple-950">2. Realtime Face Scanner Mode</p>
                   <p className="text-[10px] text-purple-600 mt-0.5">Automulate face recognitions on digital camera scan</p>
                 </div>
-                <Clock className="w-4 h-4 text-purple-500 shrink-0" />
+                <Clock className="w-4 h-4 text-fuchsia-600 shrink-0" />
               </button>
             </div>
 
             <div className="p-3.5 bg-slate-50 border-t border-slate-100 text-center">
               <button 
                 onClick={() => setIsAttendanceChoiceOpen(false)}
-                className="text-slate-600 hover:text-slate-900 text-xs font-semibold hover:underline"
+                className="text-slate-600 hover:text-slate-900 text-xs font-semibold min-h-[36px] px-4 cursor-pointer"
               >
                 Cancel navigation
               </button>
@@ -1162,29 +1220,29 @@ export default function Dashboard() {
   );
 }
 
-// Compact stat card layout design
-function StatCard({ title, value, icon: Icon, trend, trendUp, lightColors, onClick, children }: any) {
+// Futuristic colorful compact stat card layout design
+function StatCard({ title, value, icon: Icon, trend, trendUp, cardGradient, iconBg, onClick, children }: any) {
   return (
     <div 
       onClick={onClick}
-      className={`relative overflow-hidden rounded-xl border border-slate-200 bg-white p-3.5 sm:p-4 group hover:-translate-y-1 transition-all duration-300 shadow-3xs hover:shadow-xs select-none ${onClick ? 'cursor-pointer active:scale-[0.98]' : ''}`}
+      className={`relative overflow-hidden rounded-2xl border bg-gradient-to-br p-3 sm:p-4 text-white group hover:-translate-y-0.5 transition-all duration-200 shadow-md select-none ${cardGradient} ${onClick ? 'cursor-pointer active:scale-[0.98]' : ''}`}
     >
+      {/* Subtle futuristic light flare */}
+      <div className="pointer-events-none absolute -right-6 -top-6 h-20 w-20 rounded-full bg-white/15 blur-xl" />
       <div className="relative z-10 flex flex-col justify-between h-full">
-        <div className="flex justify-between items-center mb-3">
-          <div className={`p-2 rounded-xl border ${lightColors}`}>
-            <Icon className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
+        <div className="flex justify-between items-start gap-1.5 mb-2.5">
+          <div className={`p-2 rounded-xl border backdrop-blur-xs shrink-0 ${iconBg}`}>
+            <Icon className="w-4 h-4 sm:w-5 sm:h-5" />
           </div>
-          <div className={`flex items-center gap-1 text-[10px] sm:text-xs font-bold px-2 py-1 rounded-full border shadow-3xs ${
-            trendUp 
-              ? 'bg-emerald-50 text-emerald-700 border-emerald-100' 
-              : 'bg-rose-50 text-rose-700 border-rose-100'
+          <span className={`text-[10px] sm:text-xs font-bold text-right leading-tight ${
+            trendUp ? 'text-cyan-100' : 'text-amber-100'
           }`}>
             {trend}
-          </div>
+          </span>
         </div>
         <div>
-          <h3 className="text-slate-400 text-[10px] sm:text-xs font-bold uppercase tracking-wider mb-0.5">{title}</h3>
-          <p className="text-xl sm:text-2xl font-bold text-slate-800 tracking-tight leading-none">{value}</p>
+          <h3 className="text-white/85 text-[9.5px] sm:text-xs font-bold uppercase tracking-wide mb-0.5 leading-snug">{title}</h3>
+          <p className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight leading-none tabular-nums">{value}</p>
         </div>
         {children}
       </div>
@@ -1192,18 +1250,20 @@ function StatCard({ title, value, icon: Icon, trend, trendUp, lightColors, onCli
   );
 }
 
-// Compact Quick Nav items
-function QuickActionButton({ icon: Icon, label, subtext, color, onClick }: any) {
+// Ergonomic Quick Nav items — compact horizontal touch-first tiles on mobile, full subtext on desktop
+function QuickActionButton({ icon: Icon, label, subtext, color, iconColor, onClick }: any) {
   return (
     <button 
       onClick={onClick}
-      className={`flex flex-col items-center justify-center p-3.5 rounded-xl transition-all duration-300 border hover:-translate-y-0.5 text-center active:scale-97 cursor-pointer group ${color}`}
+      className={`flex flex-row sm:flex-col items-center sm:justify-center gap-2.5 sm:gap-1.5 p-2.5 sm:p-3.5 min-h-[52px] rounded-xl transition-all duration-200 border hover:-translate-y-0.5 text-left sm:text-center active:scale-[0.97] cursor-pointer group ${color}`}
     >
-      <div className="bg-white p-2 rounded-lg mb-2 shadow-sm border border-slate-200 group-hover:scale-105 transition-transform">
+      <div className={`p-2 rounded-xl shadow-md shrink-0 group-hover:scale-105 transition-transform ${iconColor}`}>
         <Icon className="w-4 h-4 sm:w-5 sm:h-5" />
       </div>
-      <span className="text-xs font-bold tracking-tight text-slate-900">{label}</span>
-      <span className="text-[9px] text-slate-500 font-medium hidden sm:inline-block mt-0.5 leading-tight">{subtext}</span>
+      <div className="min-w-0">
+        <span className="text-[11px] sm:text-xs font-extrabold tracking-tight text-slate-900 block leading-tight">{label}</span>
+        <span className="text-[10px] text-slate-500 font-medium hidden sm:inline-block mt-0.5 leading-tight">{subtext}</span>
+      </div>
     </button>
   );
 }
