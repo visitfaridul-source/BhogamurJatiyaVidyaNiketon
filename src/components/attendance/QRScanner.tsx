@@ -155,6 +155,7 @@ export default function QRScanner({
   const [manualType, setManualType] = useState<"student" | "teacher">("student");
 
   const html5QrcodeRef = useRef<Html5Qrcode | null>(null);
+  const wakeLockRef = useRef<any>(null);
   const cooldownsRef = useRef<Record<string, number>>({});
   const lastScannedTextRef = useRef<string>("");
   const lastScannedTimeRef = useRef<number>(0);
@@ -448,6 +449,71 @@ export default function QRScanner({
 
     return () => {
       stopScanner();
+    };
+  }, []);
+
+  // Keep screen awake (prevent dimming / sleep) as long as QR Scanner is open
+  useEffect(() => {
+    let isMounted = true;
+
+    const requestWakeLock = async () => {
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
+      const nav = navigator as Navigator & {
+        wakeLock?: { request: (type: "screen") => Promise<any> };
+      };
+      if (!nav?.wakeLock?.request) return;
+
+      // Avoid duplicate requests if already holding an active sentinel
+      if (wakeLockRef.current && !wakeLockRef.current.released) {
+        return;
+      }
+
+      try {
+        const sentinel = await nav.wakeLock.request("screen");
+        if (!isMounted) {
+          sentinel?.release?.().catch(() => {});
+          return;
+        }
+        wakeLockRef.current = sentinel;
+        sentinel.addEventListener?.("release", () => {
+          if (wakeLockRef.current === sentinel) {
+            wakeLockRef.current = null;
+          }
+        });
+      } catch {
+        // Silently ignore if blocked by battery saver / missing gesture / iframe policy
+      }
+    };
+
+    requestWakeLock();
+
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState === "visible") {
+        requestWakeLock();
+      }
+    };
+
+    const handleFirstInteraction = () => {
+      if (!wakeLockRef.current || wakeLockRef.current.released) {
+        requestWakeLock();
+      }
+    };
+
+    document.addEventListener("visibilitychange", handleVisibilityOrFocus);
+    window.addEventListener("focus", handleVisibilityOrFocus);
+    window.addEventListener("pointerdown", handleFirstInteraction, { passive: true });
+    window.addEventListener("touchstart", handleFirstInteraction, { passive: true });
+
+    return () => {
+      isMounted = false;
+      document.removeEventListener("visibilitychange", handleVisibilityOrFocus);
+      window.removeEventListener("focus", handleVisibilityOrFocus);
+      window.removeEventListener("pointerdown", handleFirstInteraction);
+      window.removeEventListener("touchstart", handleFirstInteraction);
+      if (wakeLockRef.current) {
+        wakeLockRef.current.release?.().catch(() => {});
+        wakeLockRef.current = null;
+      }
     };
   }, []);
 
