@@ -30,7 +30,7 @@ import { db, handleFirestoreError, OperationType } from '@/firebase';
 import { collection, onSnapshot, doc, setDoc, deleteDoc } from 'firebase/firestore';
 import { useAuth } from '@/context/AuthContext';
 import { useConfirm } from '@/context/ConfirmationContext';
-import { cn, compressImage } from '@/lib/utils';
+import { cn, compressImage, safeSaveRosterCache } from '@/lib/utils';
 
 export interface OtherStaffMember {
   id: string;
@@ -339,14 +339,14 @@ export default function OtherStaff() {
             list.push({ id: docSnap.id, ...(docSnap.data() as any) });
           });
           setStaffList(list);
-          localStorage.setItem('school_other_staff_v1', JSON.stringify(list));
+          safeSaveRosterCache('school_other_staff_v1', list);
         } else {
           // If firestore empty, seed defaults
           DEFAULT_STAFF_LIST.forEach((item) => {
             setDoc(doc(db, 'other_staff', item.id), item).catch(() => {});
           });
           setStaffList(DEFAULT_STAFF_LIST);
-          localStorage.setItem('school_other_staff_v1', JSON.stringify(DEFAULT_STAFF_LIST));
+          safeSaveRosterCache('school_other_staff_v1', DEFAULT_STAFF_LIST);
         }
       }, (err) => {
         console.warn('Silent fallback to local staff list:', err);
@@ -358,9 +358,7 @@ export default function OtherStaff() {
   // Save to local storage when state changes
   const updateStaffState = (updated: OtherStaffMember[]) => {
     setStaffList(updated);
-    try {
-      localStorage.setItem('school_other_staff_v1', JSON.stringify(updated));
-    } catch (e) {}
+    safeSaveRosterCache('school_other_staff_v1', updated);
   };
 
   const handleOpenAdd = () => {

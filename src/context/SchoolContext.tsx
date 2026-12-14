@@ -2,7 +2,7 @@ import React, { createContext, useContext, useState, ReactNode, useEffect } from
 import { db, handleFirestoreError, OperationType, sanitizeFirestoreData } from '../firebase';
 import { collection, doc, onSnapshot, setDoc, deleteDoc, getDocs, getDoc } from 'firebase/firestore';
 import { useAuth } from './AuthContext';
-import { formatSerialRoll, findMatchingStudent } from '../lib/utils';
+import { formatSerialRoll, findMatchingStudent, safeSaveRosterCache } from '../lib/utils';
 
 // Common Types
 export interface Student {
@@ -391,10 +391,10 @@ export function SchoolProvider({ children }: { children: ReactNode }) {
             setDoc(doc(db, 'students', item.id), sanitizeFirestoreData(item)).catch(() => {});
           });
           setStudentsState(mockStudents);
-          localStorage.setItem('school_students_v1', JSON.stringify(mockStudents));
+          safeSaveRosterCache('school_students_v1', mockStudents);
         } else {
           setStudentsState(data);
-          localStorage.setItem('school_students_v1', JSON.stringify(data));
+          safeSaveRosterCache('school_students_v1', data);
         }
       }, () => {
         // Suppress background listener error in console and keep local state
@@ -439,10 +439,10 @@ export function SchoolProvider({ children }: { children: ReactNode }) {
             setDoc(doc(db, 'teachers', item.id), sanitizeFirestoreData(item)).catch(() => {});
           });
           setTeachersState(mockTeachers);
-          localStorage.setItem('school_teachers_v1', JSON.stringify(mockTeachers));
+          safeSaveRosterCache('school_teachers_v1', mockTeachers);
         } else {
           setTeachersState(data);
-          localStorage.setItem('school_teachers_v1', JSON.stringify(data));
+          safeSaveRosterCache('school_teachers_v1', data);
         }
       }, () => {
         try {
@@ -617,8 +617,10 @@ export function SchoolProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     // Left empty intentionally to prevent static mock data from saving to Firebase.
     // Real data is saved exclusively via admin manual entries.
-    localStorage.setItem('bhogamur_school_bootstrapped_v2', 'true');
-    localStorage.setItem('bhogamur_school_bootstrapped', 'true');
+    try {
+      localStorage.setItem('bhogamur_school_bootstrapped_v2', 'true');
+      localStorage.setItem('bhogamur_school_bootstrapped', 'true');
+    } catch {}
   }, [isAdminUser]);
 
   // Auto-sync results roll numbers with students admission register (clean 1, 2, 3... series)

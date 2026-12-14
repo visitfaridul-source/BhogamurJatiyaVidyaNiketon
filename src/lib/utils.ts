@@ -162,3 +162,42 @@ export function buildAdmissionRequestNoMap<T extends { id: string; submitDate?: 
   });
   return map;
 }
+
+export function safeSaveRosterCache<T extends Record<string, any>>(key: string, items: T[]): void {
+  try {
+    const serialized = JSON.stringify(items);
+    // Keep localStorage lightweight (~800 KB max per roster) so base64 photos never exhaust browser quota
+    if (serialized.length <= 800_000) {
+      localStorage.setItem(key, serialized);
+      return;
+    }
+  } catch {
+    // Fall through to lightweight metadata cache
+  }
+
+  try {
+    const compact = items.map((item) => {
+      const copy: Record<string, any> = {};
+      for (const [k, v] of Object.entries(item)) {
+        if (typeof v === 'string' && v.startsWith('data:') && v.length > 2048) {
+          continue;
+        }
+        copy[k] = v;
+      }
+      return copy;
+    });
+    const compactSerialized = JSON.stringify(compact);
+    if (compactSerialized.length <= 800_000) {
+      localStorage.setItem(key, compactSerialized);
+    } else {
+      localStorage.removeItem(key);
+    }
+  } catch {
+    try {
+      localStorage.removeItem(key);
+    } catch {
+      // Ignore storage errors silently
+    }
+  }
+}
+

@@ -174,10 +174,14 @@ export default function FaceRecognitionAttendance() {
 
   const saveRegistry = (updated: Record<string, any>) => {
     setAttendanceRegistry(updated);
-    localStorage.setItem(
-      "bhogamur_attendance_registry",
-      JSON.stringify(updated),
-    );
+    try {
+      localStorage.setItem(
+        "bhogamur_attendance_registry",
+        JSON.stringify(updated),
+      );
+    } catch {
+      // Ignore storage quota errors
+    }
   };
 
   const todayDateStr = useMemo(() => {
@@ -739,8 +743,12 @@ export default function FaceRecognitionAttendance() {
     if (lastSavedDate !== todayDateStr || currentIsthHour < 7) {
       setRecognizedPeople(new Set());
       setAttendanceRegistry({});
-      localStorage.removeItem("bhogamur_attendance_registry");
-      localStorage.setItem("bhogamur_attendance_last_date", todayDateStr);
+      try {
+        localStorage.removeItem("bhogamur_attendance_registry");
+        localStorage.setItem("bhogamur_attendance_last_date", todayDateStr);
+      } catch {
+        // Ignore storage quota errors
+      }
     }
   }, [todayDateStr, currentIsthHour]);
 
@@ -1283,10 +1291,14 @@ export default function FaceRecognitionAttendance() {
                   onChange={(e) => {
                     const val = e.target.checked;
                     setOverride24h(val);
-                    localStorage.setItem(
-                      "bhogamur_attendance_24h_override",
-                      String(val),
-                    );
+                    try {
+                      localStorage.setItem(
+                        "bhogamur_attendance_24h_override",
+                        String(val),
+                      );
+                    } catch {
+                      // Ignore storage quota errors
+                    }
                   }}
                   className="sr-only peer"
                 />
@@ -1445,10 +1457,14 @@ export default function FaceRecognitionAttendance() {
                       <button
                         onClick={() => {
                           setOverride24h(true);
-                          localStorage.setItem(
-                            "bhogamur_attendance_24h_override",
-                            "true",
-                          );
+                          try {
+                            localStorage.setItem(
+                              "bhogamur_attendance_24h_override",
+                              "true",
+                            );
+                          } catch {
+                            // Ignore storage quota errors
+                          }
                         }}
                         className="w-full py-2.5 px-4 bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] text-white rounded-xl text-xs font-bold transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer border-none"
                       >
@@ -1524,7 +1540,11 @@ export default function FaceRecognitionAttendance() {
                               value={selectedDeviceId}
                               onChange={(e) => {
                                 setSelectedDeviceId(e.target.value);
-                                localStorage.setItem("bhogamur_selected_camera_id", e.target.value);
+                                try {
+                                  localStorage.setItem("bhogamur_selected_camera_id", e.target.value);
+                                } catch {
+                                  // Ignore storage quota errors
+                                }
                               }}
                               title="Select Camera Input"
                             >

@@ -1174,7 +1174,11 @@ export default function FaceScanner({
                    value={selectedDeviceId}
                    onChange={(e) => {
                      setSelectedDeviceId(e.target.value);
-                     localStorage.setItem("bhogamur_selected_camera_id", e.target.value);
+                     try {
+                       localStorage.setItem("bhogamur_selected_camera_id", e.target.value);
+                     } catch {
+                       // Ignore storage quota errors
+                     }
                    }}
                  >
                    {videoDevices.length === 0 && <option value="">No devices found</option>}

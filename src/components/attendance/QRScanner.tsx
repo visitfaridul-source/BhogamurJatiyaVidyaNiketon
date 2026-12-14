@@ -26,7 +26,7 @@ import {
   Globe,
   AlertTriangle
 } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn, safeSaveRosterCache } from "@/lib/utils";
 import { motion, AnimatePresence } from "motion/react";
 import { useSchool, mockStudents, mockTeachers, Student } from "@/context/SchoolContext";
 import { useAttendanceTiming, formatTime12h } from "@/lib/attendanceTiming";
@@ -1356,7 +1356,7 @@ export default function QRScanner({
             const localList: Student[] = JSON.parse(localStorage.getItem('school_students_v1') || '[]');
             if (!localList.some(s => s.id === autoStudent.id)) {
               localList.push(autoStudent);
-              localStorage.setItem('school_students_v1', JSON.stringify(localList));
+              safeSaveRosterCache('school_students_v1', localList);
             }
           } catch (e) {}
 

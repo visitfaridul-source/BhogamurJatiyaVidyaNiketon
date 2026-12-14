@@ -30,7 +30,7 @@ import { collection, onSnapshot, doc, setDoc, deleteDoc } from 'firebase/firesto
 import { useAuth } from '@/context/AuthContext';
 import { useWebsite } from '@/context/WebsiteContext';
 import { useConfirm } from '@/context/ConfirmationContext';
-import { cn, compressImage } from '@/lib/utils';
+import { cn, compressImage, safeSaveRosterCache } from '@/lib/utils';
 
 export interface AdministratorMember {
   id: string;
@@ -269,14 +269,14 @@ export default function Administrators() {
             list.push({ id: docSnap.id, ...(docSnap.data() as any) });
           });
           setAdminList(list);
-          localStorage.setItem('school_administrators_v1', JSON.stringify(list));
+          safeSaveRosterCache('school_administrators_v1', list);
         } else {
           // If firestore empty, seed defaults
           DEFAULT_ADMINISTRATORS.forEach((item) => {
             setDoc(doc(db, 'administrators', item.id), item).catch(() => {});
           });
           setAdminList(DEFAULT_ADMINISTRATORS);
-          localStorage.setItem('school_administrators_v1', JSON.stringify(DEFAULT_ADMINISTRATORS));
+          safeSaveRosterCache('school_administrators_v1', DEFAULT_ADMINISTRATORS);
         }
       }, (err) => {
         console.warn('Silent fallback to local administrators:', err);
@@ -287,9 +287,7 @@ export default function Administrators() {
 
   const updateAdminState = (updated: AdministratorMember[]) => {
     setAdminList(updated);
-    try {
-      localStorage.setItem('school_administrators_v1', JSON.stringify(updated));
-    } catch (e) {}
+    safeSaveRosterCache('school_administrators_v1', updated);
   };
 
   const handleOpenAdd = () => {

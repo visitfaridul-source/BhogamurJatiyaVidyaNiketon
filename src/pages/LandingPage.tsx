@@ -109,7 +109,7 @@ export default function LandingPage() {
       </nav>
 
       {/* Hero Section */}
-      <section className="pt-24 pb-12 md:pb-16 px-4 bg-slate-900 text-white relative z-40 flex flex-col justify-center min-h-[45vh] lg:min-h-[50vh]">
+      <section className="pt-24 pb-12 md:pb-16 px-1.5 sm:px-4 bg-slate-900 text-white relative z-40 flex flex-col justify-center min-h-[45vh] lg:min-h-[50vh]">
         <div className="absolute inset-0 overflow-hidden pointer-events-none">
           <div className="absolute top-0 inset-x-0 h-px bg-gradient-to-r from-transparent via-blue-500 to-transparent opacity-80" />
           
@@ -161,7 +161,7 @@ export default function LandingPage() {
           )}
         </div>
         
-        <div className="max-w-7xl mx-auto relative z-10 w-full mt-4 lg:mt-6 flex flex-col lg:flex-row items-center justify-between gap-6 lg:gap-10 px-2 sm:px-6">
+        <div className="max-w-7xl mx-auto relative z-10 w-full mt-4 lg:mt-6 flex flex-col lg:flex-row items-center justify-between gap-6 lg:gap-10 px-0 sm:px-6">
           
           {/* Left Side: Hero Content (No background behind Assamese title) */}
           <motion.div 
@@ -171,7 +171,7 @@ export default function LandingPage() {
             className="w-full lg:w-[66%] flex flex-col items-center lg:items-start text-center lg:text-left relative z-50"
           >
             <h1 
-              className="text-[clamp(1.1rem,4.8vw,1.875rem)] sm:text-3xl md:text-4xl lg:text-[2.25rem] xl:text-[2.75rem] font-tiro font-bold tracking-tight leading-[1.35] whitespace-nowrap bg-gradient-to-r from-amber-300 via-white to-cyan-300 bg-clip-text text-transparent py-2 antialiased select-none"
+              className="text-[clamp(1.6rem,7.8vw,2.85rem)] sm:text-3xl md:text-4xl lg:text-[2.25rem] xl:text-[2.75rem] font-tiro font-bold tracking-tighter sm:tracking-tight leading-[1.3] whitespace-nowrap bg-gradient-to-r from-amber-300 via-white to-cyan-300 bg-clip-text text-transparent py-2 antialiased select-none"
             >
               {settings.heroHeadline}
             </h1>
