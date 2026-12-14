@@ -16,6 +16,7 @@ import {
   UserCheck, 
   UserX,
   AlertCircle, 
+  ArrowLeft,
   ArrowRight,
   ShieldCheck,
   RefreshCw,
@@ -473,16 +474,16 @@ export default function QRScanner({
       fps: 25, // Optimized frame rate for instant recognition without CPU lag
       qrbox: (viewfinderWidth: number, viewfinderHeight: number) => {
         const minDim = Math.min(viewfinderWidth, viewfinderHeight);
-        // Wide 88% scanning zone so card is detected instantly anywhere in camera view
-        const size = Math.max(Math.floor(minDim * 0.88), 240);
+        // Wide 82% scanning zone fitted cleanly inside portrait frame
+        const size = Math.max(Math.min(Math.floor(minDim * 0.82), minDim - 16), 180);
         return { width: size, height: size };
       },
-      aspectRatio: 1.333333,
+      aspectRatio: 0.75,
       videoConstraints: {
         deviceId: selectedCameraId ? { exact: selectedCameraId } : undefined,
         facingMode: "environment",
-        width: { min: 640, ideal: 1280, max: 1920 },
-        height: { min: 480, ideal: 720, max: 1080 },
+        width: { min: 480, ideal: 720, max: 1080 },
+        height: { min: 640, ideal: 960, max: 1440 },
         advanced: [{ focusMode: "continuous" } as any],
       },
     };
@@ -1673,45 +1674,69 @@ export default function QRScanner({
   const currentActiveCameraLabel = cameras.find(c => c.id === selectedCameraId)?.label || "Camera Feed";
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 animate-fade-in text-slate-800">
+    <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 sm:gap-5 animate-fade-in text-slate-800">
       
-      {/* LEFT & CENTER PANEL: Scanning HUD and Terminal Frame */}
-      <div className="lg:col-span-2 space-y-6">
-        <div className="bg-white rounded-[2.2rem] border border-slate-200 shadow-md p-6 bg-gradient-to-tr from-white via-white to-teal-50/20 relative overflow-hidden">
+      {/* LEFT & CENTER PANEL: Portrait Scanner on Top + Economical Control Dock */}
+      <div className="lg:col-span-2 space-y-3 sm:space-y-4">
+        <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 shadow-md p-2.5 sm:p-4 bg-gradient-to-tr from-white via-white to-teal-50/25 relative overflow-hidden">
           
-          {/* Header Controls */}
-          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6 pb-5 border-b border-slate-100">
-            <div>
-              <h2 className="text-xl font-extrabold text-slate-900 flex items-center gap-2.5">
-                <span className="p-2 bg-teal-500 text-white rounded-xl shadow-md shadow-teal-500/15 animate-pulse">
-                  <QrCode className="w-5 h-5" />
+          {/* Slim Economical Top Header */}
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5 sm:mb-3 pb-2.5 border-b border-slate-100">
+            <div className="flex items-center gap-2 min-w-0">
+              {onExit && (
+                <button 
+                  onClick={onExit}
+                  className="px-2.5 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200/80 rounded-xl text-xs font-bold transition-all flex items-center gap-1 shadow-2xs cursor-pointer shrink-0"
+                  title="Back to Attendance Overview"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  <span>Back</span>
+                </button>
+              )}
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="p-1.5 bg-teal-500 text-white rounded-lg shadow-sm shadow-teal-500/20 shrink-0">
+                  <QrCode className="w-4 h-4" />
                 </span>
-                <span>Enhanced QR Attendance Monitor</span>
-              </h2>
-              <p className="text-xs text-slate-500 mt-0.5">Automated high-frequency registration for Students & Faculty</p>
+                <div className="min-w-0">
+                  <h2 className="text-sm sm:text-base font-extrabold text-slate-900 truncate">
+                    QR Attendance Scanner
+                  </h2>
+                </div>
+              </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+            <div className="flex items-center gap-1.5 shrink-0">
               {/* Time Management Shift Controls Button */}
               <button
                 type="button"
                 onClick={() => setIsTimeManagerModalOpen(true)}
-                className="px-3.5 py-2 bg-gradient-to-r from-indigo-50 to-purple-50 hover:from-indigo-100 hover:to-purple-100 text-indigo-700 border border-indigo-200/80 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shadow-xs cursor-pointer"
-                title="Configure Attendance Timings, Exam Hours (e.g. 4:30 PM), Shifts"
+                className="px-2.5 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200/80 rounded-xl text-[11px] font-bold transition-all flex items-center gap-1 shadow-2xs cursor-pointer"
+                title="Configure Attendance Timings, Exam Hours, Shifts"
               >
-                <Clock className="w-3.5 h-3.5 text-indigo-600 animate-pulse" />
-                <span className="hidden sm:inline">Timing:</span>
-                <span className="font-extrabold text-indigo-950 truncate max-w-[120px]">{timingConfig.activeSessionName.split(' ')[0]}</span>
-                <span className="text-[10px] bg-indigo-200/70 text-indigo-900 px-1.5 py-0.5 rounded font-mono font-bold">
+                <Clock className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                <span className="font-mono font-extrabold text-indigo-950">
                   {formatTime12h(timingConfig.closingTime)}
                 </span>
               </button>
+
+              {/* Camera cycle switcher */}
+              {cameras.length > 1 && (
+                <button
+                  onClick={cycleCamera}
+                  className="px-2.5 py-1.5 bg-white border border-slate-200 text-[11px] font-bold text-slate-700 rounded-xl hover:bg-slate-50 flex items-center gap-1 transition-all shadow-2xs cursor-pointer"
+                  title="Switch camera device lens"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Lens</span>
+                  <span>({cameras.length})</span>
+                </button>
+              )}
 
               {/* Sound toggle button */}
               <button 
                 onClick={() => setSoundEnabled(!soundEnabled)}
                 className={cn(
-                  "p-2.5 rounded-xl border transition-all duration-200 cursor-pointer shadow-xs",
+                  "p-1.5 sm:p-2 rounded-xl border transition-all duration-200 cursor-pointer shadow-2xs",
                   soundEnabled 
                     ? "bg-teal-50 border-teal-200 text-teal-700 hover:bg-teal-100/70" 
                     : "bg-slate-50 border-slate-200 text-slate-400 hover:bg-slate-100"
@@ -1720,210 +1745,13 @@ export default function QRScanner({
               >
                 {soundEnabled ? <Volume2 className="w-4 h-4 cursor-pointer" /> : <VolumeX className="w-4 h-4 cursor-pointer" />}
               </button>
-
-              {/* Camera cycle switcher */}
-              {cameras.length > 1 && (
-                <button
-                  onClick={cycleCamera}
-                  className="px-3.5 py-2 bg-white border border-slate-200 text-xs font-bold text-slate-700 rounded-xl hover:bg-slate-50 flex items-center gap-1.5 transition-all shadow-xs cursor-pointer"
-                  title="Switch camera device lens"
-                >
-                  <RefreshCw className="w-3.5 h-3.5 animate-spin-slow" />
-                  <span>Switch Lens ({cameras.length})</span>
-                </button>
-              )}
-
-              {onExit && (
-                <button 
-                  onClick={onExit}
-                  className="px-4 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200/50 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shadow-xs cursor-pointer"
-                >
-                  <X className="w-3.5 h-3.5" /> Close Terminals
-                </button>
-              )}
             </div>
-          </div>
-
-          {/* Target Role Selector Banner (Student vs Teacher vs All) */}
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 p-3.5 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white rounded-2.5xl border border-indigo-900/50 shadow-md mb-4">
-            <div className="flex items-center gap-3">
-              <div className={cn(
-                "w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 border transition-colors",
-                targetRole === "teacher" 
-                  ? "bg-purple-600/30 border-purple-400/40 text-purple-300"
-                  : targetRole === "all"
-                  ? "bg-teal-600/30 border-teal-400/40 text-teal-300"
-                  : "bg-indigo-600/30 border-indigo-400/40 text-indigo-300"
-              )}>
-                {targetRole === "teacher" ? <Briefcase className="w-5 h-5" /> : <GraduationCap className="w-5 h-5" />}
-              </div>
-              <div>
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className={cn(
-                    "text-[9px] uppercase font-black tracking-widest px-2 py-0.5 rounded-full border",
-                    targetRole === "teacher" 
-                      ? "bg-purple-500/20 text-purple-300 border-purple-400/30"
-                      : targetRole === "all"
-                      ? "bg-teal-500/20 text-teal-300 border-teal-400/30"
-                      : "bg-indigo-500/20 text-indigo-300 border-indigo-400/30"
-                  )}>
-                    SCANNER ROLE TARGET
-                  </span>
-                  <span className="text-xs font-bold text-white">
-                    {targetRole === "student" && "🎓 Students Only Mode (केवल छात्र)"}
-                    {targetRole === "teacher" && "👨‍🏫 Teachers Only Mode (केवल शिक्षक)"}
-                    {targetRole === "all" && "🌐 Universal Mode (छात्र और शिक्षक दोनों)"}
-                  </span>
-                </div>
-                <p className="text-[11px] text-indigo-200/80 mt-0.5">
-                  {targetRole === "student" && "Teacher ID scans will be automatically rejected. Only student attendance will be recorded."}
-                  {targetRole === "teacher" && "Student ID scans will be automatically rejected. Only faculty teacher attendance will be recorded."}
-                  {targetRole === "all" && "Universal mode active. Both students and teachers can scan their ID cards."}
-                </p>
-              </div>
-            </div>
-
-            <div className="flex bg-slate-950/80 p-1 rounded-2xl border border-white/10 gap-1 self-start sm:self-auto shrink-0">
-              <button
-                type="button"
-                onClick={() => handleTargetRoleChange("student")}
-                className={cn(
-                  "px-3.5 py-2 rounded-xl text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer",
-                  targetRole === "student"
-                    ? "bg-indigo-600 text-white shadow-md shadow-indigo-600/30 ring-1 ring-white/20"
-                    : "text-slate-400 hover:text-white"
-                )}
-              >
-                <GraduationCap className="w-4 h-4" />
-                <span>Students (छात्र)</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => handleTargetRoleChange("teacher")}
-                className={cn(
-                  "px-3.5 py-2 rounded-xl text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer",
-                  targetRole === "teacher"
-                    ? "bg-purple-600 text-white shadow-md shadow-purple-600/30 ring-1 ring-white/20"
-                    : "text-slate-400 hover:text-white"
-                )}
-              >
-                <Briefcase className="w-4 h-4" />
-                <span>Teachers (शिक्षक)</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => handleTargetRoleChange("all")}
-                className={cn(
-                  "px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer",
-                  targetRole === "all"
-                    ? "bg-slate-700 text-white shadow-sm ring-1 ring-white/20"
-                    : "text-slate-400 hover:text-white"
-                )}
-              >
-                <Globe className="w-3.5 h-3.5" />
-                <span>All (सभी)</span>
-              </button>
-            </div>
-          </div>
-
-          {/* Mode (Check-In vs Out) & Class Filters */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-5">
-            {/* Entry vs Exit Toggle */}
-            <div className="bg-slate-100/80 p-1.5 rounded-2xl flex border border-slate-200/60">
-              <button
-                onClick={() => setScannerMode("Entry")}
-                className={cn(
-                  "flex-1 py-2.5 rounded-xl text-xs font-black transition-all flex items-center justify-center gap-2 cursor-pointer",
-                  scannerMode === "Entry"
-                    ? "bg-emerald-600 text-white shadow-md shadow-emerald-600/10"
-                    : "text-slate-600 hover:text-slate-900"
-                )}
-              >
-                <div className={cn("w-2 h-2 rounded-full", scannerMode === "Entry" ? "bg-white animate-ping" : "bg-emerald-500")} />
-                <span>ENTRY (Check-In / आगमन)</span>
-              </button>
-              <button
-                onClick={() => setScannerMode("Exit")}
-                className={cn(
-                  "flex-1 py-2.5 rounded-xl text-xs font-black transition-all flex items-center justify-center gap-2 cursor-pointer",
-                  scannerMode === "Exit"
-                    ? "bg-teal-600 text-white shadow-md shadow-teal-600/10"
-                    : "text-slate-600 hover:text-slate-900"
-                )}
-              >
-                <div className={cn("w-2 h-2 rounded-full", scannerMode === "Exit" ? "bg-white animate-ping" : "bg-teal-500")} />
-                <span>EXIT (Check-Out / प्रस्थान)</span>
-              </button>
-            </div>
-
-            {/* Target Class Selector or Teacher Faculty Indicator */}
-            {targetRole === "teacher" ? (
-              <div className="w-full px-4 py-3 bg-purple-50/70 border border-purple-200/80 rounded-2xl text-xs font-bold text-purple-900 flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <Briefcase className="w-4 h-4 text-purple-600" />
-                  <span>Faculty (शिक्षक उपस्थिति) — All Departments</span>
-                </div>
-                <span className="text-[10px] font-black uppercase px-2 py-0.5 bg-purple-200/80 text-purple-900 rounded-lg">
-                  {teachers.length} Active
-                </span>
-              </div>
-            ) : (
-              <div className="relative">
-                <select
-                  className="w-full pl-3.5 pr-8 py-3 bg-white border border-slate-200 rounded-2xl text-xs font-black text-slate-700 outline-none focus:ring-2 focus:ring-teal-500/20 shadow-xs appearance-none"
-                  value={selectedClass}
-                  onChange={(e) => setSelectedClass(e.target.value)}
-                  title="Limit Scans to a Specific Class"
-                >
-                  <option value="">🎯 Allow All Classes (सभी कक्षाएं स्वीकार्य)</option>
-                  {["Nursery", "LKG", "UKG", "Class 1", "Class 2", "Class 3", "Class 4", "Class 5", "Class 6", "Class 7", "Class 8", "Class 9", "Class 10", "Class 11", "Class 12"].map(c => (
-                    <option key={c} value={c}>{c}</option>
-                  ))}
-                </select>
-                <div className="absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
-                  <ChevronRight className="w-4 h-4 rotate-90" />
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Live Scanner Session Stats & Follow-up Actions */}
-          <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-3 mb-5 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 shadow-2xs">
-            <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0 scrollbar-none text-xs">
-              <span className="text-[10px] font-black uppercase text-slate-400 tracking-wider">Session:</span>
-              <span className="px-2.5 py-1 bg-emerald-50 border border-emerald-200 text-emerald-700 font-bold rounded-xl whitespace-nowrap">
-                Present: {currentQRStats.present}
-              </span>
-              <span className="px-2.5 py-1 bg-amber-50 border border-amber-200 text-amber-700 font-bold rounded-xl whitespace-nowrap">
-                Late: {currentQRStats.late}
-              </span>
-              <span className="px-2.5 py-1 bg-purple-50 border border-purple-200 text-purple-700 font-bold rounded-xl whitespace-nowrap">
-                Early Leave: {currentQRStats.earlyLeave}
-              </span>
-              <span className="px-2.5 py-1 bg-rose-50 border border-rose-200 text-rose-700 font-bold rounded-xl whitespace-nowrap">
-                Absent: {currentQRStats.absent}
-              </span>
-              <span className="px-2.5 py-1 bg-slate-100 border border-slate-200 text-slate-600 font-bold rounded-xl whitespace-nowrap">
-                Unscanned: {currentQRStats.unscanned}
-              </span>
-            </div>
-
-            <button
-              type="button"
-              disabled={isAutoMarkingAbsent || currentQRStats.unscanned === 0}
-              onClick={handleAutoMarkUnscanned}
-              className="flex items-center justify-center gap-1.5 px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold transition-all shadow-xs disabled:opacity-40 cursor-pointer whitespace-nowrap shrink-0"
-              title="Mark all unscanned students in this class/cohort as Absent for today"
-            >
-              {isAutoMarkingAbsent ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <UserX className="w-3.5 h-3.5" />}
-              <span>⚡ Mark Unscanned as Absent ({currentQRStats.unscanned})</span>
-            </button>
           </div>
 
           {/* Feedback & Error notification bars */}
           {statusMessage && (
             <div className={cn(
-              "p-3.5 mb-5 rounded-2xl flex items-center gap-2.5 text-xs font-bold border",
+              "p-2.5 mb-2.5 rounded-xl flex items-center gap-2 text-xs font-bold border",
               statusMessage.type === "success" ? "bg-emerald-50 text-emerald-800 border-emerald-100" :
               statusMessage.type === "warning" ? "bg-amber-50 text-amber-800 border-amber-100" :
               "bg-rose-50 text-rose-800 border-rose-100"
@@ -1933,28 +1761,42 @@ export default function QRScanner({
             </div>
           )}
 
-          {/* MASTER CAMERA READER PORT */}
-          <div className="relative rounded-3xl overflow-hidden bg-slate-950 border-4 border-slate-900 aspect-video flex flex-col items-center justify-center shadow-inner group">
+          {/* MASTER PORTRAIT CAMERA READER PORT — TOP OF PAGE */}
+          <div className="relative rounded-2xl sm:rounded-3xl overflow-hidden bg-slate-950 border-2 sm:border-4 border-slate-900 aspect-[3/4] w-full max-w-[390px] sm:max-w-[420px] mx-auto flex flex-col items-center justify-center shadow-lg group mb-3">
             
             {/* The Live Video Container hook */}
-            <div id="qr-reader-enhanced" className="w-full h-full min-h-[280px]" style={{ width: "100%", height: "100%" }}></div>
+            <div
+              id="qr-reader-enhanced"
+              className="w-full h-full [&_video]:w-full [&_video]:h-full [&_video]:object-cover"
+              style={{ width: "100%", height: "100%" }}
+            ></div>
 
-            {/* Simulated Overlay HUD overlay for operator clarity */}
-            <div className="absolute inset-x-0 top-3 px-4 py-2 pointer-events-none z-10 flex justify-between items-center">
-              <div className="flex items-center gap-1.5 bg-black/50 backdrop-blur-md px-3 py-1.5 rounded-full border border-white/10">
+            {/* Simulated Overlay HUD for operator clarity */}
+            <div className="absolute inset-x-0 top-2.5 px-3 py-1 pointer-events-none z-10 flex justify-between items-center gap-2">
+              <div className="flex items-center gap-1.5 bg-black/55 backdrop-blur-md px-2.5 py-1 rounded-full border border-white/10">
                 <div className={cn("w-2 h-2 rounded-full", isScanning ? "bg-emerald-400 animate-pulse" : "bg-rose-400")} />
-                <span className="text-[10px] uppercase font-bold tracking-wider text-slate-200">
-                  {isScanning ? "Terminal Live" : "Offline"}
+                <span className="text-[10px] uppercase font-bold tracking-wider text-slate-100">
+                  {isScanning ? "Live" : "Offline"}
                 </span>
               </div>
-              <div className="text-[10px] font-mono font-bold text-white/70 bg-black/40 backdrop-blur-md px-2.5 py-1 rounded-md max-w-[150px] truncate">
-                {currentActiveCameraLabel}
+              <div className="flex items-center gap-1.5">
+                <span className={cn(
+                  "text-[10px] font-black uppercase px-2 py-0.5 rounded-full border backdrop-blur-md",
+                  scannerMode === "Entry"
+                    ? "bg-emerald-500/80 text-white border-emerald-300/40"
+                    : "bg-teal-500/80 text-white border-teal-300/40"
+                )}>
+                  {scannerMode === "Entry" ? "IN" : "OUT"}
+                </span>
+                <div className="text-[10px] font-mono font-bold text-white/80 bg-black/45 backdrop-blur-md px-2 py-0.5 rounded-md max-w-[115px] truncate">
+                  {currentActiveCameraLabel}
+                </div>
               </div>
             </div>
 
             {/* Target Alignment Reticle Viewfinder */}
             <div className="absolute pointer-events-none inset-0 flex items-center justify-center">
-              <div className="w-48 h-48 sm:w-60 sm:h-60 border-2 border-dashed border-white/20 rounded-2xl relative flex items-center justify-center">
+              <div className="w-52 h-52 sm:w-60 sm:h-60 border-2 border-dashed border-white/25 rounded-2xl relative flex items-center justify-center">
                 {/* Visual corners */}
                 <div className="absolute top-0 left-0 w-6 h-6 border-t-4 border-l-4 border-teal-400 -mt-1.5 -ml-1.5 rounded-tl-lg"></div>
                 <div className="absolute top-0 right-0 w-6 h-6 border-t-4 border-r-4 border-teal-400 -mt-1.5 -mr-1.5 rounded-tr-lg"></div>
@@ -1966,19 +1808,18 @@ export default function QRScanner({
                   <div className="absolute w-full h-[3px] bg-gradient-to-r from-transparent via-teal-400 to-transparent shadow-[0_0_12px_#2dd4bf] left-0 animate-scanner-line" />
                 )}
                 
-                {/* Center target circle indicator */}
-                <span className="text-[9px] font-black uppercase text-white/30 tracking-widest text-center mt-36">
-                  Align ID Barcode/QR
+                <span className="text-[9px] font-black uppercase text-white/40 tracking-widest text-center mt-40">
+                  Align ID QR Code
                 </span>
               </div>
             </div>
 
             {/* Sequential 100% Accuracy Server Persistence Indicator */}
             {isProcessing && !scannedMember && (
-              <div className="absolute inset-x-0 bottom-4 mx-auto w-fit z-20 bg-slate-900/90 text-white border border-teal-400/40 px-4 py-2 rounded-2xl flex items-center gap-2.5 shadow-xl backdrop-blur-md animate-pulse">
-                <Loader2 className="w-4 h-4 text-teal-400 animate-spin" />
-                <span className="text-xs font-bold text-teal-200">
-                  {serverSaveStep || "Saving to server... Terminal locked for 100% accuracy"}
+              <div className="absolute inset-x-0 bottom-3 mx-auto w-fit z-20 bg-slate-900/90 text-white border border-teal-400/40 px-3.5 py-1.5 rounded-xl flex items-center gap-2 shadow-xl backdrop-blur-md animate-pulse">
+                <Loader2 className="w-3.5 h-3.5 text-teal-400 animate-spin" />
+                <span className="text-[11px] font-bold text-teal-200">
+                  {serverSaveStep || "Saving to server..."}
                 </span>
               </div>
             )}
@@ -1991,10 +1832,10 @@ export default function QRScanner({
                   animate={{ opacity: 1, scale: 1 }}
                   exit={{ opacity: 0, scale: 0.95 }}
                   transition={{ type: "spring", stiffness: 350, damping: 28 }}
-                  className="absolute inset-0 z-20 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4"
+                  className="absolute inset-0 z-20 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-3.5"
                 >
                   <div className={cn(
-                    "bg-white rounded-[2.5rem] p-6 max-w-sm w-full shadow-2xl flex flex-col items-center text-center relative overflow-hidden border-2",
+                    "bg-white rounded-3xl p-5 max-w-xs w-full shadow-2xl flex flex-col items-center text-center relative overflow-hidden border-2",
                     scannedMember.status === "NOT_FOUND" || scannedMember.status === "ROLE_MISMATCH" ? "border-rose-500" :
                     scannedMember.status === "WRONG_CLASS" ? "border-amber-400" :
                     scannedMember.status && ["Late", "EARLY_LEAVE", "LEFT"].includes(scannedMember.status) ? "border-amber-500" :
@@ -2004,28 +1845,28 @@ export default function QRScanner({
                     
                     {/* Glowing Aura Effect */}
                     <div className={cn(
-                      "absolute -top-32 w-64 h-64 rounded-full filter blur-[40px] opacity-15",
+                      "absolute -top-28 w-56 h-56 rounded-full filter blur-[36px] opacity-15",
                       scannedMember.status === "NOT_FOUND" || scannedMember.status === "ROLE_MISMATCH" ? "bg-rose-500" :
                       scannedMember.status === "WRONG_CLASS" ? "bg-amber-400" : "bg-emerald-500"
                     )} />
 
                     {/* Check / Cross Status Badge */}
-                    <div className="mb-4 relative">
+                    <div className="mb-3 relative">
                       {["Present", "Late", "LEFT", "EARLY_LEAVE"].includes(scannedMember.status) ? (
-                        <CheckCircle2 className="w-16 h-16 text-emerald-500 stroke-[2.5]" />
+                        <CheckCircle2 className="w-14 h-14 text-emerald-500 stroke-[2.5]" />
                       ) : ["ALREADY_IN", "ALREADY_OUT"].includes(scannedMember.status) ? (
-                        <ShieldCheck className="w-16 h-16 text-teal-500 stroke-[2.5]" />
+                        <ShieldCheck className="w-14 h-14 text-teal-500 stroke-[2.5]" />
                       ) : scannedMember.status === "ROLE_MISMATCH" ? (
-                        <div className="w-16 h-16 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center">
-                          <AlertTriangle className="w-10 h-10 stroke-[2.5]" />
+                        <div className="w-14 h-14 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center">
+                          <AlertTriangle className="w-9 h-9 stroke-[2.5]" />
                         </div>
                       ) : (
-                        <XCircle className="w-16 h-16 text-rose-500 stroke-[2.5]" />
+                        <XCircle className="w-14 h-14 text-rose-500 stroke-[2.5]" />
                       )}
                     </div>
 
                     {/* Member Profile Card Details */}
-                    <div className="w-20 h-20 bg-slate-100 rounded-full overflow-hidden border-4 border-white shadow-md relative -mt-3 mb-3 shrink-0">
+                    <div className="w-18 h-18 bg-slate-100 rounded-full overflow-hidden border-4 border-white shadow-md relative -mt-2 mb-2.5 shrink-0">
                       <img 
                         src={scannedMember.photo} 
                         alt={scannedMember.name} 
@@ -2037,12 +1878,12 @@ export default function QRScanner({
                       />
                     </div>
                     
-                    <h3 className="text-xl font-bold text-slate-800 tracking-tight leading-tight uppercase font-sans">{scannedMember.name}</h3>
+                    <h3 className="text-lg font-bold text-slate-800 tracking-tight leading-tight uppercase font-sans">{scannedMember.name}</h3>
                     <p className="text-xs text-slate-500 font-semibold mt-0.5">{scannedMember.classOrSubject}</p>
                     {scannedMember.roll && <p className="text-[11px] font-mono text-slate-400 font-bold mt-0.5">Roll No: {scannedMember.roll}</p>}
 
                     {/* Active Scan Mode display label */}
-                    <div className="flex gap-1.5 items-center justify-center my-3 text-[10px] font-black uppercase text-slate-400 tracking-wider">
+                    <div className="flex gap-1.5 items-center justify-center my-2.5 text-[10px] font-black uppercase text-slate-400 tracking-wider">
                       <span>{scannedMember.mode === "Entry" ? "आगमन / IN" : "प्रस्थान / OUT"}</span>
                       <ArrowRight className="w-3 h-3 text-slate-300" />
                       <span className="text-slate-600 font-mono font-black">{scannedMember.timeStr || new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
@@ -2050,7 +1891,7 @@ export default function QRScanner({
 
                     {/* Diagnostic Status Alert Box */}
                     <div className={cn(
-                      "px-4 py-2.5 rounded-2xl text-[11px] font-bold w-full shadow-xs border",
+                      "px-3.5 py-2 rounded-xl text-[11px] font-bold w-full shadow-xs border",
                       scannedMember.status === "NOT_FOUND" || scannedMember.status === "ROLE_MISMATCH" ? "bg-rose-50 text-rose-700 border-rose-100" :
                       scannedMember.status === "WRONG_CLASS" ? "bg-amber-50 text-amber-700 border-amber-100" :
                       scannedMember.status === "ALREADY_IN" ? "bg-teal-50 text-teal-700 border-teal-100" :
@@ -2070,9 +1911,9 @@ export default function QRScanner({
                     </div>
 
                     {scannedMember.serverVerified && (
-                      <div className="mt-2 flex items-center gap-1.5 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200/60 animate-in fade-in">
-                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                        <span>Server Confirmed & Persistent</span>
+                      <div className="mt-2 flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200/60">
+                        <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                        <span>Server Confirmed</span>
                       </div>
                     )}
                   </div>
@@ -2081,33 +1922,170 @@ export default function QRScanner({
             </AnimatePresence>
           </div>
 
-          {/* SIMULATED DIRECT MANUAL ADMIT FALLBACK PANEL */}
-          <div className="mt-5 p-4 bg-slate-50 rounded-2.5xl border border-slate-200/80">
-            <h4 className="text-[11px] font-bold text-slate-500 uppercase tracking-widest flex items-center gap-1.5 mb-3">
-              <SearchCode className="w-4 h-4 text-slate-400" />
-              <span>Manual Entry Assistant (आपातकालीन हाजिरी)</span>
-            </h4>
+          {/* ECONOMICAL CONTROL DOCK BELOW SCANNER */}
+          <div className="space-y-2.5">
+            {/* Compact Target Role Selector */}
+            <div className="grid grid-cols-3 gap-1 bg-slate-900 p-1 rounded-xl border border-indigo-500/30">
+              <button
+                type="button"
+                onClick={() => handleTargetRoleChange("student")}
+                className={cn(
+                  "py-1.5 px-2 rounded-lg text-[11px] sm:text-xs font-black transition-all flex items-center justify-center gap-1 cursor-pointer",
+                  targetRole === "student"
+                    ? "bg-indigo-600 text-white shadow-sm"
+                    : "text-slate-300 hover:text-white"
+                )}
+              >
+                <GraduationCap className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">Students</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleTargetRoleChange("teacher")}
+                className={cn(
+                  "py-1.5 px-2 rounded-lg text-[11px] sm:text-xs font-black transition-all flex items-center justify-center gap-1 cursor-pointer",
+                  targetRole === "teacher"
+                    ? "bg-purple-600 text-white shadow-sm"
+                    : "text-slate-300 hover:text-white"
+                )}
+              >
+                <Briefcase className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">Teachers</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleTargetRoleChange("all")}
+                className={cn(
+                  "py-1.5 px-2 rounded-lg text-[11px] sm:text-xs font-bold transition-all flex items-center justify-center gap-1 cursor-pointer",
+                  targetRole === "all"
+                    ? "bg-teal-600 text-white shadow-sm"
+                    : "text-slate-300 hover:text-white"
+                )}
+              >
+                <Globe className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">All</span>
+              </button>
+            </div>
+
+            {/* Compact Entry/Exit Toggle & Class Selector */}
+            <div className="grid grid-cols-2 gap-2">
+              <div className="bg-slate-100 p-1 rounded-xl flex border border-slate-200/70">
+                <button
+                  onClick={() => setScannerMode("Entry")}
+                  className={cn(
+                    "flex-1 py-1.5 rounded-lg text-[11px] font-black transition-all flex items-center justify-center gap-1 cursor-pointer",
+                    scannerMode === "Entry"
+                      ? "bg-emerald-600 text-white shadow-xs"
+                      : "text-slate-600 hover:text-slate-900"
+                  )}
+                >
+                  <div className={cn("w-1.5 h-1.5 rounded-full", scannerMode === "Entry" ? "bg-white animate-ping" : "bg-emerald-500")} />
+                  <span>ENTRY (In)</span>
+                </button>
+                <button
+                  onClick={() => setScannerMode("Exit")}
+                  className={cn(
+                    "flex-1 py-1.5 rounded-lg text-[11px] font-black transition-all flex items-center justify-center gap-1 cursor-pointer",
+                    scannerMode === "Exit"
+                      ? "bg-teal-600 text-white shadow-xs"
+                      : "text-slate-600 hover:text-slate-900"
+                  )}
+                >
+                  <div className={cn("w-1.5 h-1.5 rounded-full", scannerMode === "Exit" ? "bg-white animate-ping" : "bg-teal-500")} />
+                  <span>EXIT (Out)</span>
+                </button>
+              </div>
+
+              {targetRole === "teacher" ? (
+                <div className="px-2.5 py-1.5 bg-purple-50 border border-purple-200 rounded-xl text-[11px] font-bold text-purple-900 flex items-center justify-between">
+                  <span className="truncate">Faculty Only</span>
+                  <span className="text-[10px] font-black px-1.5 py-0.5 bg-purple-200/80 text-purple-900 rounded">
+                    {teachers.length}
+                  </span>
+                </div>
+              ) : (
+                <div className="relative">
+                  <select
+                    className="w-full h-full pl-2.5 pr-6 py-1.5 bg-white border border-slate-200 rounded-xl text-[11px] font-black text-slate-700 outline-none focus:ring-2 focus:ring-teal-500/20 shadow-2xs appearance-none"
+                    value={selectedClass}
+                    onChange={(e) => setSelectedClass(e.target.value)}
+                    title="Limit Scans to a Specific Class"
+                  >
+                    <option value="">All Classes</option>
+                    {["Nursery", "LKG", "UKG", "Class 1", "Class 2", "Class 3", "Class 4", "Class 5", "Class 6", "Class 7", "Class 8", "Class 9", "Class 10", "Class 11", "Class 12"].map(c => (
+                      <option key={c} value={c}>{c}</option>
+                    ))}
+                  </select>
+                  <div className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
+                    <ChevronRight className="w-3.5 h-3.5 rotate-90" />
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Compact Live Session Stats & Auto-Mark Absent */}
+            <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-2 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2">
+              <div className="grid grid-cols-5 sm:flex items-center gap-1 text-[10px] text-center">
+                <span className="px-1.5 py-1 bg-emerald-50 border border-emerald-200 text-emerald-700 font-extrabold rounded-lg truncate">
+                  P: {currentQRStats.present}
+                </span>
+                <span className="px-1.5 py-1 bg-amber-50 border border-amber-200 text-amber-700 font-extrabold rounded-lg truncate">
+                  L: {currentQRStats.late}
+                </span>
+                <span className="px-1.5 py-1 bg-purple-50 border border-purple-200 text-purple-700 font-extrabold rounded-lg truncate">
+                  E: {currentQRStats.earlyLeave}
+                </span>
+                <span className="px-1.5 py-1 bg-rose-50 border border-rose-200 text-rose-700 font-extrabold rounded-lg truncate">
+                  A: {currentQRStats.absent}
+                </span>
+                <span className="px-1.5 py-1 bg-slate-100 border border-slate-200 text-slate-600 font-extrabold rounded-lg truncate">
+                  U: {currentQRStats.unscanned}
+                </span>
+              </div>
+
+              <button
+                type="button"
+                disabled={isAutoMarkingAbsent || currentQRStats.unscanned === 0}
+                onClick={handleAutoMarkUnscanned}
+                className="flex items-center justify-center gap-1 px-2.5 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-[11px] font-bold transition-all shadow-2xs disabled:opacity-40 cursor-pointer whitespace-nowrap shrink-0"
+                title="Mark all unscanned students in this class/cohort as Absent for today"
+              >
+                {isAutoMarkingAbsent ? <RefreshCw className="w-3 h-3 animate-spin" /> : <UserX className="w-3 h-3" />}
+                <span>⚡ Mark Unscanned Absent ({currentQRStats.unscanned})</span>
+              </button>
+            </div>
+          </div>
+
+          {/* COMPACT MANUAL ADMIT FALLBACK PANEL */}
+          <div className="mt-2.5 p-2.5 sm:p-3 bg-slate-50 rounded-xl border border-slate-200/80">
+            <div className="flex items-center justify-between mb-2">
+              <h4 className="text-[10px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1">
+                <SearchCode className="w-3.5 h-3.5 text-slate-400" />
+                <span>Manual Entry</span>
+              </h4>
+              <span className="text-[10px] text-slate-400 font-semibold">Quick lookup</span>
+            </div>
             
-            <div className="flex flex-col sm:flex-row gap-2">
+            <div className="flex gap-1.5">
               <select 
                 value={manualType} 
                 onChange={(e) => setManualType(e.target.value as any)}
-                className="px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-bold outline-none"
+                className="px-2 py-1.5 bg-white border border-slate-200 rounded-lg text-[11px] font-bold outline-none shrink-0"
               >
-                <option value="student">Student (छात्र)</option>
-                <option value="teacher">Faculty (शिक्षक)</option>
+                <option value="student">Student</option>
+                <option value="teacher">Faculty</option>
               </select>
 
               <div className="flex-1 relative">
                 <input
                   type="text"
-                  placeholder={manualType === "student" ? "Search student by name, roll, or click below..." : "Search teacher name..."}
-                  className="w-full pl-3 pr-8 py-2 bg-white border border-slate-200 rounded-xl text-xs outline-none focus:ring-1 focus:ring-teal-500"
+                  placeholder={manualType === "student" ? "Search name or roll..." : "Search teacher..."}
+                  className="w-full pl-2.5 pr-7 py-1.5 bg-white border border-slate-200 rounded-lg text-[11px] outline-none focus:ring-1 focus:ring-teal-500"
                   value={manualSearch}
                   onChange={(e) => setManualSearch(e.target.value)}
                 />
                 {manualSearch && (
-                  <button onClick={() => setManualSearch("")} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400">
+                  <button onClick={() => setManualSearch("")} className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400">
                     <X className="w-3.5 h-3.5" />
                   </button>
                 )}
@@ -2122,9 +2100,9 @@ export default function QRScanner({
                 : teachers.filter(t => t.name.toLowerCase().includes(query) || t.id.toLowerCase().includes(query)).slice(0, 5);
 
               return (
-                <div className="mt-2.5 bg-white rounded-xl border border-slate-200 shadow-sm max-h-48 overflow-y-auto divide-y divide-slate-100 z-10">
+                <div className="mt-2 bg-white rounded-xl border border-slate-200 shadow-sm max-h-44 overflow-y-auto divide-y divide-slate-100 z-10">
                   {matches.length === 0 ? (
-                    <p className="p-3 text-xs text-slate-400 text-center">No matching staff/students found</p>
+                    <p className="p-2.5 text-xs text-slate-400 text-center">No matching staff/students found</p>
                   ) : (
                     matches.map(item => (
                       <div 
@@ -2139,7 +2117,7 @@ export default function QRScanner({
                           }));
                           setManualSearch("");
                         }}
-                        className="p-2.5 hover:bg-slate-50 flex justify-between items-center cursor-pointer transition-colors"
+                        className="p-2 hover:bg-slate-50 flex justify-between items-center cursor-pointer transition-colors"
                       >
                         <div className="flex items-center gap-2">
                           <img 
@@ -2156,7 +2134,7 @@ export default function QRScanner({
                           </div>
                         </div>
                         <button className="px-2 py-1 text-[9px] font-black uppercase text-teal-700 bg-teal-50 border border-teal-200 rounded-lg hover:bg-teal-100 transition-colors">
-                          Insert Scanned Record
+                          Mark
                         </button>
                       </div>
                     ))
@@ -2165,9 +2143,9 @@ export default function QRScanner({
               );
             })()}
 
-            {/* Demo/Shortcut grid for immediate click scans (no search required) */}
-            <div className="mt-3 pt-3 border-t border-slate-100 flex flex-wrap gap-1.5 items-center">
-              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mr-1">Direct Shortcuts:</span>
+            {/* Shortcut chips */}
+            <div className="mt-2 pt-2 border-t border-slate-200/60 flex flex-wrap gap-1 items-center">
+              <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider mr-0.5">Quick:</span>
               {(manualType === "student" ? students.slice(0, 4) : teachers.slice(0, 4)).map((item) => (
                 <button
                   key={item.id}
@@ -2180,7 +2158,7 @@ export default function QRScanner({
                       section: item.section || ""
                     }));
                   }}
-                  className="px-2.5 py-1.5 text-[10px] font-medium bg-white hover:bg-teal-50 border border-slate-200 hover:border-teal-300 text-slate-700 hover:text-teal-800 rounded-lg transition-colors cursor-pointer"
+                  className="px-2 py-1 text-[10px] font-semibold bg-white hover:bg-teal-50 border border-slate-200 hover:border-teal-300 text-slate-700 hover:text-teal-800 rounded-lg transition-colors cursor-pointer"
                 >
                   {item.name.split(" ")[0]}
                 </button>
@@ -2191,45 +2169,42 @@ export default function QRScanner({
         </div>
       </div>
 
-      {/* RIGHT SIDEBAR: Counts & Persistent Log hydrated from Firestore */}
-      <div className="space-y-6">
+      {/* RIGHT SIDEBAR: Economical Counts & Persistent Log hydrated from Firestore */}
+      <div className="space-y-3 sm:space-y-4">
         
         {/* Statistics Widgets */}
-        <div className="grid grid-cols-2 gap-4">
-          <div className="bg-white rounded-[2rem] border border-emerald-100 shadow-xs p-4 text-center bg-emerald-50 relative overflow-hidden group hover:border-emerald-300 transition-all">
-            <div className="absolute top-0 right-0 p-1 opacity-5">
-              <UserCheck className="w-16 h-16 text-emerald-900" />
-            </div>
-            <h4 className="text-[10px] font-bold text-emerald-800 uppercase tracking-wider mb-0.5">Scanned Arrival</h4>
-            <p className="text-3xl font-black text-emerald-600">{scanLogs.filter(l => l.mode === "Entry").length}</p>
-            <span className="text-[9px] font-bold text-emerald-500 bg-emerald-100/50 px-2 py-0.5 rounded-full inline-block">Registered Today</span>
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
+          <div className="rounded-2xl border border-emerald-200/80 shadow-2xs p-2.5 sm:p-3.5 text-center bg-emerald-50 relative overflow-hidden">
+            <h4 className="text-[10px] font-bold text-emerald-800 uppercase tracking-wider">Scanned In</h4>
+            <p className="text-2xl sm:text-3xl font-black text-emerald-600">{scanLogs.filter(l => l.mode === "Entry").length}</p>
+            <span className="text-[9px] font-bold text-emerald-600 bg-emerald-100/70 px-2 py-0.5 rounded-full inline-block">Arrival Today</span>
           </div>
 
-          <div className="bg-white rounded-[2rem] border border-teal-100 shadow-xs p-4 text-center bg-teal-50 relative overflow-hidden group hover:border-teal-300 transition-all">
-            <h4 className="text-[10px] font-bold text-teal-800 uppercase tracking-wider mb-0.5">Scanned Departure</h4>
-            <p className="text-3xl font-black text-teal-600">{scanLogs.filter(l => l.mode === "Exit").length}</p>
-            <span className="text-[9px] font-bold text-teal-500 bg-teal-100/50 px-2 py-0.5 rounded-full inline-block">Leaving Logged</span>
+          <div className="rounded-2xl border border-teal-200/80 shadow-2xs p-2.5 sm:p-3.5 text-center bg-teal-50 relative overflow-hidden">
+            <h4 className="text-[10px] font-bold text-teal-800 uppercase tracking-wider">Scanned Out</h4>
+            <p className="text-2xl sm:text-3xl font-black text-teal-600">{scanLogs.filter(l => l.mode === "Exit").length}</p>
+            <span className="text-[9px] font-bold text-teal-600 bg-teal-100/70 px-2 py-0.5 rounded-full inline-block">Leaving Logged</span>
           </div>
         </div>
 
         {/* Attendance Live Log Board */}
-        <div className="bg-white rounded-[2.2rem] border border-slate-200 shadow-md h-[585px] flex flex-col overflow-hidden">
-          <div className="p-4 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
+        <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 shadow-sm h-[340px] lg:h-[620px] flex flex-col overflow-hidden">
+          <div className="p-3 sm:p-3.5 border-b border-slate-100 flex justify-between items-center bg-slate-50/70">
             <div>
-              <h3 className="font-extrabold text-sm text-slate-800">Scanned Today (आज की हाजिरी)</h3>
-              <p className="text-[10px] text-slate-400 font-semibold mt-0.5">Direct Live database sync</p>
+              <h3 className="font-extrabold text-xs sm:text-sm text-slate-800">Scanned Today (आज की हाजिरी)</h3>
+              <p className="text-[10px] text-slate-400 font-semibold">Live database sync</p>
             </div>
-            <span className="text-[10px] bg-slate-200 text-slate-700 px-2.5 py-1 rounded-full font-bold">
+            <span className="text-[10px] bg-slate-200 text-slate-700 px-2 py-0.5 rounded-full font-bold">
               {scanLogs.length} Total
             </span>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-4 space-y-3 relative">
+          <div className="flex-1 overflow-y-auto p-2.5 sm:p-3 space-y-2 relative">
             {scanLogs.length === 0 ? (
-              <div className="absolute inset-0 flex flex-col items-center justify-center text-slate-400 p-6 text-center">
-                <Smartphone className="w-12 h-12 mb-2 opacity-30 text-teal-500 animate-bounce" />
-                <p className="text-sm font-bold text-slate-700">Waiting for live scans...</p>
-                <p className="text-xs text-slate-400 mt-1">Scan student / teacher ID cards with camera to record attendance instantaneously</p>
+              <div className="absolute inset-0 flex flex-col items-center justify-center text-slate-400 p-4 text-center">
+                <Smartphone className="w-10 h-10 mb-2 opacity-30 text-teal-500 animate-bounce" />
+                <p className="text-xs sm:text-sm font-bold text-slate-700">Waiting for live scans...</p>
+                <p className="text-[11px] text-slate-400 mt-1">Scan student / teacher ID cards to record attendance</p>
               </div>
             ) : (
               <AnimatePresence initial={false}>
@@ -2239,9 +2214,9 @@ export default function QRScanner({
                     initial={{ opacity: 0, y: 12, scale: 0.95 }}
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     exit={{ opacity: 0, scale: 0.9 }}
-                    className="p-3 bg-white border border-slate-100 rounded-2xl shadow-xs flex justify-between items-center hover:border-slate-200 transition-all duration-200 group"
+                    className="p-2.5 bg-white border border-slate-100 rounded-xl shadow-2xs flex justify-between items-center hover:border-slate-200 transition-all duration-200 group"
                   >
-                    <div className="flex items-center gap-2.5">
+                    <div className="flex items-center gap-2 min-w-0">
                       <div className="w-8 h-8 rounded-full bg-slate-100 border border-slate-100 overflow-hidden shrink-0">
                         <img 
                           src={
@@ -2254,16 +2229,16 @@ export default function QRScanner({
                           className="w-full h-full object-cover"
                         />
                       </div>
-                      <div>
-                        <p className="font-extrabold text-slate-800 text-xs truncate max-w-[120px] uppercase">{log.name}</p>
-                        <p className="text-[10px] text-slate-400 font-bold">{log.classOrSubject}</p>
+                      <div className="min-w-0">
+                        <p className="font-extrabold text-slate-800 text-xs truncate max-w-[130px] uppercase">{log.name}</p>
+                        <p className="text-[10px] text-slate-400 font-bold truncate">{log.classOrSubject}</p>
                       </div>
                     </div>
 
                     <div className="text-right shrink-0">
-                      <div className="flex items-center gap-1.5 justify-end">
+                      <div className="flex items-center gap-1 justify-end">
                         <span className={cn(
-                          "text-[9px] font-black uppercase px-2 py-0.5 rounded-full",
+                          "text-[9px] font-black uppercase px-1.5 py-0.5 rounded-full",
                           log.mode === "Entry" ? "bg-emerald-50 text-emerald-700 border border-emerald-100" : "bg-teal-50 text-teal-700 border border-teal-100"
                         )}>
                           {log.mode === "Entry" ? "In" : "Out"}
@@ -2275,10 +2250,10 @@ export default function QRScanner({
                           log.status === "Late" ? "bg-amber-500 text-white" :
                           "bg-amber-600 text-white"
                         )}>
-                          {log.status === "Present" ? "Present" : log.status === "Late" ? "Late" : "Early Out"}
+                          {log.status === "Present" ? "Present" : log.status === "Late" ? "Late" : "Early"}
                         </span>
                       </div>
-                      <p className="text-[10px] text-slate-500 font-mono font-bold mt-1.5 flex items-center justify-end gap-1">
+                      <p className="text-[10px] text-slate-500 font-mono font-bold mt-1 flex items-center justify-end gap-1">
                         <Clock className="w-3 h-3 text-slate-300" />
                         <span>{log.time}</span>
                       </p>

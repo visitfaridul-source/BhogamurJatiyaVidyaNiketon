@@ -2267,6 +2267,7 @@ export default function Attendance() {
 
   return (
     <div className="flex flex-col gap-3 sm:gap-6 animate-fade-in">
+      {activeTab !== "qr" && (
       <div className="order-2 sm:order-1 flex flex-col sm:flex-row justify-end items-stretch sm:items-center gap-2 sm:gap-4 bg-gradient-to-br from-slate-950 via-indigo-950 to-violet-950 sm:bg-none p-2.5 sm:p-0 rounded-2xl sm:rounded-none border border-indigo-500/30 sm:border-0 shadow-md sm:shadow-none">
         <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-1.5 sm:gap-3 w-full sm:w-auto">
           <Link
@@ -2419,8 +2420,9 @@ export default function Attendance() {
           </div>
         </div>
       </div>
+      )}
 
-      {/* Tabs — Always at the VERY TOP on Mobile (order-1 sm:order-2), Economical Colorful Grid on Mobile */}
+      {activeTab !== "qr" && (
       <div className="order-1 sm:order-2 grid grid-cols-2 sm:flex sm:flex-wrap lg:flex-nowrap gap-1.5 sm:gap-2 bg-gradient-to-br from-slate-950 via-indigo-950 to-violet-950 sm:bg-none sm:bg-white p-2 sm:p-1.5 rounded-2xl border border-indigo-500/40 sm:border-slate-200 w-full sm:w-fit shadow-lg shadow-indigo-950/20 sm:shadow-sm relative overflow-hidden">
         <div className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-cyan-400 via-fuchsia-500 to-emerald-400 sm:hidden" />
         <TabButton
@@ -2527,9 +2529,10 @@ export default function Attendance() {
           activeGradient="from-emerald-500 to-teal-600"
         />
       </div>
+      )}
 
       {/* Tab Content */}
-      <div className="order-3 mt-1 sm:mt-6">
+      <div className={activeTab === "qr" ? "order-1 mt-0" : "order-3 mt-1 sm:mt-6"}>
         {activeTab === "overview" && (
           <div className="space-y-4 sm:space-y-8 animate-fade-in">
             {/* Action Notification Banner */}
