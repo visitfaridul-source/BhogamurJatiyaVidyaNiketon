@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useWebsite, WebsiteStaffMember } from '../../context/WebsiteContext';
 import { useConfirm } from '../../context/ConfirmationContext';
+import { useSchool } from '../../context/SchoolContext';
 import { Plus, Edit2, Trash2, X, Image as ImageIcon, Briefcase, Mail, Phone, Link as LinkIcon, Camera, Info } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { compressImage } from '../../lib/utils';
@@ -9,6 +10,7 @@ import { compressImage } from '../../lib/utils';
 export default function StaffManagement() {
   const { settings, updateSettings } = useWebsite();
   const { confirm } = useConfirm();
+  const { moveToTrash } = useSchool();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -119,16 +121,26 @@ export default function StaffManagement() {
 
   const handleDelete = async (id: string) => {
     const isConfirmed = await confirm({
-      title: 'Remove Staff Profile',
-      message: 'Are you sure you want to remove this staff member? This action will permanently remove their profile card from the website.',
+      title: 'Move Staff Profile to Trash',
+      message: 'Are you sure you want to move this staff profile to Trash? You can restore it anytime from the Trash section.',
       variant: 'danger',
-      confirmLabel: 'Delete',
+      confirmLabel: 'Move to Trash',
       cancelLabel: 'Cancel'
     });
     if (isConfirmed) {
+      const target = staff.find(s => s.id === id);
       const updatedStaff = staff.filter(s => s.id !== id);
       setPageError(null);
       try {
+        if (target) {
+          await moveToTrash({
+            entityType: 'staff_member',
+            originalId: target.id,
+            title: target.name || target.id,
+            subtitle: `${target.role || 'Website Staff'}${target.phone ? ` · ${target.phone}` : ''}`,
+            payload: target
+          });
+        }
         await updateSettings({ staffMembers: updatedStaff });
       } catch (err: any) {
         console.error("Delete failed:", err);

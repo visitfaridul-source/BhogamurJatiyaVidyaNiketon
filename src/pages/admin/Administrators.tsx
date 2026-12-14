@@ -30,6 +30,7 @@ import { collection, onSnapshot, doc, setDoc, deleteDoc } from 'firebase/firesto
 import { useAuth } from '@/context/AuthContext';
 import { useWebsite } from '@/context/WebsiteContext';
 import { useConfirm } from '@/context/ConfirmationContext';
+import { useSchool } from '@/context/SchoolContext';
 import { cn, compressImage, safeSaveRosterCache } from '@/lib/utils';
 
 export interface AdministratorMember {
@@ -136,6 +137,7 @@ export default function Administrators() {
   const { user } = useAuth();
   const { settings, updateSettings } = useWebsite();
   const { confirm } = useConfirm();
+  const { moveToTrash } = useSchool();
 
   const [adminList, setAdminList] = useState<AdministratorMember[]>(() => {
     try {
@@ -325,13 +327,23 @@ export default function Administrators() {
 
   const handleDeleteAdmin = async (id: string, name: string) => {
     const isConfirmed = await confirm({
-      title: 'Remove Administrator',
-      message: `Are you sure you want to remove "${name}" from the school administrative council?`,
-      confirmText: 'Remove',
-      type: 'danger'
+      title: 'Move Administrator to Trash',
+      message: `Are you sure you want to move "${name}" to Trash? You can restore them anytime from the Trash section.`,
+      confirmLabel: 'Move to Trash',
+      variant: 'danger'
     });
 
     if (isConfirmed) {
+      const target = adminList.find((a) => a.id === id);
+      if (target) {
+        await moveToTrash({
+          entityType: 'administrator',
+          originalId: target.id,
+          title: target.name || target.id,
+          subtitle: `${target.designation || 'Administrator'}${target.phone ? ` · ${target.phone}` : ''}`,
+          payload: target
+        });
+      }
       const next = adminList.filter((a) => a.id !== id);
       updateAdminState(next);
       try {

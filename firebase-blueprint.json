@@ -154,6 +154,22 @@
         "enableQrAttendance": { "type": "boolean" },
         "whatsappConfig": { "type": "object" }
       }
+    },
+    "TrashItem": {
+      "title": "TrashItem",
+      "description": "Soft-deleted record stored in the admin recycle bin for restore or permanent purge",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "entityType": { "type": "string" },
+        "originalId": { "type": "string" },
+        "title": { "type": "string" },
+        "subtitle": { "type": "string" },
+        "deletedAt": { "type": "string" },
+        "deletedBy": { "type": "string" },
+        "payload": { "type": "object" }
+      },
+      "required": ["id", "entityType", "originalId", "deletedAt"]
     }
   },
   "firestore": {
@@ -200,6 +216,10 @@
     "registeredFaces": {
       "schema": "RegisteredFace",
       "description": "Faces pre-registered for the face scanner"
+    },
+    "trash": {
+      "schema": "TrashItem",
+      "description": "Recycle bin / trash items for deleted records that can be restored"
     }
   }
 }

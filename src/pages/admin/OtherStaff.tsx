@@ -30,6 +30,7 @@ import { db, handleFirestoreError, OperationType } from '@/firebase';
 import { collection, onSnapshot, doc, setDoc, deleteDoc } from 'firebase/firestore';
 import { useAuth } from '@/context/AuthContext';
 import { useConfirm } from '@/context/ConfirmationContext';
+import { useSchool } from '@/context/SchoolContext';
 import { cn, compressImage, safeSaveRosterCache } from '@/lib/utils';
 
 export interface OtherStaffMember {
@@ -206,6 +207,7 @@ const PRESET_DEPARTMENTS = [
 export default function OtherStaff() {
   const { user } = useAuth();
   const { confirm } = useConfirm();
+  const { moveToTrash } = useSchool();
   const [staffList, setStaffList] = useState<OtherStaffMember[]>(() => {
     try {
       const local = localStorage.getItem('school_other_staff_v1');
@@ -395,13 +397,23 @@ export default function OtherStaff() {
 
   const handleDeleteStaff = async (id: string, name: string) => {
     const isConfirmed = await confirm({
-      title: 'Remove Staff Member',
-      message: `Are you sure you want to remove "${name}" from the non-teaching staff directory?`,
-      confirmText: 'Remove',
-      type: 'danger'
+      title: 'Move Staff Member to Trash',
+      message: `Are you sure you want to move "${name}" to Trash? You can restore them anytime from the Trash section.`,
+      confirmLabel: 'Move to Trash',
+      variant: 'danger'
     });
 
     if (isConfirmed) {
+      const target = staffList.find((s) => s.id === id);
+      if (target) {
+        await moveToTrash({
+          entityType: 'other_staff',
+          originalId: target.id,
+          title: target.name || target.id,
+          subtitle: `${target.role || 'Staff'}${target.department ? ` · ${target.department}` : ''}`,
+          payload: target
+        });
+      }
       const next = staffList.filter((s) => s.id !== id);
       updateStaffState(next);
       try {

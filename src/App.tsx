@@ -38,6 +38,7 @@ import ManageCourses from './pages/admin/ManageCourses';
 import WebsitePagesSettings from './pages/admin/WebsitePagesSettings';
 import PrincipalMessagePage from './pages/PrincipalMessagePage';
 import WhatsAppMessages from './pages/admin/WhatsAppMessages';
+import Trash from './pages/admin/Trash';
 
 import GalleryPage from './pages/GalleryPage';
 import CoursesPage from './pages/CoursesPage';
@@ -96,6 +97,7 @@ export default function App() {
               <Route path="roles" element={<Roles />} />
               <Route path="users" element={<ManageAdmins />} />
               <Route path="courses" element={<ManageCourses />} />
+              <Route path="trash" element={<Trash />} />
             </Route>
             </Routes>
           </Suspense>

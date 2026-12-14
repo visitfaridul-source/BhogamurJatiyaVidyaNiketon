@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, ReactNode, useEffect } from
 import { db, handleFirestoreError, OperationType, sanitizeFirestoreData } from '../firebase';
 import { collection, doc, onSnapshot, setDoc, deleteDoc, getDocs, getDoc } from 'firebase/firestore';
 import { useAuth } from './AuthContext';
+import { useWebsite } from './WebsiteContext';
 import { formatSerialRoll, findMatchingStudent, safeSaveRosterCache } from '../lib/utils';
 
 // Common Types
@@ -114,6 +115,30 @@ export interface Course {
   materials: CourseMaterial[];
 }
 
+export type TrashEntityType =
+  | 'student'
+  | 'teacher'
+  | 'admission'
+  | 'result'
+  | 'session'
+  | 'course'
+  | 'fee'
+  | 'event'
+  | 'other_staff'
+  | 'administrator'
+  | 'staff_member';
+
+export interface TrashItem {
+  id: string;
+  entityType: TrashEntityType;
+  originalId: string;
+  title: string;
+  subtitle: string;
+  deletedAt: string;
+  deletedBy?: string;
+  payload: any;
+}
+
 interface SchoolContextType {
   students: Student[];
   setStudents: React.Dispatch<React.SetStateAction<Student[]>>;
@@ -153,6 +178,11 @@ interface SchoolContextType {
   schoolEvents: any[];
   saveSchoolEvent: (event: any) => Promise<void>;
   deleteSchoolEvent: (id: string) => Promise<void>;
+  trashItems: TrashItem[];
+  moveToTrash: (item: Omit<TrashItem, 'id' | 'deletedAt' | 'deletedBy'>) => Promise<void>;
+  restoreFromTrash: (trashId: string) => Promise<boolean>;
+  permanentlyDeleteFromTrash: (trashId: string) => Promise<void>;
+  emptyTrash: () => Promise<void>;
 }
 
 export const mockStudents: Student[] = [
@@ -264,6 +294,7 @@ const SchoolContext = createContext<SchoolContextType | undefined>(undefined);
 
 export function SchoolProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
+  const { settings: websiteSettings, updateSettings: updateWebsiteSettings } = useWebsite();
   const isAdminUser = user && (user.role === 'Super Admin' || user.role === 'Admin');
 
   const [students, setStudentsState] = useState<Student[]>(() => {
@@ -290,6 +321,13 @@ export function SchoolProvider({ children }: { children: ReactNode }) {
   const [attendanceMap, setAttendanceMapState] = useState<Record<string, { status: 'Present' | 'Absent' | 'Late' | 'Early Leave' | 'Half Day'; remarks: string; inTime?: string; outTime?: string; earlyOutReason?: string }>>({});
   const [feesTransactions, setFeesTransactionsState] = useState<any[]>([]);
   const [schoolEvents, setSchoolEventsState] = useState<any[]>([]);
+  const [trashItems, setTrashItemsState] = useState<TrashItem[]>(() => {
+    try {
+      const local = localStorage.getItem('school_trash_v1');
+      if (local) return JSON.parse(local);
+    } catch (e) {}
+    return [];
+  });
 
   // Track Firestore actual database statistics
   const [dbStats, setDbStats] = useState({
@@ -328,6 +366,7 @@ export function SchoolProvider({ children }: { children: ReactNode }) {
     let unsubAttendance = () => {};
     let unsubFees = () => {};
     let unsubEvents = () => {};
+    let unsubTrash = () => {};
 
     // 1. Students - load from Firestore or fallback to mock/local
     if (user) {
@@ -587,6 +626,23 @@ export function SchoolProvider({ children }: { children: ReactNode }) {
       setSchoolEventsState([]);
     }
 
+    // 10. Trash / Recycle Bin - only if logged in
+    if (user) {
+      unsubTrash = onSnapshot(collection(db, 'trash'), (snapshot) => {
+        const data: TrashItem[] = [];
+        snapshot.forEach(docSnap => {
+          data.push({ id: docSnap.id, ...(docSnap.data() as any) } as TrashItem);
+        });
+        data.sort((a, b) => (b.deletedAt || '').localeCompare(a.deletedAt || ''));
+        setTrashItemsState(data);
+        safeSaveRosterCache('school_trash_v1', data);
+      }, () => {
+        // Silently retain cached trash items on offline/permission errors
+      });
+    } else {
+      setTrashItemsState([]);
+    }
+
     return () => {
       unsubStudents();
       unsubTeachers();
@@ -597,6 +653,7 @@ export function SchoolProvider({ children }: { children: ReactNode }) {
       unsubAttendance();
       unsubFees();
       unsubEvents();
+      unsubTrash();
     };
   }, [user, isAdminUser]);
 
@@ -665,9 +722,16 @@ export function SchoolProvider({ children }: { children: ReactNode }) {
       const currentIds = new Set(current.map(s => s.id));
       const nextIds = new Set(next.map(s => s.id));
 
-      // 1. Delete removed
+      // 1. Delete removed (auto-archive to Trash first)
       for (const s of current) {
         if (!nextIds.has(s.id)) {
+          await moveToTrash({
+            entityType: 'student',
+            originalId: s.id,
+            title: s.name || s.id,
+            subtitle: `${s.class || ''}${s.section ? ` - ${s.section}` : ''}${s.roll ? ` · Roll ${s.roll}` : ''}`.trim() || 'Student Record',
+            payload: s
+          });
           try {
             await deleteDoc(doc(db, 'students', s.id));
           } catch (err) {
@@ -733,6 +797,13 @@ export function SchoolProvider({ children }: { children: ReactNode }) {
 
       for (const t of current) {
         if (!nextIds.has(t.id)) {
+          await moveToTrash({
+            entityType: 'teacher',
+            originalId: t.id,
+            title: t.name || t.id,
+            subtitle: `${t.subject || 'Faculty'}${t.phone ? ` · ${t.phone}` : ''}`.trim(),
+            payload: t
+          });
           try {
             await deleteDoc(doc(db, 'teachers', t.id));
           } catch (err) {
@@ -781,6 +852,13 @@ export function SchoolProvider({ children }: { children: ReactNode }) {
 
       for (const a of current) {
         if (!nextIds.has(a.id)) {
+          await moveToTrash({
+            entityType: 'admission',
+            originalId: a.id,
+            title: a.name || a.id,
+            subtitle: `${a.class || 'Applicant'} · ${a.status || 'Pending'}`,
+            payload: a
+          });
           try {
             await deleteDoc(doc(db, 'onlineAdmissions', a.id));
           } catch (err) {
@@ -817,6 +895,13 @@ export function SchoolProvider({ children }: { children: ReactNode }) {
 
       for (const r of current) {
         if (!nextIds.has(r.id)) {
+          await moveToTrash({
+            entityType: 'result',
+            originalId: r.id,
+            title: r.studentName || r.studentId || r.id,
+            subtitle: `${r.className || ''} · ${r.examName || ''}${r.grade ? ` (${r.grade})` : ''}`.trim(),
+            payload: r
+          });
           try {
             await deleteDoc(doc(db, 'results', r.id));
           } catch (err) {
@@ -853,6 +938,13 @@ export function SchoolProvider({ children }: { children: ReactNode }) {
 
       for (const s of current) {
         if (!nextIds.has(s.id)) {
+          await moveToTrash({
+            entityType: 'session',
+            originalId: s.id,
+            title: s.name || s.id,
+            subtitle: `${s.startDate || ''} to ${s.endDate || ''}`.trim() || 'Academic Session',
+            payload: s
+          });
           try {
             await deleteDoc(doc(db, 'sessions', s.id));
           } catch (err) {
@@ -889,6 +981,13 @@ export function SchoolProvider({ children }: { children: ReactNode }) {
 
       for (const c of current) {
         if (!nextIds.has(c.id)) {
+          await moveToTrash({
+            entityType: 'course',
+            originalId: c.id,
+            title: c.title || c.id,
+            subtitle: `${c.class || ''} · ${c.subject || ''}`.trim() || 'Course',
+            payload: c
+          });
           try {
             await deleteDoc(doc(db, 'courses', c.id));
           } catch (err) {
@@ -1047,6 +1146,16 @@ export function SchoolProvider({ children }: { children: ReactNode }) {
 
   const deleteFeeTransaction = async (id: string) => {
     try {
+      const existingFee = feesTransactions.find(f => f.id === id);
+      if (existingFee) {
+        await moveToTrash({
+          entityType: 'fee',
+          originalId: existingFee.id,
+          title: existingFee.studentName || existingFee.id,
+          subtitle: `₹${existingFee.amount || 0} · ${existingFee.type || 'Fee'} · ${existingFee.date || ''}`.trim(),
+          payload: existingFee
+        });
+      }
       await deleteDoc(doc(db, 'fees', id));
     } catch (err) {
       handleFirestoreError(err, OperationType.DELETE, `fees/${id}`);
@@ -1064,9 +1173,143 @@ export function SchoolProvider({ children }: { children: ReactNode }) {
 
   const deleteSchoolEvent = async (id: string) => {
     try {
+      const existingEv = schoolEvents.find(e => e.id === id);
+      if (existingEv) {
+        await moveToTrash({
+          entityType: 'event',
+          originalId: existingEv.id,
+          title: existingEv.title || existingEv.id,
+          subtitle: `${existingEv.date || ''} · ${existingEv.type || 'Event'}`.trim(),
+          payload: existingEv
+        });
+      }
       await deleteDoc(doc(db, 'events', id));
     } catch (err) {
       handleFirestoreError(err, OperationType.DELETE, `events/${id}`);
+    }
+  };
+
+  const moveToTrash = async (item: Omit<TrashItem, 'id' | 'deletedAt' | 'deletedBy'>) => {
+    const safeOrigId = String(item.originalId || 'item').replace(/[^a-zA-Z0-9_-]/g, '_');
+    const trashId = `TRASH_${item.entityType}_${safeOrigId}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    const record: TrashItem = sanitizeFirestoreData({
+      id: trashId,
+      entityType: item.entityType,
+      originalId: String(item.originalId || ''),
+      title: item.title || String(item.originalId || 'Deleted Item'),
+      subtitle: item.subtitle || '',
+      deletedAt: new Date().toISOString(),
+      deletedBy: user?.email || user?.name || 'Admin',
+      payload: item.payload
+    });
+
+    setTrashItemsState(prev => {
+      const updated = [record, ...prev];
+      safeSaveRosterCache('school_trash_v1', updated);
+      return updated;
+    });
+
+    try {
+      await setDoc(doc(db, 'trash', trashId), record);
+    } catch {
+      // Retain in localStorage cache when offline or unauthenticated
+    }
+  };
+
+  const permanentlyDeleteFromTrash = async (trashId: string) => {
+    setTrashItemsState(prev => {
+      const updated = prev.filter(t => t.id !== trashId);
+      safeSaveRosterCache('school_trash_v1', updated);
+      return updated;
+    });
+    try {
+      await deleteDoc(doc(db, 'trash', trashId));
+    } catch {
+      // Ignore if offline or doc already removed
+    }
+  };
+
+  const emptyTrash = async () => {
+    const ids = trashItems.map(t => t.id);
+    setTrashItemsState([]);
+    safeSaveRosterCache('school_trash_v1', []);
+    for (const id of ids) {
+      try {
+        await deleteDoc(doc(db, 'trash', id));
+      } catch {}
+    }
+  };
+
+  const restoreFromTrash = async (trashId: string): Promise<boolean> => {
+    const item = trashItems.find(t => t.id === trashId);
+    if (!item || !item.payload) return false;
+
+    const payload = sanitizeFirestoreData(item.payload);
+    try {
+      switch (item.entityType) {
+        case 'student': {
+          await setStudents(prev => [payload, ...prev.filter(x => x.id !== payload.id)]);
+          break;
+        }
+        case 'teacher': {
+          await setTeachers(prev => [payload, ...prev.filter(x => x.id !== payload.id)]);
+          break;
+        }
+        case 'admission': {
+          await setOnlineAdmissions(prev => [payload, ...prev.filter(x => x.id !== payload.id)]);
+          break;
+        }
+        case 'result': {
+          await setResults(prev => [payload, ...prev.filter(x => x.id !== payload.id)]);
+          break;
+        }
+        case 'session': {
+          await setSessions(prev => [payload, ...prev.filter(x => x.id !== payload.id)]);
+          break;
+        }
+        case 'course': {
+          await setCourses(prev => [payload, ...prev.filter(x => x.id !== payload.id)]);
+          break;
+        }
+        case 'fee': {
+          await saveFeeTransaction(payload);
+          break;
+        }
+        case 'event': {
+          await saveSchoolEvent(payload);
+          break;
+        }
+        case 'other_staff': {
+          try {
+            const local: any[] = JSON.parse(localStorage.getItem('school_other_staff_v1') || '[]');
+            const next = [payload, ...local.filter(x => x.id !== payload.id)];
+            localStorage.setItem('school_other_staff_v1', JSON.stringify(next));
+          } catch {}
+          await setDoc(doc(db, 'other_staff', payload.id || item.originalId), payload, { merge: true }).catch(() => {});
+          break;
+        }
+        case 'administrator': {
+          try {
+            const local: any[] = JSON.parse(localStorage.getItem('school_administrators_v1') || '[]');
+            const next = [payload, ...local.filter(x => x.id !== payload.id)];
+            localStorage.setItem('school_administrators_v1', JSON.stringify(next));
+          } catch {}
+          await setDoc(doc(db, 'administrators', payload.id || item.originalId), payload, { merge: true }).catch(() => {});
+          break;
+        }
+        case 'staff_member': {
+          const currentStaff = websiteSettings.staffMembers || [];
+          const nextStaff = [payload, ...currentStaff.filter(x => x.id !== payload.id)];
+          await updateWebsiteSettings({ staffMembers: nextStaff });
+          break;
+        }
+      }
+
+      await permanentlyDeleteFromTrash(trashId);
+      return true;
+    } catch (err) {
+      console.error('Failed to restore item from trash:', err);
+      return false;
     }
   };
 
@@ -1153,7 +1396,8 @@ export function SchoolProvider({ children }: { children: ReactNode }) {
       dbStats,
       attendanceMap, saveAttendanceRecord, deleteAttendanceRecord,
       feesTransactions, saveFeeTransaction, deleteFeeTransaction,
-      schoolEvents, saveSchoolEvent, deleteSchoolEvent
+      schoolEvents, saveSchoolEvent, deleteSchoolEvent,
+      trashItems, moveToTrash, restoreFromTrash, permanentlyDeleteFromTrash, emptyTrash
     }}>
       {children}
     </SchoolContext.Provider>

@@ -34,7 +34,8 @@ import {
   RefreshCw,
   CheckCircle2,
   AlertTriangle,
-  MessageSquare
+  MessageSquare,
+  Trash2
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { motion, AnimatePresence } from 'motion/react';
@@ -69,7 +70,8 @@ export default function AdminLayout() {
     resetFirestoreToMock, 
     firestoreDbEmpty, 
     dbStats,
-    teachers
+    teachers,
+    trashItems
   } = useSchool();
   
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -354,6 +356,39 @@ export default function AdminLayout() {
                  User Credentials
                </NavLink>
              </div>
+          )}
+          
+          { (user.role === 'Super Admin' || user.role === 'Admin' || user.role === 'Teacher') && (
+            <NavLink
+              key="/admin/trash"
+              to="/admin/trash"
+              className={cn(
+                "flex items-center justify-between px-4 py-3.5 rounded-2xl font-semibold transition-all duration-200 mt-1",
+                location.pathname.includes('/admin/trash')
+                  ? "bg-gradient-to-r from-rose-600 to-amber-600 text-white shadow-sm"
+                  : "text-rose-300 hover:bg-slate-800 hover:text-rose-200"
+              )}
+              onClick={() => {
+                if (window.innerWidth < 768) setSidebarOpen(false);
+              }}
+            >
+              <div className="flex items-center gap-4">
+                <Trash2 className={cn("w-5 h-5", location.pathname.includes('/admin/trash') ? "text-white" : "text-rose-400")} />
+                <span>Trash</span>
+              </div>
+              {trashItems.length > 0 && (
+                <span
+                  className={cn(
+                    "px-2 py-0.5 rounded-full text-[11px] font-mono font-bold tabular-nums",
+                    location.pathname.includes('/admin/trash')
+                      ? "bg-white/25 text-white"
+                      : "bg-rose-500/20 text-rose-300 border border-rose-500/30"
+                  )}
+                >
+                  {trashItems.length}
+                </span>
+              )}
+            </NavLink>
           )}
           
           { (user.role === 'Super Admin' || user.role === 'Admin') && (
