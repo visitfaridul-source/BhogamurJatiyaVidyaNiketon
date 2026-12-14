@@ -363,13 +363,50 @@ export default function QRScanner({
       // Key format is "YYYY-MM-DD:MEMBER_ID"
       if (key.startsWith(todayDateStr + ":")) {
         const memberId = key.substring(todayDateStr.length + 1);
-        
-        // Find matching student, teacher, other staff, or administrator
+
+        // Keep Teacher mode and Student mode scan logs strictly separate
+        if (targetRole === "teacher") {
+          const teacher = teachers.find(t => t.id === memberId);
+          if (teacher) {
+            list.push({
+              id: `seed_${memberId}_${record.inTime || record.outTime || "Entry"}`,
+              memberId: teacher.id,
+              name: teacher.name,
+              type: "teacher",
+              classOrSubject: teacher.subject || "Faculty",
+              time: record.inTime || record.outTime || new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+              mode: record.outTime ? "Exit" : "Entry",
+              status: record.status as any,
+              rawTime: record.inTime || record.outTime || "00:00"
+            });
+          }
+          return;
+        }
+
+        if (targetRole === "student") {
+          const student = students.find(s => s.id === memberId);
+          if (student) {
+            list.push({
+              id: `seed_${memberId}_${record.inTime || record.outTime || "Entry"}`,
+              memberId: student.id,
+              name: student.name,
+              type: "student",
+              classOrSubject: `${student.class} - ${student.section || "A"}`,
+              time: record.inTime || record.outTime || new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+              mode: record.outTime ? "Exit" : "Entry",
+              status: record.status as any,
+              rawTime: record.inTime || record.outTime || "00:00"
+            });
+          }
+          return;
+        }
+
+        // Universal ("all") mode: resolve across all directories
         const student = students.find(s => s.id === memberId);
         const teacher = teachers.find(t => t.id === memberId);
         const staff = otherStaffList.find(st => st.id === memberId);
         const admin = adminList.find(ad => ad.id === memberId);
-        
+
         if (student) {
           list.push({
             id: `seed_${memberId}_${record.inTime || record.outTime || "Entry"}`,
@@ -425,7 +462,7 @@ export default function QRScanner({
     // Sort by timestamp descending
     list.sort((a, b) => b.id.localeCompare(a.id));
     setScanLogs(list);
-  }, [attendanceMap, students, teachers, otherStaffList, adminList, todayDateStr]);
+  }, [attendanceMap, students, teachers, otherStaffList, adminList, todayDateStr, targetRole]);
 
   // 3. Setup HTML5-Qrcode scanner devices
   useEffect(() => {
@@ -675,7 +712,63 @@ export default function QRScanner({
       photoUrl: adm.avatar || (adm as any).photoUrl || (adm as any).photo || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(adm.name)}`
     });
 
-    // Filter teachers list to prevent student IDs/names from matching teacher attendance
+    // STRICT TEACHER ISOLATION MODE:
+    // When Teacher mode is active, teachers are 100% separate and unique.
+    // Match ONLY against the teachers directory (never against student names, IDs, or student overrides).
+    if (targetRole === "teacher") {
+      if (cleanId) {
+        const tExact = teachers.find(
+          (t) =>
+            (t.id && t.id.toLowerCase() === cleanId.toLowerCase()) ||
+            ((t as any).teacherId && String((t as any).teacherId).toLowerCase() === cleanId.toLowerCase()) ||
+            ((t as any).employeeId && String((t as any).employeeId).toLowerCase() === cleanId.toLowerCase())
+        );
+        if (tExact) return buildTeacherResult(tExact);
+      }
+
+      if (cleanIdAlphaNum) {
+        const tAlpha = teachers.find(
+          (t) =>
+            (t.id && t.id.replace(/[^a-zA-Z0-9]/g, '').toLowerCase() === cleanIdAlphaNum) ||
+            ((t as any).teacherId && String((t as any).teacherId).replace(/[^a-zA-Z0-9]/g, '').toLowerCase() === cleanIdAlphaNum) ||
+            ((t as any).employeeId && String((t as any).employeeId).replace(/[^a-zA-Z0-9]/g, '').toLowerCase() === cleanIdAlphaNum)
+        );
+        if (tAlpha) return buildTeacherResult(tAlpha);
+      }
+
+      if (cleanName) {
+        const tName = teachers.find((t) => (t.name || '').toLowerCase().trim() === cleanName);
+        if (tName) return buildTeacherResult(tName);
+
+        const cleanNameAlphaNum = cleanName.replace(/[^a-zA-Z0-9]/g, '');
+        if (cleanNameAlphaNum.length >= 3) {
+          const tAlphaName = teachers.find(
+            (t) => (t.name || '').toLowerCase().replace(/[^a-zA-Z0-9]/g, '') === cleanNameAlphaNum
+          );
+          if (tAlphaName) return buildTeacherResult(tAlphaName);
+        }
+      }
+
+      return null;
+    }
+
+    // For Student / All modes: if QR explicitly says type === "teacher", resolve teachers first
+    if (parsedType === "teacher") {
+      if (cleanId) {
+        const tExact = teachers.find(t => t.id && t.id.toLowerCase() === cleanId.toLowerCase());
+        if (tExact) return buildTeacherResult(tExact);
+      }
+      if (cleanIdAlphaNum) {
+        const tAlpha = teachers.find(t => t.id && t.id.replace(/[^a-zA-Z0-9]/g, '').toLowerCase() === cleanIdAlphaNum);
+        if (tAlpha) return buildTeacherResult(tAlpha);
+      }
+      if (cleanName) {
+        const tName = teachers.find(t => (t.name || '').toLowerCase().trim() === cleanName);
+        if (tName) return buildTeacherResult(tName);
+      }
+    }
+
+    // Filter teachers list in student/all mode only to prevent legacy misfiled student IDs from matching as teachers
     const validTeachers = teachers.filter(t => {
       const tAlpha = (t.id || '').replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
       const tName = (t.name || '').toLowerCase().trim();
@@ -701,15 +794,17 @@ export default function QRScanner({
       )
     );
 
-    // 0. Dedicated Student Recognition for Nazmina Khatun (104-24), Afsana Begum, Masuma Begum & Faridul Islam
+    // 0. Dedicated Student Recognition (only when payload is NOT explicitly a teacher QR)
     const isNazminaStudent =
-      cleanId === "104-24" ||
-      cleanIdAlphaNum === "10424" ||
-      rawPayload.includes("104-24") ||
-      (!isExactTeacherId && parsedType !== "teacher" && (
-        cleanName === "nazmina khatun" ||
-        (cleanName.includes("nazmina") && Boolean(payloadClass) && targetRole !== "teacher")
-      ));
+      parsedType !== "teacher" && (
+        cleanId === "104-24" ||
+        cleanIdAlphaNum === "10424" ||
+        rawPayload.includes("104-24") ||
+        (!isExactTeacherId && (
+          cleanName === "nazmina khatun" ||
+          (cleanName.includes("nazmina") && Boolean(payloadClass))
+        ))
+      );
 
     if (isNazminaStudent) {
       const match =
@@ -733,28 +828,33 @@ export default function QRScanner({
       });
     }
 
-    const isAfsana = 
-      cleanId === "20-121" || 
-      cleanIdAlphaNum === "20121" || 
-      cleanName === "afsana begum" || 
-      cleanName.includes("afsana");
+    const isAfsana =
+      parsedType !== "teacher" && (
+        cleanId === "20-121" || 
+        cleanIdAlphaNum === "20121" || 
+        cleanName === "afsana begum" || 
+        cleanName.includes("afsana")
+      );
 
-    const isMasuma = 
-      cleanId === "23-084" || 
-      cleanIdAlphaNum === "23084" || 
-      cleanName === "masuma begum" || 
-      cleanName.includes("masuma");
+    const isMasuma =
+      parsedType !== "teacher" && (
+        cleanId === "23-084" || 
+        cleanIdAlphaNum === "23084" || 
+        cleanName === "masuma begum" || 
+        cleanName.includes("masuma")
+      );
 
-    const isFaridulStudent = 
-      cleanId === "23-052" || 
-      cleanIdAlphaNum === "23052" || 
-      (cleanName.includes("faridul") && (
-        parsedType === "student" || 
-        payloadClass?.toLowerCase().includes("2") || 
-        targetRole !== "teacher" || 
-        cleanId.includes("23-052") || 
-        cleanIdAlphaNum.includes("23052")
-      ));
+    const isFaridulStudent =
+      parsedType !== "teacher" && (
+        cleanId === "23-052" || 
+        cleanIdAlphaNum === "23052" || 
+        (cleanName.includes("faridul") && (
+          parsedType === "student" || 
+          payloadClass?.toLowerCase().includes("2") || 
+          cleanId.includes("23-052") || 
+          cleanIdAlphaNum.includes("23052")
+        ))
+      );
 
     if (isAfsana) {
       const match = students.find(s => 
@@ -825,19 +925,12 @@ export default function QRScanner({
       });
     }
 
-    // Tier 1: Exact direct ID matches across all school roles (prioritizing active targetRole)
+    // Tier 1: Exact direct ID matches across school roles
     if (cleanId) {
-      if (targetRole === "teacher") {
-        const tExact = validTeachers.find(t => t.id === cleanId || t.id.toLowerCase() === cleanId.toLowerCase());
-        if (tExact) return buildTeacherResult(tExact);
-        const sExact = students.find(s => s.id === cleanId || s.id.toLowerCase() === cleanId.toLowerCase());
-        if (sExact) return buildStudentResult(sExact);
-      } else {
-        const sExact = students.find(s => s.id === cleanId || s.id.toLowerCase() === cleanId.toLowerCase());
-        if (sExact) return buildStudentResult(sExact);
-        const tExact = validTeachers.find(t => t.id === cleanId || t.id.toLowerCase() === cleanId.toLowerCase());
-        if (tExact) return buildTeacherResult(tExact);
-      }
+      const sExact = students.find(s => s.id === cleanId || s.id.toLowerCase() === cleanId.toLowerCase());
+      if (sExact) return buildStudentResult(sExact);
+      const tExact = validTeachers.find(t => t.id === cleanId || t.id.toLowerCase() === cleanId.toLowerCase());
+      if (tExact) return buildTeacherResult(tExact);
 
       const stExact = otherStaffList.find(st => st.id === cleanId || st.id.toLowerCase() === cleanId.toLowerCase());
       if (stExact) return buildStaffResult(stExact);
@@ -846,19 +939,12 @@ export default function QRScanner({
       if (admExact) return buildAdminResult(admExact);
     }
 
-    // Tier 2: Clean alphanumeric ID matches (e.g. ADM-01 vs ADM01 vs STU_01 vs STU001 vs ADM2023001)
+    // Tier 2: Clean alphanumeric ID matches
     if (cleanIdAlphaNum) {
-      if (targetRole === "teacher") {
-        const tAlpha = validTeachers.find(t => t.id.replace(/[^a-zA-Z0-9]/g, '').toLowerCase() === cleanIdAlphaNum);
-        if (tAlpha) return buildTeacherResult(tAlpha);
-        const sAlpha = students.find(s => s.id.replace(/[^a-zA-Z0-9]/g, '').toLowerCase() === cleanIdAlphaNum);
-        if (sAlpha) return buildStudentResult(sAlpha);
-      } else {
-        const sAlpha = students.find(s => s.id.replace(/[^a-zA-Z0-9]/g, '').toLowerCase() === cleanIdAlphaNum);
-        if (sAlpha) return buildStudentResult(sAlpha);
-        const tAlpha = validTeachers.find(t => t.id.replace(/[^a-zA-Z0-9]/g, '').toLowerCase() === cleanIdAlphaNum);
-        if (tAlpha) return buildTeacherResult(tAlpha);
-      }
+      const sAlpha = students.find(s => s.id.replace(/[^a-zA-Z0-9]/g, '').toLowerCase() === cleanIdAlphaNum);
+      if (sAlpha) return buildStudentResult(sAlpha);
+      const tAlpha = validTeachers.find(t => t.id.replace(/[^a-zA-Z0-9]/g, '').toLowerCase() === cleanIdAlphaNum);
+      if (tAlpha) return buildTeacherResult(tAlpha);
 
       const stAlpha = otherStaffList.find(st => st.id.replace(/[^a-zA-Z0-9]/g, '').toLowerCase() === cleanIdAlphaNum);
       if (stAlpha) return buildStaffResult(stAlpha);
@@ -867,10 +953,9 @@ export default function QRScanner({
       if (admAlpha) return buildAdminResult(admAlpha);
     }
 
-    // Tier 3: Roll number match across students (handles plain serial roll e.g. "1", "2", "05")
-    // Only match roll number if cleanId is purely numeric, preventing hyphenated IDs (e.g. 20-121) from truncating into roll numbers
+    // Tier 3: Roll number match across students
     const isPureNumberId = /^\d+$/.test(cleanId);
-    if (isPureNumberId && targetRole !== "teacher") {
+    if (isPureNumberId) {
       const rollMatches = students.filter(s => {
         const sRoll = (s.roll || "").trim();
         const matchRoll = sRoll === cleanId || (/^\d+$/.test(sRoll) && parseInt(sRoll, 10) === parseInt(cleanId, 10));
@@ -885,29 +970,19 @@ export default function QRScanner({
       }
     }
 
-    // Tier 4: Exact Name matches (prioritizing active targetRole)
+    // Tier 4: Exact Name matches
     if (cleanName) {
-      if (targetRole === "teacher") {
-        // Teacher first
+      const nameMatches = students.filter(s => s.name.toLowerCase().trim() === cleanName);
+      if (nameMatches.length === 1) {
+        return buildStudentResult(nameMatches[0]);
+      } else if (nameMatches.length > 1 && payloadClass) {
+        const classSpecific = nameMatches.find(s => s.class.toLowerCase().replace(/\s+/g, '') === payloadClass.toLowerCase().replace(/\s+/g, ''));
+        if (classSpecific) return buildStudentResult(classSpecific);
+      }
+
+      if (!payloadClass || parsedType === "teacher") {
         const tName = validTeachers.find(t => t.name.toLowerCase().trim() === cleanName);
         if (tName) return buildTeacherResult(tName);
-
-        const nameMatches = students.filter(s => s.name.toLowerCase().trim() === cleanName);
-        if (nameMatches.length === 1) return buildStudentResult(nameMatches[0]);
-      } else {
-        // Student first
-        const nameMatches = students.filter(s => s.name.toLowerCase().trim() === cleanName);
-        if (nameMatches.length === 1) {
-          return buildStudentResult(nameMatches[0]);
-        } else if (nameMatches.length > 1 && payloadClass) {
-          const classSpecific = nameMatches.find(s => s.class.toLowerCase().replace(/\s+/g, '') === payloadClass.toLowerCase().replace(/\s+/g, ''));
-          if (classSpecific) return buildStudentResult(classSpecific);
-        }
-
-        if (!payloadClass || parsedType === "teacher") {
-          const tName = validTeachers.find(t => t.name.toLowerCase().trim() === cleanName);
-          if (tName) return buildTeacherResult(tName);
-        }
       }
 
       // Staff / Admin fallback
@@ -922,18 +997,11 @@ export default function QRScanner({
     if (cleanName) {
       const cleanNameAlphaNum = cleanName.replace(/[^a-zA-Z0-9]/g, '');
       if (cleanNameAlphaNum.length >= 3) {
-        if (targetRole === "teacher") {
+        const sAlphaName = students.find(s => s.name.toLowerCase().replace(/[^a-zA-Z0-9]/g, '') === cleanNameAlphaNum);
+        if (sAlphaName) return buildStudentResult(sAlphaName);
+        if (!payloadClass || parsedType === "teacher") {
           const tAlphaName = validTeachers.find(t => t.name.toLowerCase().replace(/[^a-zA-Z0-9]/g, '') === cleanNameAlphaNum);
           if (tAlphaName) return buildTeacherResult(tAlphaName);
-          const sAlphaName = students.find(s => s.name.toLowerCase().replace(/[^a-zA-Z0-9]/g, '') === cleanNameAlphaNum);
-          if (sAlphaName) return buildStudentResult(sAlphaName);
-        } else {
-          const sAlphaName = students.find(s => s.name.toLowerCase().replace(/[^a-zA-Z0-9]/g, '') === cleanNameAlphaNum);
-          if (sAlphaName) return buildStudentResult(sAlphaName);
-          if (!payloadClass || parsedType === "teacher") {
-            const tAlphaName = validTeachers.find(t => t.name.toLowerCase().replace(/[^a-zA-Z0-9]/g, '') === cleanNameAlphaNum);
-            if (tAlphaName) return buildTeacherResult(tAlphaName);
-          }
         }
 
         const stAlphaName = otherStaffList.find(st => st.name.toLowerCase().replace(/[^a-zA-Z0-9]/g, '') === cleanNameAlphaNum);
@@ -951,17 +1019,95 @@ export default function QRScanner({
   const fallbackLookupDatabase = async (
     parsedId: string,
     payloadName: string,
-    payloadClass: string
+    payloadClass: string,
+    roleMode: "student" | "teacher" | "all",
+    parsedType: string
   ) => {
     const cleanId = (parsedId || "").trim();
     const cleanName = (payloadName || "").trim().toLowerCase();
     const cleanIdAlphaNum = cleanId.replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
 
-    // 0. Dedicated Priority Resolution for Nazmina Khatun (104-24), Afsana Begum, Masuma Begum & Faridul Islam
+    // STRICT TEACHER ISOLATION MODE: search ONLY teachers storage/Firestore/mockTeachers
+    if (roleMode === "teacher") {
+      try {
+        const localTeachers: any[] = JSON.parse(localStorage.getItem('school_teachers_v1') || '[]');
+        const matchTch = localTeachers.find(t =>
+          (cleanId && t.id && t.id.toLowerCase() === cleanId.toLowerCase()) ||
+          (cleanIdAlphaNum && t.id && t.id.replace(/[^a-zA-Z0-9]/g, '').toLowerCase() === cleanIdAlphaNum) ||
+          (cleanName && t.name && t.name.toLowerCase().trim() === cleanName)
+        );
+        if (matchTch) {
+          return {
+            member: matchTch,
+            type: "teacher" as const,
+            classNameStr: matchTch.subject || "Faculty",
+            photoUrl: matchTch.avatar || matchTch.photoUrl || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(matchTch.name)}`
+          };
+        }
+      } catch (e) {}
+
+      if (cleanId) {
+        try {
+          const teacherDoc = await getDoc(doc(db, 'teachers', cleanId));
+          if (teacherDoc.exists()) {
+            const t = { id: teacherDoc.id, ...teacherDoc.data() } as any;
+            if (!(t.class && !t.subject)) {
+              return {
+                member: t,
+                type: "teacher" as const,
+                classNameStr: t.subject || "Faculty",
+                photoUrl: t.avatar || t.photoUrl || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(t.name || cleanId)}`
+              };
+            }
+          }
+        } catch (e) {}
+      }
+
+      try {
+        const tSnap = await getDocs(collection(db, 'teachers'));
+        for (const docSnap of tSnap.docs) {
+          const t = { id: docSnap.id, ...docSnap.data() } as any;
+          if (t.class && !t.subject) continue;
+          const tAlpha = (t.id || '').replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
+          if (
+            (cleanId && t.id && t.id.toLowerCase() === cleanId.toLowerCase()) ||
+            (cleanIdAlphaNum && tAlpha === cleanIdAlphaNum) ||
+            (cleanName && t.name && t.name.toLowerCase().trim() === cleanName)
+          ) {
+            return {
+              member: t,
+              type: "teacher" as const,
+              classNameStr: t.subject || "Faculty",
+              photoUrl: t.avatar || t.photoUrl || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(t.name)}`
+            };
+          }
+        }
+      } catch (e) {}
+
+      const mockTch = mockTeachers.find(t =>
+        (cleanId && t.id.toLowerCase() === cleanId.toLowerCase()) ||
+        (cleanIdAlphaNum && t.id.replace(/[^a-zA-Z0-9]/g, '').toLowerCase() === cleanIdAlphaNum) ||
+        (cleanName && t.name.toLowerCase().trim() === cleanName)
+      );
+      if (mockTch) {
+        return {
+          member: mockTch,
+          type: "teacher" as const,
+          classNameStr: mockTch.subject || "Faculty",
+          photoUrl: mockTch.avatar || (mockTch as any).photoUrl || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(mockTch.name)}`
+        };
+      }
+
+      return null;
+    }
+
+    // 0. Dedicated Priority Resolution for Student Cards (only when NOT explicitly a teacher card)
     if (
-      cleanId === "104-24" ||
-      cleanIdAlphaNum === "10424" ||
-      (cleanName === "nazmina khatun" && !cleanName.includes("teacher"))
+      parsedType !== "teacher" && (
+        cleanId === "104-24" ||
+        cleanIdAlphaNum === "10424" ||
+        (cleanName === "nazmina khatun" && !cleanName.includes("teacher"))
+      )
     ) {
       let matchStu: Student | undefined;
       try {
@@ -1001,10 +1147,12 @@ export default function QRScanner({
     }
 
     if (
-      cleanId === "20-121" ||
-      cleanIdAlphaNum === "20121" ||
-      cleanName === "afsana begum" ||
-      cleanName.includes("afsana")
+      parsedType !== "teacher" && (
+        cleanId === "20-121" ||
+        cleanIdAlphaNum === "20121" ||
+        cleanName === "afsana begum" ||
+        cleanName.includes("afsana")
+      )
     ) {
       const matchStu = mockStudents.find(s => s.id === "20-121") || {
         id: "20-121",
@@ -1027,10 +1175,12 @@ export default function QRScanner({
     }
 
     if (
-      cleanId === "23-084" ||
-      cleanIdAlphaNum === "23084" ||
-      cleanName === "masuma begum" ||
-      cleanName.includes("masuma")
+      parsedType !== "teacher" && (
+        cleanId === "23-084" ||
+        cleanIdAlphaNum === "23084" ||
+        cleanName === "masuma begum" ||
+        cleanName.includes("masuma")
+      )
     ) {
       const matchStu = mockStudents.find(s => s.id === "23-084") || {
         id: "23-084",
@@ -1053,9 +1203,11 @@ export default function QRScanner({
     }
 
     if (
-      cleanId === "23-052" ||
-      cleanIdAlphaNum === "23052" ||
-      (cleanName.includes("faridul") && !cleanName.includes("teacher") && !cleanName.includes("sir"))
+      parsedType !== "teacher" && (
+        cleanId === "23-052" ||
+        cleanIdAlphaNum === "23052" ||
+        (cleanName.includes("faridul") && !cleanName.includes("teacher") && !cleanName.includes("sir"))
+      )
     ) {
       const matchStu = mockStudents.find(s => s.id === "23-052") || {
         id: "23-052",
@@ -1078,22 +1230,24 @@ export default function QRScanner({
     }
 
     // 1. Check local storage cache
-    try {
-      const localStudents: Student[] = JSON.parse(localStorage.getItem('school_students_v1') || '[]');
-      const matchStu = localStudents.find(s => 
-        (s.id && s.id.toLowerCase() === cleanId.toLowerCase()) ||
-        (cleanIdAlphaNum && s.id.replace(/[^a-zA-Z0-9]/g, '').toLowerCase() === cleanIdAlphaNum) ||
-        (cleanName && s.name && s.name.toLowerCase().trim() === cleanName)
-      );
-      if (matchStu) {
-        return {
-          member: matchStu,
-          type: "student" as const,
-          classNameStr: `${matchStu.class} - ${matchStu.section || "A"}`,
-          photoUrl: matchStu.avatar || (matchStu as any).photoUrl || (matchStu as any).photo || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(matchStu.name)}`
-        };
-      }
-    } catch (e) {}
+    if (parsedType !== "teacher") {
+      try {
+        const localStudents: Student[] = JSON.parse(localStorage.getItem('school_students_v1') || '[]');
+        const matchStu = localStudents.find(s => 
+          (s.id && s.id.toLowerCase() === cleanId.toLowerCase()) ||
+          (cleanIdAlphaNum && s.id.replace(/[^a-zA-Z0-9]/g, '').toLowerCase() === cleanIdAlphaNum) ||
+          (cleanName && s.name && s.name.toLowerCase().trim() === cleanName)
+        );
+        if (matchStu) {
+          return {
+            member: matchStu,
+            type: "student" as const,
+            classNameStr: `${matchStu.class} - ${matchStu.section || "A"}`,
+            photoUrl: matchStu.avatar || (matchStu as any).photoUrl || (matchStu as any).photo || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(matchStu.name)}`
+          };
+        }
+      } catch (e) {}
+    }
 
     try {
       const localStaff: OtherStaffMember[] = JSON.parse(localStorage.getItem('school_other_staff_v1') || '[]');
@@ -1131,18 +1285,20 @@ export default function QRScanner({
 
     // 2. Query Firestore directly by ID
     if (cleanId) {
-      try {
-        const studentDoc = await getDoc(doc(db, 'students', cleanId));
-        if (studentDoc.exists()) {
-          const s = { id: studentDoc.id, ...studentDoc.data() } as Student;
-          return {
-            member: s,
-            type: "student" as const,
-            classNameStr: `${s.class} - ${s.section || "A"}`,
-            photoUrl: s.avatar || (s as any).photoUrl || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(s.name)}`
-          };
-        }
-      } catch (e) {}
+      if (parsedType !== "teacher") {
+        try {
+          const studentDoc = await getDoc(doc(db, 'students', cleanId));
+          if (studentDoc.exists()) {
+            const s = { id: studentDoc.id, ...studentDoc.data() } as Student;
+            return {
+              member: s,
+              type: "student" as const,
+              classNameStr: `${s.class} - ${s.section || "A"}`,
+              photoUrl: s.avatar || (s as any).photoUrl || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(s.name)}`
+            };
+          }
+        } catch (e) {}
+      }
 
       try {
         const staffDoc = await getDoc(doc(db, 'other_staff', cleanId));
@@ -1170,81 +1326,63 @@ export default function QRScanner({
         }
       } catch (e) {}
 
-      if (
-        cleanId !== '23-084' && 
-        cleanId !== '23-052' && 
-        cleanId !== '20-121' && 
-        cleanId !== '104-24' && 
-        cleanIdAlphaNum !== '23084' && 
-        cleanIdAlphaNum !== '23052' && 
-        cleanIdAlphaNum !== '20121' && 
-        cleanIdAlphaNum !== '10424' && 
-        cleanName !== 'masuma begum' &&
-        cleanName !== 'afsana begum'
-      ) {
+      try {
+        const teacherDoc = await getDoc(doc(db, 'teachers', cleanId));
+        if (teacherDoc.exists()) {
+          const t = { id: teacherDoc.id, ...teacherDoc.data() } as any;
+          if (!(t.class && !t.subject)) {
+            return {
+              member: t,
+              type: "teacher" as const,
+              classNameStr: t.subject || "Faculty",
+              photoUrl: t.avatar || (t as any).photoUrl || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(t.name)}`
+            };
+          }
+        }
+      } catch (e) {}
+
+      // 2B. Query full Firestore students collection for flexible match
+      if (parsedType !== "teacher") {
         try {
-          const teacherDoc = await getDoc(doc(db, 'teachers', cleanId));
-          if (teacherDoc.exists()) {
-            const t = { id: teacherDoc.id, ...teacherDoc.data() } as any;
-            const tAlpha = (t.id || '').replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
+          const sSnap = await getDocs(collection(db, 'students'));
+          const isPureNumId = /^\d+$/.test(cleanId);
+          for (const docSnap of sSnap.docs) {
+            const s = { id: docSnap.id, ...docSnap.data() } as Student;
+            const sAlpha = (s.id || '').replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
+            const sRoll = (s.roll || '').trim();
             if (
-              t.id !== '23-084' && 
-              t.id !== '23-052' && 
-              t.id !== '20-121' && 
-              t.id !== '104-24' && 
-              tAlpha !== '10424' && 
-              t.name?.toLowerCase().trim() !== 'masuma begum' &&
-              t.name?.toLowerCase().trim() !== 'afsana begum'
+              s.id.toLowerCase() === cleanId.toLowerCase() ||
+              (cleanIdAlphaNum && sAlpha === cleanIdAlphaNum) ||
+              (sRoll && (sRoll === cleanId || (isPureNumId && /^\d+$/.test(sRoll) && parseInt(sRoll, 10) === parseInt(cleanId, 10)))) ||
+              (cleanName && s.name && s.name.toLowerCase().trim() === cleanName)
             ) {
               return {
-                member: t,
-                type: "teacher" as const,
-                classNameStr: t.subject || "Faculty",
-                photoUrl: t.avatar || (t as any).photoUrl || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(t.name)}`
+                member: s,
+                type: "student" as const,
+                classNameStr: `${s.class} - ${s.section || "A"}`,
+                photoUrl: s.avatar || (s as any).photoUrl || (s as any).photo || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(s.name)}`
               };
             }
           }
         } catch (e) {}
       }
-
-      // 2B. Query full Firestore students collection for flexible match (by roll, admissionNo, ID, or name)
-      try {
-        const sSnap = await getDocs(collection(db, 'students'));
-        const isPureNumId = /^\d+$/.test(cleanId);
-        for (const docSnap of sSnap.docs) {
-          const s = { id: docSnap.id, ...docSnap.data() } as Student;
-          const sAlpha = (s.id || '').replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
-          const sRoll = (s.roll || '').trim();
-          if (
-            s.id.toLowerCase() === cleanId.toLowerCase() ||
-            (cleanIdAlphaNum && sAlpha === cleanIdAlphaNum) ||
-            (sRoll && (sRoll === cleanId || (isPureNumId && /^\d+$/.test(sRoll) && parseInt(sRoll, 10) === parseInt(cleanId, 10)))) ||
-            (cleanName && s.name && s.name.toLowerCase().trim() === cleanName)
-          ) {
-            return {
-              member: s,
-              type: "student" as const,
-              classNameStr: `${s.class} - ${s.section || "A"}`,
-              photoUrl: s.avatar || (s as any).photoUrl || (s as any).photo || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(s.name)}`
-            };
-          }
-        }
-      } catch (e) {}
     }
 
     // 3. Fallback to mock databases
-    const mockStu = mockStudents.find(s => 
-      s.id.toLowerCase() === cleanId.toLowerCase() ||
-      (cleanIdAlphaNum && s.id.replace(/[^a-zA-Z0-9]/g, '').toLowerCase() === cleanIdAlphaNum) ||
-      (cleanName && s.name.toLowerCase().trim() === cleanName)
-    );
-    if (mockStu) {
-      return {
-        member: mockStu,
-        type: "student" as const,
-        classNameStr: `${mockStu.class} - ${mockStu.section || "A"}`,
-        photoUrl: mockStu.avatar || (mockStu as any).photoUrl || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(mockStu.name)}`
-      };
+    if (parsedType !== "teacher") {
+      const mockStu = mockStudents.find(s => 
+        s.id.toLowerCase() === cleanId.toLowerCase() ||
+        (cleanIdAlphaNum && s.id.replace(/[^a-zA-Z0-9]/g, '').toLowerCase() === cleanIdAlphaNum) ||
+        (cleanName && s.name.toLowerCase().trim() === cleanName)
+      );
+      if (mockStu) {
+        return {
+          member: mockStu,
+          type: "student" as const,
+          classNameStr: `${mockStu.class} - ${mockStu.section || "A"}`,
+          photoUrl: mockStu.avatar || (mockStu as any).photoUrl || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(mockStu.name)}`
+        };
+      }
     }
 
     const mockStf = DEFAULT_STAFF_LIST.find(st => 
@@ -1275,19 +1413,7 @@ export default function QRScanner({
       };
     }
 
-    const validMockTeachers = mockTeachers.filter(t => 
-      t.id !== '23-084' && 
-      t.id !== '23-052' && 
-      t.id !== '20-121' && 
-      t.id !== '104-24' && 
-      (t.id || '').replace(/[^a-zA-Z0-9]/g, '') !== '23084' &&
-      (t.id || '').replace(/[^a-zA-Z0-9]/g, '') !== '23052' &&
-      (t.id || '').replace(/[^a-zA-Z0-9]/g, '') !== '20121' &&
-      (t.id || '').replace(/[^a-zA-Z0-9]/g, '') !== '10424' &&
-      (t.name || '').toLowerCase().trim() !== 'masuma begum' &&
-      (t.name || '').toLowerCase().trim() !== 'afsana begum'
-    );
-    const mockTch = validMockTeachers.find(t => 
+    const mockTch = mockTeachers.find(t => 
       t.id.toLowerCase() === cleanId.toLowerCase() ||
       (cleanIdAlphaNum && t.id.replace(/[^a-zA-Z0-9]/g, '').toLowerCase() === cleanIdAlphaNum) ||
       (cleanName && t.name.toLowerCase().trim() === cleanName)
@@ -1400,13 +1526,11 @@ export default function QRScanner({
 
       if (!matchResult) {
         // Asynchronous database & cache fallback lookup
-        matchResult = await fallbackLookupDatabase(parsedId, payloadName, payloadClass);
+        matchResult = await fallbackLookupDatabase(parsedId, payloadName, payloadClass, targetRole, parsedType);
       }
 
-      // D. Self-Healing Resolution for ID card QR scans:
-      // If the QR code payload contains verified student info (from school-generated ID card),
-      // auto-register the student into the database and accept attendance immediately (only in student/all mode)!
-      if (targetRole !== "teacher" && !matchResult && (payloadName || (parsedId && parsedId.length >= 2))) {
+      // D. Self-Healing Resolution for ID card QR scans (only in student/all mode and NOT teacher cards):
+      if (targetRole !== "teacher" && parsedType !== "teacher" && !matchResult && (payloadName || (parsedId && parsedId.length >= 2))) {
         if (payloadName) {
           const autoStudent: Student = {
             id: parsedId || `STU-${Date.now().toString().slice(-6)}`,
@@ -1441,11 +1565,32 @@ export default function QRScanner({
       }
 
       if (!matchResult) {
+        if (targetRole === "teacher" && (parsedType === "student" || Boolean(payloadClass))) {
+          playBeep("error");
+          speakVoice("Student QR detected. Teacher mode active.");
+          setStatusMessage({
+            text: `⚠️ Student ID detected (${payloadName || parsedId})! Scanner is in "Teachers Only" mode. Attendance NOT marked.`,
+            type: "warning"
+          });
+          setScannedMember({
+            name: payloadName || parsedId || "Student Card",
+            classOrSubject: payloadClass || "Student",
+            status: "ROLE_MISMATCH",
+            mode: scannerMode,
+            photo: `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(payloadName || parsedId || 'ST')}`,
+            mismatchMessage: `STUDENT ID DETECTED: Scanner is in Teachers Only mode. Switch to Students mode to mark students.`,
+            serverVerified: false
+          });
+          await new Promise(r => setTimeout(r, 1200));
+          setScannedMember(null);
+          return;
+        }
+
         playBeep("error");
-        speakVoice("ID not found in database");
+        speakVoice(targetRole === "teacher" ? "Teacher ID not found" : "ID not found in database");
         setScannedMember({
           name: payloadName || parsedId || "Unknown Member",
-          classOrSubject: "Unknown Record",
+          classOrSubject: targetRole === "teacher" ? "Unknown Teacher" : "Unknown Record",
           status: "NOT_FOUND",
           mode: scannerMode,
           photo: `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(payloadName || parsedId || 'ID')}`,
@@ -1457,6 +1602,7 @@ export default function QRScanner({
       }
 
       const { member, type: resolvedType, classNameStr, photoUrl } = matchResult;
+      const cooldownKey = `${resolvedType}:${member.id}`;
 
       // STRICT ROLE CATEGORY ENFORCEMENT:
       // If Student mode is active, reject teachers/staff immediately!
@@ -1476,13 +1622,13 @@ export default function QRScanner({
           mismatchMessage: `TEACHER ID DETECTED: Scanner is in Students Only mode. Switch to Teachers mode to mark faculty.`,
           serverVerified: false
         });
-        cooldownsRef.current[member.id] = Date.now() + 3000;
+        cooldownsRef.current[cooldownKey] = Date.now() + 3000;
         await new Promise(r => setTimeout(r, 1200));
         setScannedMember(null);
         return;
       }
 
-      // If Teacher mode is active, reject students immediately!
+      // If Teacher mode is active, reject non-teachers immediately!
       if (targetRole === "teacher" && resolvedType !== "teacher") {
         playBeep("error");
         speakVoice("Student QR detected. Teacher mode active.");
@@ -1499,7 +1645,7 @@ export default function QRScanner({
           mismatchMessage: `STUDENT ID DETECTED: Scanner is in Teachers Only mode. Switch to Students mode to mark students.`,
           serverVerified: false
         });
-        cooldownsRef.current[member.id] = Date.now() + 3000;
+        cooldownsRef.current[cooldownKey] = Date.now() + 3000;
         await new Promise(r => setTimeout(r, 1200));
         setScannedMember(null);
         return;
@@ -1522,14 +1668,14 @@ export default function QRScanner({
           mismatchMessage: `CLASS MISMATCH: ${(member as any).class} ≠ ${selectedClass}`,
           serverVerified: false
         });
-        cooldownsRef.current[member.id] = Date.now() + 3000;
+        cooldownsRef.current[cooldownKey] = Date.now() + 3000;
         await new Promise(r => setTimeout(r, 1200));
         setScannedMember(null);
         return;
       }
 
       // Skip re-processing if this member was just marked in this physical scan
-      if (cooldownsRef.current[member.id] && Date.now() < cooldownsRef.current[member.id]) {
+      if (cooldownsRef.current[cooldownKey] && Date.now() < cooldownsRef.current[cooldownKey]) {
         return;
       }
 
@@ -1551,7 +1697,7 @@ export default function QRScanner({
             photo: photoUrl,
             serverVerified: true
           });
-          cooldownsRef.current[member.id] = Date.now() + 3000;
+          cooldownsRef.current[cooldownKey] = Date.now() + 3000;
           await new Promise(r => setTimeout(r, 800));
           setScannedMember(null);
           return;
@@ -1621,7 +1767,7 @@ export default function QRScanner({
           console.warn("Attendance background sync warning:", err);
         });
 
-        cooldownsRef.current[member.id] = Date.now() + 3500;
+        cooldownsRef.current[cooldownKey] = Date.now() + 3500;
 
         // 5. Fast 750ms turnaround so the next student in line can be scanned immediately
         await new Promise(r => setTimeout(r, 750));
@@ -1641,7 +1787,7 @@ export default function QRScanner({
             photo: photoUrl,
             serverVerified: true
           });
-          cooldownsRef.current[member.id] = Date.now() + 3000;
+          cooldownsRef.current[cooldownKey] = Date.now() + 3000;
           await new Promise(r => setTimeout(r, 800));
           setScannedMember(null);
           return;
@@ -1715,7 +1861,7 @@ export default function QRScanner({
           console.warn("Attendance checkout sync warning:", err);
         });
 
-        cooldownsRef.current[member.id] = Date.now() + 3500;
+        cooldownsRef.current[cooldownKey] = Date.now() + 3500;
 
         await new Promise(r => setTimeout(r, 750));
         setScannedMember(null);

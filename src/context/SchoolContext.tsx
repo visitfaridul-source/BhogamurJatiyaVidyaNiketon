@@ -413,22 +413,9 @@ export function SchoolProvider({ children }: { children: ReactNode }) {
       unsubTeachers = onSnapshot(collection(db, 'teachers'), (snapshot) => {
         const data: Teacher[] = [];
         snapshot.forEach(doc => {
-          const docData = doc.data() as Teacher;
-          const cleanDocId = (doc.id || '').replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
-          const cleanDocName = (docData.name || '').toLowerCase().trim();
-          // Filter out students who might have been mistakenly saved or matched as teachers
-          if (
-            doc.id === '23-084' || 
-            doc.id === '23-052' || 
-            doc.id === '20-121' || 
-            doc.id === '104-24' || 
-            cleanDocId === '23084' || 
-            cleanDocId === '23052' || 
-            cleanDocId === '20121' || 
-            cleanDocId === '10424' || 
-            cleanDocName === 'masuma begum' || 
-            cleanDocName === 'afsana begum'
-          ) {
+          const docData = doc.data() as Teacher & { class?: string };
+          // Only ignore documents that were clearly misfiled Student records (have class & no teacher subject)
+          if (docData.class && !docData.subject) {
             return;
           }
           data.push({ id: doc.id, ...docData } as Teacher);
