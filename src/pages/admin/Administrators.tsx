@@ -54,7 +54,7 @@ export interface AdministratorMember {
 export const DEFAULT_ADMINISTRATORS: AdministratorMember[] = [
   {
     id: 'ADM-EXEC-01',
-    name: 'DR. S. K. SHARMA',
+    name: 'MUBARAK HUSSAIN',
     designation: 'Principal & Director',
     gender: 'Male',
     phone: '+91 94350-00101',
@@ -66,7 +66,7 @@ export const DEFAULT_ADMINISTRATORS: AdministratorMember[] = [
     responsibilities: 'Overall institutional administration, academic leadership, board governance, and faculty development.',
     bio: 'Dedicated educator and leader with over 25 years of service in holistic education and academic excellence.',
     status: 'Active',
-    avatar: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&q=80&w=400',
+    avatar: '',
     isPrimarySignatory: true
   },
   {
@@ -384,7 +384,7 @@ export default function Administrators() {
         responsibilities: formData.responsibilities || '',
         bio: formData.bio || '',
         status: formData.status || 'Active',
-        avatar: formData.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${adminId}`,
+        avatar: formData.avatar || '',
         isPrimarySignatory: !!formData.isPrimarySignatory
       };
 

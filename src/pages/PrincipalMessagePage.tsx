@@ -127,7 +127,11 @@ export default function PrincipalMessagePage() {
 
                 <div className="mt-12 flex items-center justify-between border-t border-slate-100 pt-8">
                   <div>
-                    <h3 className="text-2xl font-bold text-slate-900 font-tiro mb-1">{settings.principalName || "Dr. S. K. Sharma"}</h3>
+                    <h3 className="text-2xl font-bold text-slate-900 font-tiro mb-1">
+                      {!settings.principalName || settings.principalName.trim().toLowerCase() === 'dr. s. k. sharma'
+                        ? 'Mubarak Hussain'
+                        : settings.principalName}
+                    </h3>
                     <p className="text-blue-600 font-semibold tracking-wide text-sm uppercase">{settings.principalTitle || "Principal"}</p>
                     <p className="text-slate-500 text-sm mt-1">{settings.schoolName}</p>
                   </div>

@@ -788,7 +788,7 @@ export default function Settings() {
                             name="principalHeroName"
                             value={formData.principalHeroName || ''}
                             onChange={handleChange}
-                            placeholder="e.g. Dr. S. K. Sharma"
+                            placeholder="e.g. Mubarak Hussain"
                             className="w-full bg-white border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-400/20"
                           />
                         </div>
@@ -1278,7 +1278,7 @@ export default function Settings() {
                       name="principalName"
                       value={formData.principalName || ''}
                       onChange={handleChange}
-                      placeholder="e.g. Dr. S. K. Sharma"
+                      placeholder="e.g. Mubarak Hussain"
                       className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm text-slate-800 font-medium focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
                     />
                  </div>

@@ -246,7 +246,7 @@ const defaultSettings: WebsiteSettings = {
   staffMembers: [
     {
       id: "edu-1",
-      name: "Dr. S. K. Sharma",
+      name: "Mubarak Hussain",
       role: "Principal & Director",
       bio: "An outstanding educator with over 20 years of experience in leading and organizing educational systems to cultivate academic and moral success.",
       imageUrl: "",
@@ -412,9 +412,9 @@ const defaultSettings: WebsiteSettings = {
   aboutText: "য’ত সপোনৰ আৰম্ভণি হয় আৰু ভৱিষ্যত উজলি উঠে।",
   galleryImages: [],
   principalImageUrl: undefined,
-  principalName: "Dr. S. K. Sharma",
+  principalName: "Mubarak Hussain",
   principalHeroImage: undefined,
-  principalHeroName: "Dr. S. K. Sharma",
+  principalHeroName: "Mubarak Hussain",
   vicePrincipalHeroImage: undefined,
   vicePrincipalHeroName: "Pranjal Dutta",
   principalTitle: "Principal",
@@ -604,6 +604,13 @@ const loadInitialSettings = (): WebsiteSettings => {
           (hydrated as any)[key] = key === 'logoUrl' ? null : undefined;
         }
       }
+    }
+
+    if (!hydrated.principalName || hydrated.principalName.trim().toLowerCase() === 'dr. s. k. sharma') {
+      hydrated.principalName = 'Mubarak Hussain';
+    }
+    if (!hydrated.principalHeroName || hydrated.principalHeroName.trim().toLowerCase() === 'dr. s. k. sharma') {
+      hydrated.principalHeroName = 'Mubarak Hussain';
     }
 
     return hydrated;
@@ -805,6 +812,13 @@ export const WebsiteProvider = ({ children }: { children: ReactNode }) => {
             !parsed.schoolName
         ) {
             parsed.schoolName = "Bhogamur Jatiya Vidya Niketon";
+        }
+
+        if (!parsed.principalName || String(parsed.principalName).trim().toLowerCase() === 'dr. s. k. sharma') {
+            parsed.principalName = "Mubarak Hussain";
+        }
+        if (!parsed.principalHeroName || String(parsed.principalHeroName).trim().toLowerCase() === 'dr. s. k. sharma') {
+            parsed.principalHeroName = "Mubarak Hussain";
         }
 
         const mergedSettings: WebsiteSettings = { ...defaultSettings, ...parsed };
