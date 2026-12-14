@@ -2266,15 +2266,15 @@ export default function Attendance() {
   };
 
   return (
-    <div className="space-y-6 animate-fade-in">
-      <div className="flex flex-col sm:flex-row justify-end items-start sm:items-center gap-4">
-        <div className="flex flex-wrap gap-3">
+    <div className="flex flex-col gap-3 sm:gap-6 animate-fade-in">
+      <div className="order-2 sm:order-1 flex flex-col sm:flex-row justify-end items-stretch sm:items-center gap-2 sm:gap-4 bg-gradient-to-br from-slate-950 via-indigo-950 to-violet-950 sm:bg-none p-2.5 sm:p-0 rounded-2xl sm:rounded-none border border-indigo-500/30 sm:border-0 shadow-md sm:shadow-none">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-1.5 sm:gap-3 w-full sm:w-auto">
           <Link
             to="/admin/whatsapp-messages"
-            className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 rounded-xl text-sm font-semibold transition-all shadow-sm cursor-pointer"
+            className="flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 bg-gradient-to-r from-emerald-500 to-teal-600 sm:bg-none sm:bg-emerald-600 hover:bg-emerald-500 text-white px-2.5 sm:px-4 min-h-[40px] sm:min-h-0 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold sm:font-semibold transition-all shadow-sm cursor-pointer"
           >
-            <MessageSquare className="w-4 h-4" />
-            <span>WhatsApp SMS</span>
+            <MessageSquare className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+            <span className="truncate">WhatsApp SMS</span>
           </Link>
           <button
             onClick={() => {
@@ -2287,34 +2287,36 @@ export default function Attendance() {
               setRegisterTargetType(memberType === "Teacher" ? "Teacher" : "Student");
               setIsMonthlyModalOpen(true);
             }}
-            className="flex items-center gap-2 bg-emerald-50 border border-emerald-200 text-emerald-700 px-4 py-2 rounded-xl text-sm font-semibold hover:bg-emerald-100 transition-colors shadow-sm cursor-pointer"
+            className="flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 bg-gradient-to-r from-cyan-500 to-teal-500 sm:bg-none sm:bg-emerald-50 border border-cyan-300/40 sm:border-emerald-200 text-white sm:text-emerald-700 px-2.5 sm:px-4 min-h-[40px] sm:min-h-0 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold sm:font-semibold hover:bg-emerald-100 transition-colors shadow-sm cursor-pointer"
           >
-            <CalendarIcon className="w-4 h-4" />
-            <span>Monthly Register</span>
+            <CalendarIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+            <span className="truncate">Monthly Register</span>
           </button>
           <button
             onClick={printClassList}
-            className="flex items-center gap-2 bg-indigo-50 border border-indigo-200 text-indigo-700 px-4 py-2 rounded-xl text-sm font-semibold hover:bg-indigo-100 transition-colors shadow-sm cursor-pointer"
+            className="flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 bg-white/10 sm:bg-indigo-50 border border-white/20 sm:border-indigo-200 text-white sm:text-indigo-700 px-2.5 sm:px-4 min-h-[40px] sm:min-h-0 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold sm:font-semibold hover:bg-white/20 sm:hover:bg-indigo-100 transition-colors shadow-sm cursor-pointer"
           >
-            <Printer className="w-4 h-4" />
+            <Printer className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 text-cyan-300 sm:text-indigo-700" />
+            <span className="sm:hidden">Print List</span>
             <span className="hidden sm:inline">Print Blank List</span>
           </button>
           <button
             onClick={exportAttendanceDetails}
-            className="flex items-center gap-2 bg-white border border-slate-200 text-slate-700 px-4 py-2 rounded-xl text-sm font-semibold hover:bg-slate-50 transition-colors shadow-sm cursor-pointer"
+            className="flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 bg-white/10 sm:bg-white border border-white/20 sm:border-slate-200 text-white sm:text-slate-700 px-2.5 sm:px-4 min-h-[40px] sm:min-h-0 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold sm:font-semibold hover:bg-white/20 sm:hover:bg-slate-50 transition-colors shadow-sm cursor-pointer"
           >
-            <FileSpreadsheet className="w-4 h-4" />
+            <FileSpreadsheet className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 text-emerald-300 sm:text-slate-700" />
+            <span className="sm:hidden">Export CSV</span>
             <span className="hidden sm:inline">Export Report</span>
           </button>
           <button
             onClick={() => setIsTimeManagerModalOpen(true)}
-            className="flex items-center gap-2 bg-gradient-to-r from-indigo-600 via-indigo-700 to-purple-700 hover:from-indigo-700 hover:to-purple-800 text-white px-4 py-2 rounded-xl text-sm font-bold transition-all shadow-md shadow-indigo-600/25 cursor-pointer ring-2 ring-indigo-400/30 group"
+            className="flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 bg-gradient-to-r from-indigo-500 via-violet-600 to-fuchsia-600 sm:from-indigo-600 sm:via-indigo-700 sm:to-purple-700 hover:from-indigo-700 hover:to-purple-800 text-white px-2.5 sm:px-4 min-h-[40px] sm:min-h-0 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold transition-all shadow-md shadow-indigo-600/25 cursor-pointer ring-1 sm:ring-2 ring-cyan-400/40 sm:ring-indigo-400/30 group"
             title="Configure Attendance Timing, School Closing Hours (e.g. 4:00 or 4:30 PM), Exam Sessions, Morning/Evening Shifts"
           >
-            <Clock className="w-4 h-4 text-indigo-200 animate-pulse group-hover:rotate-12 transition-transform" />
-            <span>Time Management</span>
+            <Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-cyan-200 sm:text-indigo-200 group-hover:rotate-12 transition-transform shrink-0" />
+            <span className="truncate">Time Management</span>
             {timingConfig.isExamMode ? (
-              <span className="px-1.5 py-0.5 text-[9px] font-extrabold uppercase bg-amber-400 text-amber-950 rounded-md shadow-xs">
+              <span className="hidden sm:inline px-1.5 py-0.5 text-[9px] font-extrabold uppercase bg-amber-400 text-amber-950 rounded-md shadow-xs">
                 Exam 4:30 PM
               </span>
             ) : (
@@ -2325,141 +2327,161 @@ export default function Attendance() {
           </button>
           <button
             onClick={() => setIsSeparateListsModalOpen(true)}
-            className="flex items-center gap-2 bg-purple-50 border border-purple-200 text-purple-700 px-4 py-2 rounded-xl text-sm font-semibold hover:bg-purple-100 transition-colors shadow-sm cursor-pointer"
+            className="flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 bg-gradient-to-r from-purple-500 to-pink-600 sm:bg-none sm:bg-purple-50 border border-fuchsia-300/40 sm:border-purple-200 text-white sm:text-purple-700 px-2.5 sm:px-4 min-h-[40px] sm:min-h-0 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold sm:font-semibold hover:bg-purple-100 transition-colors shadow-sm cursor-pointer"
             title="Open separate lists dashboard for Absent, Late, Early Leave & Present"
           >
-            <ListOrdered className="w-4 h-4 text-purple-600" />
-            <span>Separate Lists</span>
+            <ListOrdered className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-white sm:text-purple-600 shrink-0" />
+            <span className="truncate">Separate Lists</span>
           </button>
-          {/* Absent Pill: PDF & CSV */}
-          <div className="inline-flex items-stretch rounded-xl border border-rose-200 bg-rose-50 shadow-2xs hover:border-rose-300 transition-all overflow-hidden">
-            <button
-              type="button"
-              onClick={() => exportSpecificListPDF("Absent")}
-              disabled={isGeneratingPdf}
-              className="flex items-center gap-1.5 text-rose-700 pl-3.5 pr-2 py-2 text-sm font-semibold hover:bg-rose-100/90 transition-colors cursor-pointer disabled:opacity-50"
-              title="Download Absent List as PDF (.pdf)"
-            >
-              <UserX className="w-4 h-4 text-rose-600 shrink-0" />
-              <span>Absent ({currentLevelStats.absent})</span>
-              <span className="inline-flex items-center gap-0.5 text-[10px] font-extrabold uppercase tracking-wide bg-rose-200/90 text-rose-900 px-1.5 py-0.5 rounded shadow-2xs">
-                <FileText className="w-3 h-3" /> PDF
-              </span>
-            </button>
-            <span className="w-px bg-rose-200 self-stretch my-1" />
-            <button
-              type="button"
-              onClick={() => exportSpecificList("Absent")}
-              className="flex items-center gap-1 text-rose-700 px-2.5 py-2 text-xs font-bold hover:bg-rose-100/90 transition-colors cursor-pointer"
-              title="Download Absent List as CSV (.csv)"
-            >
-              <FileSpreadsheet className="w-3.5 h-3.5 text-rose-600" />
-              <span>CSV</span>
-            </button>
-          </div>
 
-          {/* Late Pill: PDF & CSV */}
-          <div className="inline-flex items-stretch rounded-xl border border-amber-200 bg-amber-50 shadow-2xs hover:border-amber-300 transition-all overflow-hidden">
-            <button
-              type="button"
-              onClick={() => exportSpecificListPDF("Late")}
-              disabled={isGeneratingPdf}
-              className="flex items-center gap-1.5 text-amber-700 pl-3.5 pr-2 py-2 text-sm font-semibold hover:bg-amber-100/90 transition-colors cursor-pointer disabled:opacity-50"
-              title="Download Late Arrivals List as PDF (.pdf)"
-            >
-              <Clock className="w-4 h-4 text-amber-600 shrink-0" />
-              <span>Late ({currentLevelStats.late})</span>
-              <span className="inline-flex items-center gap-0.5 text-[10px] font-extrabold uppercase tracking-wide bg-amber-200/90 text-amber-900 px-1.5 py-0.5 rounded shadow-2xs">
-                <FileText className="w-3 h-3" /> PDF
-              </span>
-            </button>
-            <span className="w-px bg-amber-200 self-stretch my-1" />
-            <button
-              type="button"
-              onClick={() => exportSpecificList("Late")}
-              className="flex items-center gap-1 text-amber-700 px-2.5 py-2 text-xs font-bold hover:bg-amber-100/90 transition-colors cursor-pointer"
-              title="Download Late Arrivals List as CSV (.csv)"
-            >
-              <FileSpreadsheet className="w-3.5 h-3.5 text-amber-600" />
-              <span>CSV</span>
-            </button>
-          </div>
+          {/* Compact 3-Split PDF/CSV Status Downloads on Mobile */}
+          <div className="col-span-2 grid grid-cols-1 sm:contents gap-1.5">
+            {/* Absent Pill: PDF & CSV */}
+            <div className="inline-flex items-stretch justify-between rounded-xl border border-rose-400/40 sm:border-rose-200 bg-rose-500/20 sm:bg-rose-50 shadow-2xs hover:border-rose-300 transition-all overflow-hidden">
+              <button
+                type="button"
+                onClick={() => exportSpecificListPDF("Absent")}
+                disabled={isGeneratingPdf}
+                className="flex-1 flex items-center gap-1.5 text-rose-100 sm:text-rose-700 pl-3 pr-2 py-2 text-xs sm:text-sm font-semibold hover:bg-rose-500/30 sm:hover:bg-rose-100/90 transition-colors cursor-pointer disabled:opacity-50"
+                title="Download Absent List as PDF (.pdf)"
+              >
+                <UserX className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-rose-300 sm:text-rose-600 shrink-0" />
+                <span className="tabular-nums">Absent ({currentLevelStats.absent})</span>
+                <span className="inline-flex items-center gap-0.5 text-[10px] font-extrabold uppercase tracking-wide bg-rose-500 sm:bg-rose-200/90 text-white sm:text-rose-900 px-1.5 py-0.5 rounded shadow-2xs ml-auto sm:ml-0">
+                  <FileText className="w-3 h-3" /> PDF
+                </span>
+              </button>
+              <span className="w-px bg-rose-400/30 sm:bg-rose-200 self-stretch my-1" />
+              <button
+                type="button"
+                onClick={() => exportSpecificList("Absent")}
+                className="flex items-center gap-1 text-rose-100 sm:text-rose-700 px-3 sm:px-2.5 py-2 text-xs font-bold hover:bg-rose-500/30 sm:hover:bg-rose-100/90 transition-colors cursor-pointer"
+                title="Download Absent List as CSV (.csv)"
+              >
+                <FileSpreadsheet className="w-3.5 h-3.5 text-rose-300 sm:text-rose-600" />
+                <span>CSV</span>
+              </button>
+            </div>
 
-          {/* Early Leave Pill: PDF & CSV */}
-          <div className="inline-flex items-stretch rounded-xl border border-purple-200 bg-purple-50 shadow-2xs hover:border-purple-300 transition-all overflow-hidden">
-            <button
-              type="button"
-              onClick={() => exportSpecificListPDF("Early Leave")}
-              disabled={isGeneratingPdf}
-              className="flex items-center gap-1.5 text-purple-700 pl-3.5 pr-2 py-2 text-sm font-semibold hover:bg-purple-100/90 transition-colors cursor-pointer disabled:opacity-50"
-              title="Download Early Leave List as PDF (.pdf)"
-            >
-              <Clock className="w-4 h-4 text-purple-600 shrink-0" />
-              <span>Early Leave ({currentLevelStats.earlyLeave})</span>
-              <span className="inline-flex items-center gap-0.5 text-[10px] font-extrabold uppercase tracking-wide bg-purple-200/90 text-purple-900 px-1.5 py-0.5 rounded shadow-2xs">
-                <FileText className="w-3 h-3" /> PDF
-              </span>
-            </button>
-            <span className="w-px bg-purple-200 self-stretch my-1" />
-            <button
-              type="button"
-              onClick={() => exportSpecificList("Early Leave")}
-              className="flex items-center gap-1 text-purple-700 px-2.5 py-2 text-xs font-bold hover:bg-purple-100/90 transition-colors cursor-pointer"
-              title="Download Early Leave List as CSV (.csv)"
-            >
-              <FileSpreadsheet className="w-3.5 h-3.5 text-purple-600" />
-              <span>CSV</span>
-            </button>
+            {/* Late Pill: PDF & CSV */}
+            <div className="inline-flex items-stretch justify-between rounded-xl border border-amber-400/40 sm:border-amber-200 bg-amber-500/20 sm:bg-amber-50 shadow-2xs hover:border-amber-300 transition-all overflow-hidden">
+              <button
+                type="button"
+                onClick={() => exportSpecificListPDF("Late")}
+                disabled={isGeneratingPdf}
+                className="flex-1 flex items-center gap-1.5 text-amber-100 sm:text-amber-700 pl-3 pr-2 py-2 text-xs sm:text-sm font-semibold hover:bg-amber-500/30 sm:hover:bg-amber-100/90 transition-colors cursor-pointer disabled:opacity-50"
+                title="Download Late Arrivals List as PDF (.pdf)"
+              >
+                <Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-300 sm:text-amber-600 shrink-0" />
+                <span className="tabular-nums">Late ({currentLevelStats.late})</span>
+                <span className="inline-flex items-center gap-0.5 text-[10px] font-extrabold uppercase tracking-wide bg-amber-500 sm:bg-amber-200/90 text-white sm:text-amber-900 px-1.5 py-0.5 rounded shadow-2xs ml-auto sm:ml-0">
+                  <FileText className="w-3 h-3" /> PDF
+                </span>
+              </button>
+              <span className="w-px bg-amber-400/30 sm:bg-amber-200 self-stretch my-1" />
+              <button
+                type="button"
+                onClick={() => exportSpecificList("Late")}
+                className="flex items-center gap-1 text-amber-100 sm:text-amber-700 px-3 sm:px-2.5 py-2 text-xs font-bold hover:bg-amber-500/30 sm:hover:bg-amber-100/90 transition-colors cursor-pointer"
+                title="Download Late Arrivals List as CSV (.csv)"
+              >
+                <FileSpreadsheet className="w-3.5 h-3.5 text-amber-300 sm:text-amber-600" />
+                <span>CSV</span>
+              </button>
+            </div>
+
+            {/* Early Leave Pill: PDF & CSV */}
+            <div className="inline-flex items-stretch justify-between rounded-xl border border-purple-400/40 sm:border-purple-200 bg-purple-500/20 sm:bg-purple-50 shadow-2xs hover:border-purple-300 transition-all overflow-hidden">
+              <button
+                type="button"
+                onClick={() => exportSpecificListPDF("Early Leave")}
+                disabled={isGeneratingPdf}
+                className="flex-1 flex items-center gap-1.5 text-purple-100 sm:text-purple-700 pl-3 pr-2 py-2 text-xs sm:text-sm font-semibold hover:bg-purple-500/30 sm:hover:bg-purple-100/90 transition-colors cursor-pointer disabled:opacity-50"
+                title="Download Early Leave List as PDF (.pdf)"
+              >
+                <Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-purple-300 sm:text-purple-600 shrink-0" />
+                <span className="tabular-nums">Early Leave ({currentLevelStats.earlyLeave})</span>
+                <span className="inline-flex items-center gap-0.5 text-[10px] font-extrabold uppercase tracking-wide bg-purple-500 sm:bg-purple-200/90 text-white sm:text-purple-900 px-1.5 py-0.5 rounded shadow-2xs ml-auto sm:ml-0">
+                  <FileText className="w-3 h-3" /> PDF
+                </span>
+              </button>
+              <span className="w-px bg-purple-400/30 sm:bg-purple-200 self-stretch my-1" />
+              <button
+                type="button"
+                onClick={() => exportSpecificList("Early Leave")}
+                className="flex items-center gap-1 text-purple-100 sm:text-purple-700 px-3 sm:px-2.5 py-2 text-xs font-bold hover:bg-purple-500/30 sm:hover:bg-purple-100/90 transition-colors cursor-pointer"
+                title="Download Early Leave List as CSV (.csv)"
+              >
+                <FileSpreadsheet className="w-3.5 h-3.5 text-purple-300 sm:text-purple-600" />
+                <span>CSV</span>
+              </button>
+            </div>
           </div>
         </div>
       </div>
 
-      {/* Tabs */}
-      <div className="flex gap-2 bg-white p-1.5 rounded-2xl border border-slate-200 w-full sm:w-fit overflow-x-auto shadow-sm">
+      {/* Tabs — Always at the VERY TOP on Mobile (order-1 sm:order-2), Economical Colorful Grid on Mobile */}
+      <div className="order-1 sm:order-2 grid grid-cols-2 sm:flex sm:flex-wrap lg:flex-nowrap gap-1.5 sm:gap-2 bg-gradient-to-br from-slate-950 via-indigo-950 to-violet-950 sm:bg-none sm:bg-white p-2 sm:p-1.5 rounded-2xl border border-indigo-500/40 sm:border-slate-200 w-full sm:w-fit shadow-lg shadow-indigo-950/20 sm:shadow-sm relative overflow-hidden">
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-cyan-400 via-fuchsia-500 to-emerald-400 sm:hidden" />
         <TabButton
           active={activeTab === "overview"}
           onClick={() => setActiveTab("overview")}
           icon={ListOrdered}
           label="Overview"
+          activeGradient="from-cyan-500 to-blue-600"
         />
-        <div className="flex items-stretch bg-white rounded-xl">
+        <div className={cn(
+          "flex items-stretch rounded-xl sm:bg-white",
+          activeTab === "qr" && settings.enableQrAttendance !== false
+            ? "col-span-2 sm:col-span-1 flex-wrap sm:flex-nowrap gap-1 bg-white/10 sm:bg-white p-1 sm:p-0"
+            : ""
+        )}>
           <TabButton
             active={activeTab === "qr"}
             onClick={() => setActiveTab("qr")}
             icon={QrCode}
             label="QR Scanner"
             disabled={settings.enableQrAttendance === false}
+            activeGradient="from-indigo-500 to-violet-600"
+            className={activeTab === "qr" && settings.enableQrAttendance !== false ? "flex-1 sm:flex-none" : "w-full sm:w-auto"}
           />
           {activeTab === "qr" && settings.enableQrAttendance !== false && (
-            <div className="flex items-center gap-1 border-l border-slate-100 pl-1 py-1 mr-1">
+            <div className="flex items-center gap-1 sm:border-l border-white/15 sm:border-slate-100 sm:pl-1 py-0.5 sm:py-1 sm:mr-1">
               <div className="relative">
                 <select 
-                  className="bg-slate-50 border hover:bg-slate-100 border-slate-200 text-[11px] font-bold tracking-tight text-slate-700 py-1.5 pl-2.5 pr-6 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer appearance-none transition-colors"
+                  className="bg-slate-900 sm:bg-slate-50 border border-indigo-400/40 sm:border-slate-200 hover:bg-slate-800 sm:hover:bg-slate-100 text-[11px] font-bold tracking-tight text-white sm:text-slate-700 py-1.5 pl-2.5 pr-6 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer appearance-none transition-colors"
                   value={memberType}
                   onChange={(e) => setMemberType(e.target.value as any)}
                   title="QR Scanner Role Target"
                 >
-                  <option value="Student">Students (छात्र)</option>
-                  <option value="Teacher">Teachers (शिक्षक)</option>
+                  <option value="Student" className="bg-slate-900 text-white sm:bg-white sm:text-slate-800">Students (छात्र)</option>
+                  <option value="Teacher" className="bg-slate-900 text-white sm:bg-white sm:text-slate-800">Teachers (शिक्षक)</option>
                 </select>
-                <ChevronDown className="w-3 h-3 text-slate-400 absolute right-1.5 top-2 pointer-events-none" />
+                <ChevronDown className="w-3 h-3 text-cyan-300 sm:text-slate-400 absolute right-1.5 top-2 pointer-events-none" />
               </div>
             </div>
           )}
         </div>
-        <div className="flex items-stretch bg-white rounded-xl">
+        <div className={cn(
+          "flex items-stretch rounded-xl sm:bg-white",
+          activeTab === "face" && settings.enableFaceAttendance !== false
+            ? "col-span-2 sm:col-span-1 flex-wrap sm:flex-nowrap gap-1 bg-white/10 sm:bg-white p-1 sm:p-0"
+            : ""
+        )}>
           <TabButton
             active={activeTab === "face"}
             onClick={() => setActiveTab("face")}
             icon={ScanFace}
             label="Face Recognition"
             disabled={settings.enableFaceAttendance === false}
+            activeGradient="from-fuchsia-500 to-purple-600"
+            className={activeTab === "face" && settings.enableFaceAttendance !== false ? "flex-1 sm:flex-none" : "w-full sm:w-auto"}
           />
           {activeTab === "face" && settings.enableFaceAttendance !== false && (
-            <div className="flex items-center gap-1 border-l border-slate-100 pl-1 py-1 mr-1">
+            <div className="flex items-center gap-1 sm:border-l border-white/15 sm:border-slate-100 sm:pl-1 py-0.5 sm:py-1 sm:mr-1">
               <div className="relative">
                 <select 
-                  className="bg-slate-50 border hover:bg-slate-100 border-slate-200 text-[11px] font-bold tracking-tight text-slate-700 py-1.5 pl-2.5 pr-6 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer appearance-none transition-colors"
+                  className="bg-slate-900 sm:bg-slate-50 border border-fuchsia-400/40 sm:border-slate-200 hover:bg-slate-800 sm:hover:bg-slate-100 text-[11px] font-bold tracking-tight text-white sm:text-slate-700 py-1.5 pl-2.5 pr-6 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer appearance-none transition-colors"
                   value={faceScannerFilterType}
                   onChange={(e) => {
                     setFaceScannerFilterType(e.target.value as any);
@@ -2467,23 +2489,23 @@ export default function Attendance() {
                   }}
                   title="Dictionary Filter Type"
                 >
-                  <option value="All">All Profiles</option>
-                  <option value="Student">Students Only</option>
-                  <option value="Teacher">Staff Only</option>
+                  <option value="All" className="bg-slate-900 text-white sm:bg-white sm:text-slate-800">All Profiles</option>
+                  <option value="Student" className="bg-slate-900 text-white sm:bg-white sm:text-slate-800">Students Only</option>
+                  <option value="Teacher" className="bg-slate-900 text-white sm:bg-white sm:text-slate-800">Staff Only</option>
                 </select>
-                <ChevronDown className="w-3 h-3 text-slate-400 absolute right-1.5 top-2 pointer-events-none" />
+                <ChevronDown className="w-3 h-3 text-fuchsia-300 sm:text-slate-400 absolute right-1.5 top-2 pointer-events-none" />
               </div>
               {faceScannerFilterType === "Student" && (
                 <div className="relative">
                   <select 
-                    className="bg-slate-50 border hover:bg-slate-100 border-slate-200 text-[11px] font-bold tracking-tight text-slate-700 py-1.5 pl-2.5 pr-6 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer max-w-[100px] appearance-none transition-colors"
+                    className="bg-slate-900 sm:bg-slate-50 border border-fuchsia-400/40 sm:border-slate-200 hover:bg-slate-800 sm:hover:bg-slate-100 text-[11px] font-bold tracking-tight text-white sm:text-slate-700 py-1.5 pl-2.5 pr-6 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer max-w-[100px] appearance-none transition-colors"
                     value={faceScannerFilterClass}
                     onChange={(e) => setFaceScannerFilterClass(e.target.value)}
                     title="Dictionary Class Filter"
                   >
-                    {classes.map(c => <option key={c} value={c}>{c}</option>)}
+                    {classes.map(c => <option key={c} value={c} className="bg-slate-900 text-white sm:bg-white sm:text-slate-800">{c}</option>)}
                   </select>
-                  <ChevronDown className="w-3 h-3 text-slate-400 absolute right-1.5 top-2 pointer-events-none" />
+                  <ChevronDown className="w-3 h-3 text-fuchsia-300 sm:text-slate-400 absolute right-1.5 top-2 pointer-events-none" />
                 </div>
               )}
             </div>
@@ -2494,22 +2516,25 @@ export default function Attendance() {
           onClick={() => setActiveTab("absent-manager")}
           icon={UserX}
           label="Live Monitor"
+          activeGradient="from-rose-500 to-orange-500"
         />
         <TabButton
           active={activeTab === "monthly-ledger"}
           onClick={() => setActiveTab("monthly-ledger")}
           icon={CalendarIcon}
           label="Monthly Register Ledger"
+          mobileSpanFull={true}
+          activeGradient="from-emerald-500 to-teal-600"
         />
       </div>
 
       {/* Tab Content */}
-      <div className="mt-6">
+      <div className="order-3 mt-1 sm:mt-6">
         {activeTab === "overview" && (
-          <div className="space-y-8 animate-fade-in">
+          <div className="space-y-4 sm:space-y-8 animate-fade-in">
             {/* Action Notification Banner */}
             {actionNotice && (
-              <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 p-4 rounded-2xl flex items-center justify-between gap-3 shadow-xs animate-fade-in">
+              <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 p-3 sm:p-4 rounded-2xl flex items-center justify-between gap-3 shadow-xs animate-fade-in">
                 <div className="flex items-center gap-2.5">
                   <CheckCircle className="w-5 h-5 text-emerald-600 shrink-0" />
                   <span className="text-xs font-bold">{actionNotice}</span>
@@ -2525,17 +2550,17 @@ export default function Attendance() {
             )}
 
             {/* Active Timing Schedule Futuristic Banner */}
-            <div className="flex flex-wrap items-center justify-between gap-3 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white px-5 py-3.5 rounded-2xl shadow-sm border border-indigo-900/40">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-indigo-500/20 border border-indigo-400/30 flex items-center justify-center shrink-0">
-                  <Clock className="w-5 h-5 text-indigo-300 animate-pulse" />
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white px-3.5 py-3 sm:px-5 sm:py-3.5 rounded-2xl shadow-sm border border-indigo-900/40">
+              <div className="flex items-start sm:items-center gap-2.5 sm:gap-3">
+                <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-cyan-500/30 to-indigo-500/30 border border-cyan-400/30 flex items-center justify-center shrink-0">
+                  <Clock className="w-4 h-4 sm:w-5 sm:h-5 text-cyan-300" />
                 </div>
-                <div>
+                <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-[10px] uppercase font-black tracking-wider text-indigo-300 bg-indigo-900/60 px-2 py-0.5 rounded-md border border-indigo-700/50">
+                    <span className="text-[10px] uppercase font-black tracking-wider text-cyan-300 bg-indigo-900/60 px-2 py-0.5 rounded-md border border-indigo-700/50">
                       Active Timing Schedule
                     </span>
-                    <span className="text-sm font-bold text-white tracking-tight">{timingConfig.activeSessionName}</span>
+                    <span className="text-xs sm:text-sm font-bold text-white tracking-tight">{timingConfig.activeSessionName}</span>
                     {timingConfig.isExamMode && (
                       <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-400/20 text-amber-300 border border-amber-400/30 flex items-center gap-1">
                         <Sparkles className="w-3 h-3 text-amber-300" />
@@ -2543,18 +2568,18 @@ export default function Attendance() {
                       </span>
                     )}
                   </div>
-                  <div className="text-xs text-indigo-200/80 flex flex-wrap gap-x-3 gap-y-1 mt-1 font-mono">
+                  <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-x-3 gap-y-1 text-[11px] sm:text-xs text-indigo-200/85 mt-1.5 sm:mt-1 font-mono tabular-nums">
                     <span>Entry Starts: <strong className="text-white">{formatTime12h(timingConfig.schoolStartTime)}</strong></span>
-                    <span>•</span>
+                    <span className="hidden sm:inline">•</span>
                     <span>Late After: <strong className="text-amber-300">{formatTime12h(timingConfig.lateCutoff)}</strong></span>
-                    <span>•</span>
+                    <span className="hidden sm:inline">•</span>
                     <span>Early Leave Cutoff: <strong className="text-purple-300">{formatTime12h(timingConfig.earlyLeaveCutoff)}</strong></span>
-                    <span>•</span>
+                    <span className="hidden sm:inline">•</span>
                     <span>Official Dismissal: <strong className="text-white">{formatTime12h(timingConfig.closingTime)}</strong></span>
                     {timingConfig.classOverrides.length > 0 && (
                       <>
-                        <span>•</span>
-                        <span className="text-emerald-300 font-sans font-bold">({timingConfig.classOverrides.length} Class Shifts Active)</span>
+                        <span className="hidden sm:inline">•</span>
+                        <span className="col-span-2 sm:col-span-1 text-emerald-300 font-sans font-bold">({timingConfig.classOverrides.length} Class Shifts Active)</span>
                       </>
                     )}
                   </div>
@@ -2564,15 +2589,15 @@ export default function Attendance() {
               <button
                 type="button"
                 onClick={() => setIsTimeManagerModalOpen(true)}
-                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition-all cursor-pointer border border-indigo-400/40 shadow-sm"
+                className="flex items-center justify-center gap-1.5 px-3.5 min-h-[38px] sm:min-h-0 py-1.5 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-600 sm:bg-none sm:bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition-all cursor-pointer border border-cyan-400/40 sm:border-indigo-400/40 shadow-sm shrink-0"
               >
-                <Clock className="w-3.5 h-3.5 text-indigo-200" />
+                <Clock className="w-3.5 h-3.5 text-white sm:text-indigo-200" />
                 <span>Adjust Timings</span>
               </button>
             </div>
 
-            {/* KPI Cards: Present, Absent, Late, Early Leave, Pending */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
+            {/* KPI Cards: Present, Absent, Late, Early Leave, Pending — Colorful Economical 2-col Grid on Mobile, Classic on sm+ */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-4">
               {/* Total Present */}
               <div
                 onClick={() => {
@@ -2580,28 +2605,28 @@ export default function Attendance() {
                   setShowAbsenteesOnly(false);
                 }}
                 className={cn(
-                  "bg-white rounded-3xl p-5 border shadow-xs relative overflow-hidden group hover:border-emerald-300 hover:shadow-md transition-all duration-300 cursor-pointer",
-                  statusFilter === "Present" ? "border-emerald-500 bg-emerald-50/50 ring-2 ring-emerald-500/20 shadow-inner" : "border-slate-200/80"
+                  "rounded-2xl sm:rounded-3xl p-3 sm:p-5 border shadow-sm sm:shadow-xs relative overflow-hidden group hover:border-emerald-300 hover:shadow-md transition-all duration-300 cursor-pointer bg-gradient-to-br from-emerald-600 via-teal-600 to-cyan-600 text-white sm:bg-none sm:bg-white sm:text-slate-800",
+                  statusFilter === "Present" ? "border-emerald-300 ring-2 ring-emerald-400/60 sm:border-emerald-500 sm:bg-emerald-50/50 sm:ring-emerald-500/20 shadow-inner" : "border-emerald-400/40 sm:border-slate-200/80"
                 )}
               >
-                <div className="absolute -right-4 -top-4 w-20 h-20 bg-emerald-50 rounded-full blur-2xl group-hover:bg-emerald-100 transition-colors"></div>
-                <div className="flex items-center justify-between relative z-10">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 bg-emerald-50 rounded-2xl flex items-center justify-center text-emerald-600 border border-emerald-100 shadow-xs">
+                <div className="hidden sm:block absolute -right-4 -top-4 w-20 h-20 bg-emerald-50 rounded-full blur-2xl group-hover:bg-emerald-100 transition-colors"></div>
+                <div className="flex items-center justify-between gap-1.5 relative z-10">
+                  <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+                    <div className="w-8 h-8 sm:w-10 sm:h-10 bg-white/20 sm:bg-emerald-50 rounded-xl sm:rounded-2xl flex items-center justify-center text-white sm:text-emerald-600 border border-white/25 sm:border-emerald-100 shadow-xs shrink-0">
                       <CheckCircle className="w-4 h-4" />
                     </div>
-                    <div>
-                      <p className="text-[10px] font-black text-slate-400 uppercase tracking-wider">
+                    <div className="min-w-0">
+                      <p className="text-[9px] sm:text-[10px] font-black text-emerald-100 sm:text-slate-400 uppercase tracking-wider truncate">
                         Total Present
                       </p>
-                      <h3 className="text-xl font-black text-slate-800 mt-0.5">
+                      <h3 className="text-lg sm:text-xl font-black text-white sm:text-slate-800 mt-0.5 tabular-nums leading-none">
                         {currentLevelStats.present}
                       </h3>
                     </div>
                   </div>
                   <span className={cn(
-                    "text-[9px] font-bold px-2 py-0.5 rounded-full border",
-                    statusFilter === "Present" ? "bg-emerald-600 text-white border-emerald-600" : "text-emerald-700 bg-emerald-50 border-emerald-100"
+                    "text-[8px] sm:text-[9px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full border shrink-0",
+                    statusFilter === "Present" ? "bg-white text-emerald-700 border-white sm:bg-emerald-600 sm:text-white sm:border-emerald-600" : "bg-white/15 text-white border-white/25 sm:text-emerald-700 sm:bg-emerald-50 sm:border-emerald-100"
                   )}>
                     {statusFilter === "Present" ? "ACTIVE" : "On-Time"}
                   </span>
@@ -2616,31 +2641,31 @@ export default function Attendance() {
                   setShowAbsenteesOnly(nextVal === "Absent");
                 }}
                 className={cn(
-                  "bg-white rounded-3xl p-5 border shadow-xs relative overflow-hidden group hover:border-rose-300 hover:shadow-md transition-all duration-300 cursor-pointer",
-                  statusFilter === "Absent" || showAbsenteesOnly ? "border-rose-500 bg-rose-50/60 ring-2 ring-rose-500/20 shadow-inner" : "border-slate-200/80"
+                  "rounded-2xl sm:rounded-3xl p-3 sm:p-5 border shadow-sm sm:shadow-xs relative overflow-hidden group hover:border-rose-300 hover:shadow-md transition-all duration-300 cursor-pointer bg-gradient-to-br from-rose-600 via-pink-600 to-orange-500 text-white sm:bg-none sm:bg-white sm:text-slate-800",
+                  statusFilter === "Absent" || showAbsenteesOnly ? "border-rose-300 ring-2 ring-rose-400/60 sm:border-rose-500 sm:bg-rose-50/60 sm:ring-rose-500/20 shadow-inner" : "border-rose-400/40 sm:border-slate-200/80"
                 )}
               >
-                <div className="absolute -right-4 -top-4 w-20 h-20 bg-rose-50 rounded-full blur-2xl group-hover:bg-rose-100/50 transition-colors"></div>
-                <div className="flex items-center justify-between relative z-10">
-                  <div className="flex items-center gap-3">
+                <div className="hidden sm:block absolute -right-4 -top-4 w-20 h-20 bg-rose-50 rounded-full blur-2xl group-hover:bg-rose-100/50 transition-colors"></div>
+                <div className="flex items-center justify-between gap-1.5 relative z-10">
+                  <div className="flex items-center gap-2 sm:gap-3 min-w-0">
                     <div className={cn(
-                       "w-10 h-10 rounded-2xl flex items-center justify-center border transition-all duration-300 shadow-xs",
-                       statusFilter === "Absent" ? "bg-rose-100 text-rose-700 border-rose-200" : "bg-rose-50 text-rose-600 border-rose-100"
+                       "w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl flex items-center justify-center border transition-all duration-300 shadow-xs shrink-0",
+                       statusFilter === "Absent" ? "bg-white/25 text-white border-white/30 sm:bg-rose-100 sm:text-rose-700 sm:border-rose-200" : "bg-white/20 text-white border-white/25 sm:bg-rose-50 sm:text-rose-600 sm:border-rose-100"
                     )}>
                       <XCircle className="w-4 h-4" />
                     </div>
-                    <div>
-                      <p className="text-[10px] font-black text-slate-400 uppercase tracking-wider flex items-center gap-1">
+                    <div className="min-w-0">
+                      <p className="text-[9px] sm:text-[10px] font-black text-rose-100 sm:text-slate-400 uppercase tracking-wider truncate">
                         Total Absent
                       </p>
-                      <h3 className="text-xl font-black text-slate-800 mt-0.5">
+                      <h3 className="text-lg sm:text-xl font-black text-white sm:text-slate-800 mt-0.5 tabular-nums leading-none">
                         {currentLevelStats.absent}
                       </h3>
                     </div>
                   </div>
                   <span className={cn(
-                    "text-[9px] font-bold px-2 py-0.5 rounded-full border",
-                    statusFilter === "Absent" ? "bg-rose-600 text-white border-rose-600" : "text-rose-700 bg-rose-50 border-rose-100"
+                    "text-[8px] sm:text-[9px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full border shrink-0",
+                    statusFilter === "Absent" ? "bg-white text-rose-700 border-white sm:bg-rose-600 sm:text-white sm:border-rose-600" : "bg-white/15 text-white border-white/25 sm:text-rose-700 sm:bg-rose-50 sm:border-rose-100"
                   )}>
                     {statusFilter === "Absent" ? "ACTIVE" : "Absent"}
                   </span>
@@ -2654,28 +2679,28 @@ export default function Attendance() {
                   setShowAbsenteesOnly(false);
                 }}
                 className={cn(
-                  "bg-white rounded-3xl p-5 border shadow-xs relative overflow-hidden group hover:border-amber-300 hover:shadow-md transition-all duration-300 cursor-pointer",
-                  statusFilter === "Late" ? "border-amber-500 bg-amber-50/60 ring-2 ring-amber-500/20 shadow-inner" : "border-slate-200/80"
+                  "rounded-2xl sm:rounded-3xl p-3 sm:p-5 border shadow-sm sm:shadow-xs relative overflow-hidden group hover:border-amber-300 hover:shadow-md transition-all duration-300 cursor-pointer bg-gradient-to-br from-amber-500 via-orange-500 to-rose-500 text-white sm:bg-none sm:bg-white sm:text-slate-800",
+                  statusFilter === "Late" ? "border-amber-200 ring-2 ring-amber-300/60 sm:border-amber-500 sm:bg-amber-50/60 sm:ring-amber-500/20 shadow-inner" : "border-amber-300/40 sm:border-slate-200/80"
                 )}
               >
-                <div className="absolute -right-4 -top-4 w-20 h-20 bg-amber-50 rounded-full blur-2xl group-hover:bg-amber-100 transition-colors"></div>
-                <div className="flex items-center justify-between relative z-10">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 bg-amber-50 rounded-2xl flex items-center justify-center text-amber-600 border border-amber-100 shadow-xs">
+                <div className="hidden sm:block absolute -right-4 -top-4 w-20 h-20 bg-amber-50 rounded-full blur-2xl group-hover:bg-amber-100 transition-colors"></div>
+                <div className="flex items-center justify-between gap-1.5 relative z-10">
+                  <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+                    <div className="w-8 h-8 sm:w-10 sm:h-10 bg-white/20 sm:bg-amber-50 rounded-xl sm:rounded-2xl flex items-center justify-center text-white sm:text-amber-600 border border-white/25 sm:border-amber-100 shadow-xs shrink-0">
                       <Clock className="w-4 h-4" />
                     </div>
-                    <div>
-                      <p className="text-[10px] font-black text-slate-400 uppercase tracking-wider">
+                    <div className="min-w-0">
+                      <p className="text-[9px] sm:text-[10px] font-black text-amber-100 sm:text-slate-400 uppercase tracking-wider truncate">
                         Late Arrivals
                       </p>
-                      <h3 className="text-xl font-black text-slate-800 mt-0.5">
+                      <h3 className="text-lg sm:text-xl font-black text-white sm:text-slate-800 mt-0.5 tabular-nums leading-none">
                         {currentLevelStats.late}
                       </h3>
                     </div>
                   </div>
                   <span className={cn(
-                    "text-[9px] font-bold px-2 py-0.5 rounded-full border",
-                    statusFilter === "Late" ? "bg-amber-500 text-white border-amber-500" : "text-amber-700 bg-amber-50 border-amber-100"
+                    "text-[8px] sm:text-[9px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full border shrink-0",
+                    statusFilter === "Late" ? "bg-white text-amber-700 border-white sm:bg-amber-500 sm:text-white sm:border-amber-500" : "bg-white/15 text-white border-white/25 sm:text-amber-700 sm:bg-amber-50 sm:border-amber-100"
                   )}>
                     {statusFilter === "Late" ? "ACTIVE" : "Delayed"}
                   </span>
@@ -2689,28 +2714,28 @@ export default function Attendance() {
                   setShowAbsenteesOnly(false);
                 }}
                 className={cn(
-                  "bg-white rounded-3xl p-5 border shadow-xs relative overflow-hidden group hover:border-purple-300 hover:shadow-md transition-all duration-300 cursor-pointer",
-                  statusFilter === "Early Leave" ? "border-purple-500 bg-purple-50/60 ring-2 ring-purple-500/20 shadow-inner" : "border-slate-200/80"
+                  "rounded-2xl sm:rounded-3xl p-3 sm:p-5 border shadow-sm sm:shadow-xs relative overflow-hidden group hover:border-purple-300 hover:shadow-md transition-all duration-300 cursor-pointer bg-gradient-to-br from-purple-600 via-violet-600 to-fuchsia-600 text-white sm:bg-none sm:bg-white sm:text-slate-800",
+                  statusFilter === "Early Leave" ? "border-fuchsia-300 ring-2 ring-fuchsia-400/60 sm:border-purple-500 sm:bg-purple-50/60 sm:ring-purple-500/20 shadow-inner" : "border-fuchsia-400/40 sm:border-slate-200/80"
                 )}
               >
-                <div className="absolute -right-4 -top-4 w-20 h-20 bg-purple-50 rounded-full blur-2xl group-hover:bg-purple-100 transition-colors"></div>
-                <div className="flex items-center justify-between relative z-10">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 bg-purple-50 rounded-2xl flex items-center justify-center text-purple-600 border border-purple-100 shadow-xs">
+                <div className="hidden sm:block absolute -right-4 -top-4 w-20 h-20 bg-purple-50 rounded-full blur-2xl group-hover:bg-purple-100 transition-colors"></div>
+                <div className="flex items-center justify-between gap-1.5 relative z-10">
+                  <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+                    <div className="w-8 h-8 sm:w-10 sm:h-10 bg-white/20 sm:bg-purple-50 rounded-xl sm:rounded-2xl flex items-center justify-center text-white sm:text-purple-600 border border-white/25 sm:border-purple-100 shadow-xs shrink-0">
                       <Clock className="w-4 h-4" />
                     </div>
-                    <div>
-                      <p className="text-[10px] font-black text-slate-400 uppercase tracking-wider">
+                    <div className="min-w-0">
+                      <p className="text-[9px] sm:text-[10px] font-black text-purple-100 sm:text-slate-400 uppercase tracking-wider truncate">
                         Early Leave
                       </p>
-                      <h3 className="text-xl font-black text-slate-800 mt-0.5">
+                      <h3 className="text-lg sm:text-xl font-black text-white sm:text-slate-800 mt-0.5 tabular-nums leading-none">
                         {currentLevelStats.earlyLeave}
                       </h3>
                     </div>
                   </div>
                   <span className={cn(
-                    "text-[9px] font-bold px-2 py-0.5 rounded-full border",
-                    statusFilter === "Early Leave" ? "bg-purple-600 text-white border-purple-600" : "text-purple-700 bg-purple-50 border-purple-100"
+                    "text-[8px] sm:text-[9px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full border shrink-0",
+                    statusFilter === "Early Leave" ? "bg-white text-purple-700 border-white sm:bg-purple-600 sm:text-white sm:border-purple-600" : "bg-white/15 text-white border-white/25 sm:text-purple-700 sm:bg-purple-50 sm:border-purple-100"
                   )}>
                     {statusFilter === "Early Leave" ? "ACTIVE" : "Departed"}
                   </span>
@@ -2724,28 +2749,28 @@ export default function Attendance() {
                   setShowAbsenteesOnly(false);
                 }}
                 className={cn(
-                  "bg-white rounded-3xl p-5 border shadow-xs relative overflow-hidden group hover:border-indigo-300 hover:shadow-md transition-all duration-300 cursor-pointer",
-                  statusFilter === "Not Recorded" ? "border-indigo-500 bg-indigo-50/60 ring-2 ring-indigo-500/20 shadow-inner" : "border-slate-200/80"
+                  "col-span-2 sm:col-span-1 rounded-2xl sm:rounded-3xl p-3 sm:p-5 border shadow-sm sm:shadow-xs relative overflow-hidden group hover:border-indigo-300 hover:shadow-md transition-all duration-300 cursor-pointer bg-gradient-to-r from-indigo-600 via-blue-600 to-cyan-500 text-white sm:bg-none sm:bg-white sm:text-slate-800",
+                  statusFilter === "Not Recorded" ? "border-cyan-300 ring-2 ring-cyan-400/60 sm:border-indigo-500 sm:bg-indigo-50/60 sm:ring-indigo-500/20 shadow-inner" : "border-cyan-400/40 sm:border-slate-200/80"
                 )}
               >
-                <div className="absolute -right-4 -top-4 w-20 h-20 bg-indigo-50 rounded-full blur-2xl group-hover:bg-indigo-100 transition-colors"></div>
-                <div className="flex items-center justify-between relative z-10">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 bg-indigo-50 rounded-2xl flex items-center justify-center text-indigo-600 border border-indigo-100 shadow-xs">
+                <div className="hidden sm:block absolute -right-4 -top-4 w-20 h-20 bg-indigo-50 rounded-full blur-2xl group-hover:bg-indigo-100 transition-colors"></div>
+                <div className="flex items-center justify-between gap-1.5 relative z-10">
+                  <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                    <div className="w-8 h-8 sm:w-10 sm:h-10 bg-white/20 sm:bg-indigo-50 rounded-xl sm:rounded-2xl flex items-center justify-center text-white sm:text-indigo-600 border border-white/25 sm:border-indigo-100 shadow-xs shrink-0">
                       <Users className="w-4 h-4" />
                     </div>
-                    <div>
-                      <p className="text-[10px] font-black text-slate-400 uppercase tracking-wider">
+                    <div className="min-w-0">
+                      <p className="text-[9px] sm:text-[10px] font-black text-cyan-100 sm:text-slate-400 uppercase tracking-wider truncate">
                         Unscanned / Pen.
                       </p>
-                      <h3 className="text-xl font-black text-indigo-950 mt-0.5">
+                      <h3 className="text-lg sm:text-xl font-black text-white sm:text-indigo-950 mt-0.5 tabular-nums leading-none">
                         {currentLevelStats.notRecorded}
                       </h3>
                     </div>
                   </div>
                   <span className={cn(
-                    "text-[9px] font-bold px-2 py-0.5 rounded-full border",
-                    statusFilter === "Not Recorded" ? "bg-indigo-600 text-white border-indigo-600" : "text-indigo-700 bg-indigo-50 border-indigo-100"
+                    "text-[9px] font-bold px-2 py-0.5 rounded-full border shrink-0 tabular-nums",
+                    statusFilter === "Not Recorded" ? "bg-white text-indigo-700 border-white sm:bg-indigo-600 sm:text-white sm:border-indigo-600" : "bg-white/15 text-white border-white/25 sm:text-indigo-700 sm:bg-indigo-50 sm:border-indigo-100"
                   )}>
                     {currentLevelStats.total > 0 ? `${Math.round(((currentLevelStats.present + currentLevelStats.late) / currentLevelStats.total) * 100)}%` : "100%"}
                   </span>
@@ -2754,10 +2779,10 @@ export default function Attendance() {
             </div>
 
             {/* Categorical Directory Hub */}
-            <div className="space-y-4">
+            <div className="space-y-2.5 sm:space-y-4">
               <div className="flex items-center gap-2">
-                <div className="w-1.5 h-6 bg-indigo-600 rounded-full"></div>
-                <h2 className="text-xs font-extrabold text-slate-700 tracking-wider uppercase">
+                <div className="w-1.5 h-5 sm:h-6 bg-gradient-to-b from-cyan-500 to-indigo-600 sm:bg-none sm:bg-indigo-600 rounded-full"></div>
+                <h2 className="text-[11px] sm:text-xs font-extrabold text-slate-700 tracking-wider uppercase">
                   Interactive Categorical Registry Division
                 </h2>
               </div>
@@ -2769,8 +2794,8 @@ export default function Attendance() {
 
                 return (
                   <div className={cn(
-                    "grid gap-5 w-full",
-                    columnsCount === 2 ? "grid-cols-1 md:grid-cols-2" : "grid-cols-1"
+                    "grid gap-2.5 sm:gap-5 w-full",
+                    columnsCount === 2 ? "grid-cols-2" : "grid-cols-1"
                   )}>
                     {/* Academic Students Card */}
                     {canShowStudents && (
@@ -2781,36 +2806,46 @@ export default function Attendance() {
                           setViewMode("detailed");
                         }}
                         className={cn(
-                          "flex flex-col text-left p-6 rounded-3xl border transition-all duration-300 relative overflow-hidden cursor-pointer group",
+                          "flex flex-col text-left p-3 sm:p-6 rounded-2xl sm:rounded-3xl border transition-all duration-300 relative overflow-hidden cursor-pointer group",
                           memberType === "Student"
-                            ? "bg-indigo-50/50 border-indigo-300 shadow-md ring-2 ring-indigo-500/10"
+                            ? "bg-gradient-to-br from-indigo-600 to-cyan-600 text-white border-cyan-300/60 shadow-md ring-2 ring-cyan-400/40 sm:bg-none sm:bg-indigo-50/50 sm:text-slate-800 sm:border-indigo-300 sm:ring-indigo-500/10"
                             : "bg-white border-slate-200/85 hover:border-indigo-200 hover:bg-slate-50/50 hover:shadow-xs"
                         )}
                       >
-                        <div className="flex justify-between items-start w-full gap-3">
+                        <div className="flex justify-between items-start w-full gap-1.5 sm:gap-3">
                           <div className={cn(
-                            "w-11 h-11 rounded-2xl flex items-center justify-center transition-colors",
-                            memberType === "Student" ? "bg-indigo-600 text-white" : "bg-slate-100 text-slate-500 group-hover:bg-indigo-55 group-hover:text-indigo-600"
+                            "w-8 h-8 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl flex items-center justify-center transition-colors shrink-0",
+                            memberType === "Student" ? "bg-white/20 text-white sm:bg-indigo-600" : "bg-indigo-50 text-indigo-600 sm:bg-slate-100 sm:text-slate-500"
                           )}>
-                            <Users className="w-5 h-5" />
+                            <Users className="w-4 h-4 sm:w-5 sm:h-5" />
                           </div>
                           <span className={cn(
-                            "text-[10px] font-black px-2.5 py-1 rounded-full uppercase tracking-wider",
-                            memberType === "Student" ? "bg-indigo-600 text-white" : "bg-slate-100 text-slate-600"
+                            "text-[9px] sm:text-[10px] font-black px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full uppercase tracking-wider tabular-nums",
+                            memberType === "Student" ? "bg-white/20 text-white sm:bg-indigo-600" : "bg-slate-100 text-slate-600"
                           )}>
                             {students.length} Pupils
                           </span>
                         </div>
-                        <div className="mt-5">
-                          <h4 className="font-extrabold text-[15px] text-slate-800 tracking-tight flex items-center gap-1.5">
-                            Academic Cohort <span className="text-xs text-slate-400 font-medium">(छात्र प्रभाग)</span>
+                        <div className="mt-2.5 sm:mt-5">
+                          <h4 className={cn(
+                            "font-extrabold text-xs sm:text-[15px] tracking-tight flex flex-col sm:flex-row sm:items-center sm:gap-1.5",
+                            memberType === "Student" ? "text-white sm:text-slate-800" : "text-slate-800"
+                          )}>
+                            <span>Academic Cohort</span>
+                            <span className={cn(
+                              "text-[10px] sm:text-xs font-medium",
+                              memberType === "Student" ? "text-cyan-100 sm:text-slate-400" : "text-slate-400"
+                            )}>(छात्र प्रभाग)</span>
                           </h4>
-                          <p className="text-xs text-slate-500 mt-1.5 leading-relaxed">
+                          <p className={cn(
+                            "text-[10px] sm:text-xs mt-1 sm:mt-1.5 leading-snug sm:leading-relaxed line-clamp-2 sm:line-clamp-none",
+                            memberType === "Student" ? "text-indigo-100 sm:text-slate-500" : "text-slate-500"
+                          )}>
                             Classrooms and rolling student rosters. Choose class tiers, register daily logs, and generate PDF register sheets.
                           </p>
                         </div>
                         {memberType === "Student" && (
-                          <div className="absolute right-4 bottom-4 w-1.5 h-1.5 bg-indigo-600 rounded-full"></div>
+                          <div className="hidden sm:block absolute right-4 bottom-4 w-1.5 h-1.5 bg-indigo-600 rounded-full"></div>
                         )}
                       </button>
                     )}
@@ -2825,36 +2860,46 @@ export default function Attendance() {
                           setSelectedClass("");
                         }}
                         className={cn(
-                          "flex flex-col text-left p-6 rounded-3xl border transition-all duration-300 relative overflow-hidden cursor-pointer group",
+                          "flex flex-col text-left p-3 sm:p-6 rounded-2xl sm:rounded-3xl border transition-all duration-300 relative overflow-hidden cursor-pointer group",
                           memberType === "Teacher"
-                            ? "bg-purple-50/50 border-purple-300 shadow-md ring-2 ring-purple-500/10"
+                            ? "bg-gradient-to-br from-violet-600 to-fuchsia-600 text-white border-fuchsia-300/60 shadow-md ring-2 ring-fuchsia-400/40 sm:bg-none sm:bg-purple-50/50 sm:text-slate-800 sm:border-purple-300 sm:ring-purple-500/10"
                             : "bg-white border-slate-200/85 hover:border-purple-200 hover:bg-slate-50/50 hover:shadow-xs"
                         )}
                       >
-                        <div className="flex justify-between items-start w-full gap-3">
+                        <div className="flex justify-between items-start w-full gap-1.5 sm:gap-3">
                           <div className={cn(
-                            "w-11 h-11 rounded-2xl flex items-center justify-center transition-colors",
-                            memberType === "Teacher" ? "bg-purple-600 text-white" : "bg-slate-100 text-slate-500 group-hover:bg-purple-55 group-hover:text-purple-600"
+                            "w-8 h-8 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl flex items-center justify-center transition-colors shrink-0",
+                            memberType === "Teacher" ? "bg-white/20 text-white sm:bg-purple-600" : "bg-purple-50 text-purple-600 sm:bg-slate-100 sm:text-slate-500"
                           )}>
-                            <Briefcase className="w-5 h-5" />
+                            <Briefcase className="w-4 h-4 sm:w-5 sm:h-5" />
                           </div>
                           <span className={cn(
-                            "text-[10px] font-black px-2.5 py-1 rounded-full uppercase tracking-wider",
-                            memberType === "Teacher" ? "bg-purple-600 text-white" : "bg-slate-100 text-slate-600"
+                            "text-[9px] sm:text-[10px] font-black px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full uppercase tracking-wider tabular-nums",
+                            memberType === "Teacher" ? "bg-white/20 text-white sm:bg-purple-600" : "bg-slate-100 text-slate-600"
                           )}>
                             {teachers.length} Members
                           </span>
                         </div>
-                        <div className="mt-5">
-                          <h4 className="font-extrabold text-[15px] text-slate-800 tracking-tight flex items-center gap-1.5">
-                            Teacher Faculty <span className="text-xs text-slate-400 font-medium">(शिक्षक प्रभाग)</span>
+                        <div className="mt-2.5 sm:mt-5">
+                          <h4 className={cn(
+                            "font-extrabold text-xs sm:text-[15px] tracking-tight flex flex-col sm:flex-row sm:items-center sm:gap-1.5",
+                            memberType === "Teacher" ? "text-white sm:text-slate-800" : "text-slate-800"
+                          )}>
+                            <span>Teacher Faculty</span>
+                            <span className={cn(
+                              "text-[10px] sm:text-xs font-medium",
+                              memberType === "Teacher" ? "text-fuchsia-100 sm:text-slate-400" : "text-slate-400"
+                            )}>(शिक्षक प्रभाग)</span>
                           </h4>
-                          <p className="text-xs text-slate-500 mt-1.5 leading-relaxed">
+                          <p className={cn(
+                            "text-[10px] sm:text-xs mt-1 sm:mt-1.5 leading-snug sm:leading-relaxed line-clamp-2 sm:line-clamp-none",
+                            memberType === "Teacher" ? "text-fuchsia-100 sm:text-slate-500" : "text-slate-500"
+                          )}>
                             School educators and instructors. Check checking-in details, delays, and generate landscape ledger cards.
                           </p>
                         </div>
                         {memberType === "Teacher" && (
-                          <div className="absolute right-4 bottom-4 w-1.5 h-1.5 bg-purple-600 rounded-full"></div>
+                          <div className="hidden sm:block absolute right-4 bottom-4 w-1.5 h-1.5 bg-purple-600 rounded-full"></div>
                         )}
                       </button>
                     )}
@@ -2864,10 +2909,11 @@ export default function Attendance() {
             </div>
 
             {/* Table Block */}
-            <div className="bg-white rounded-[2rem] border border-slate-200 shadow-xs overflow-hidden">
+            <div className="bg-white rounded-2xl sm:rounded-[2rem] border border-indigo-200/70 sm:border-slate-200 shadow-sm sm:shadow-xs overflow-hidden">
+              <div className="h-1 bg-gradient-to-r from-cyan-500 via-indigo-500 to-fuchsia-500 sm:hidden" />
               {/* Context Header with Division Label */}
               <div className={cn(
-                "p-6 border-b border-slate-200 flex flex-col gap-4",
+                "p-3.5 sm:p-6 border-b border-slate-200 flex flex-col gap-3 sm:gap-4",
                 memberType === "Student" ? "bg-indigo-50/10" : "bg-purple-50/10"
               )}>
                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -2954,11 +3000,11 @@ export default function Attendance() {
                  </div>
 
                  {/* Categorized Filter inputs */}
-                 <div className="flex flex-wrap gap-3 items-center">
+                 <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 sm:gap-3 items-center">
                     {memberType === "Student" && (
-                      <div className="relative min-w-[180px]">
+                      <div className="relative sm:min-w-[180px]">
                         <select
-                          className="w-full px-4 py-2 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-700 outline-none focus:ring-2 focus:ring-slate-500/10 cursor-pointer"
+                          className="w-full px-3 sm:px-4 min-h-[38px] sm:min-h-0 py-1.5 sm:py-2 bg-indigo-50/60 sm:bg-white border border-indigo-200/80 sm:border-slate-200 rounded-xl text-xs font-bold text-slate-700 outline-none focus:ring-2 focus:ring-indigo-500/20 cursor-pointer"
                           value={selectedClass}
                           onChange={(e) => {
                             setSelectedClass(e.target.value);
@@ -2977,9 +3023,9 @@ export default function Attendance() {
                     )}
 
                     {memberType === "Student" && selectedClass && availableSections.length > 0 && (
-                      <div className="relative min-w-[124px]">
+                      <div className="relative sm:min-w-[124px]">
                         <select
-                          className="w-full px-4 py-2 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-700 outline-none focus:ring-2 focus:ring-slate-500/10 cursor-pointer"
+                          className="w-full px-3 sm:px-4 min-h-[38px] sm:min-h-0 py-1.5 sm:py-2 bg-indigo-50/60 sm:bg-white border border-indigo-200/80 sm:border-slate-200 rounded-xl text-xs font-bold text-slate-700 outline-none focus:ring-2 focus:ring-indigo-500/20 cursor-pointer"
                           value={selectedSection}
                           onChange={(e) => setSelectedSection(e.target.value)}
                         >
@@ -2993,17 +3039,17 @@ export default function Attendance() {
                       </div>
                     )}
 
-                    <div className="relative min-w-[180px] w-full sm:w-auto">
+                    <div className="relative sm:min-w-[180px] col-span-2 sm:col-span-1 w-full sm:w-auto">
                       <input
                         type="date"
                         value={date}
                         onChange={(e) => setDate(e.target.value)}
-                        className="w-full px-4 py-2 bg-white border border-slate-200 rounded-xl text-xs text-slate-700 font-bold focus:outline-none focus:ring-2 focus:ring-slate-55/10 cursor-pointer"
+                        className="w-full px-3 sm:px-4 min-h-[38px] sm:min-h-0 py-1.5 sm:py-2 bg-indigo-50/60 sm:bg-white border border-indigo-200/80 sm:border-slate-200 rounded-xl text-xs text-slate-700 font-bold focus:outline-none focus:ring-2 focus:ring-indigo-500/20 cursor-pointer tabular-nums"
                       />
                     </div>
 
-                    <div className="relative min-w-[200px] flex-1">
-                      <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <div className="relative sm:min-w-[200px] flex-1 col-span-2 sm:col-span-1">
+                      <Search className="w-4 h-4 text-indigo-400 sm:text-slate-400 absolute left-3 sm:left-3.5 top-1/2 -translate-y-1/2" />
                       <input
                         type="text"
                         placeholder={
@@ -3011,21 +3057,21 @@ export default function Attendance() {
                             ? "Search students or summaries..."
                             : "Search teachers register..."
                         }
-                        className="w-full pl-10 pr-4 py-2 bg-white border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-slate-55/10 focus:border-slate-400 transition-all font-medium placeholder:text-slate-400"
+                        className="w-full pl-9 sm:pl-10 pr-3 sm:pr-4 min-h-[38px] sm:min-h-0 py-1.5 sm:py-2 bg-white border border-indigo-200/80 sm:border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-400 sm:focus:border-slate-400 transition-all font-medium placeholder:text-slate-400"
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
                       />
                     </div>
 
-                    <button className="flex items-center gap-1.5 p-2 border border-slate-200 rounded-xl bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-800 text-xs font-bold px-4 transition-colors">
+                    <button className="hidden sm:flex items-center gap-1.5 p-2 border border-slate-200 rounded-xl bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-800 text-xs font-bold px-4 transition-colors">
                       <Filter className="w-3.5 h-3.5" /> <span>Filter</span>
                     </button>
                  </div>
               </div>
 
               {memberType === "Student" && viewMode === "class-overview" && !selectedClass ? (
-                <div className="p-6 bg-slate-50/50 border-t border-slate-100">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                <div className="p-2.5 sm:p-6 bg-slate-50/50 border-t border-slate-100">
+                  <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5 sm:gap-6">
                     {filteredOverviewClasses.map((className) => {
                       const stats = classWiseStats[className] || { total: 0, present: 0, absent: 0, late: 0, sections: [] };
                       const presenceRate = stats.total > 0
@@ -3035,37 +3081,39 @@ export default function Attendance() {
                       return (
                         <div
                           key={className}
-                          className="bg-white rounded-[2rem] p-6 border border-slate-200/80 shadow-xs hover:border-indigo-300 hover:shadow-md transition-all duration-300 group flex flex-col justify-between relative overflow-hidden"
+                          className="bg-gradient-to-br from-white via-indigo-50/35 to-cyan-50/40 sm:bg-none sm:bg-white rounded-2xl sm:rounded-[2rem] p-3 sm:p-6 border border-indigo-200/70 sm:border-slate-200/80 shadow-xs hover:border-indigo-300 hover:shadow-md transition-all duration-300 group flex flex-col justify-between relative overflow-hidden"
                         >
+                          <div className="h-1 inset-x-0 top-0 absolute bg-gradient-to-r from-indigo-500 via-cyan-500 to-emerald-400 sm:hidden" />
                           <div>
-                            <div className="flex items-start justify-between">
-                              <div className="flex flex-col">
-                                <span className="text-[9px] font-black text-slate-400 tracking-widest uppercase mb-1">
+                            <div className="flex items-start justify-between gap-1.5">
+                              <div className="flex flex-col min-w-0">
+                                <span className="text-[8px] sm:text-[9px] font-black text-indigo-500 sm:text-slate-400 tracking-widest uppercase mb-0.5 sm:mb-1 truncate">
                                   COHORT REGISTRY
                                 </span>
-                                <h4 className="text-lg font-black text-slate-800 tracking-tight group-hover:text-indigo-650 transition-colors">
+                                <h4 className="text-sm sm:text-lg font-black text-slate-800 tracking-tight group-hover:text-indigo-650 transition-colors truncate">
                                   {className}
                                 </h4>
                               </div>
                               <span className={cn(
-                                "text-[10px] font-black px-2.5 py-1 rounded-full border shadow-2xs transition-all",
+                                "text-[9px] sm:text-[10px] font-black px-1.5 sm:px-2.5 py-0.5 sm:py-1 rounded-full border shadow-2xs transition-all shrink-0",
                                 presenceRate >= 85 ? "bg-emerald-50 text-emerald-700 border-emerald-100" :
                                 presenceRate >= 65 ? "bg-amber-50 text-amber-700 border-amber-100" :
                                 stats.total === 0 ? "bg-slate-50 text-slate-400 border-slate-100" :
                                 "bg-rose-50 text-rose-700 border-rose-100"
                               )}>
-                                {stats.total === 0 ? "No Students" : `${presenceRate}% Present`}
+                                {stats.total === 0 ? "0" : `${presenceRate}%`}
+                                <span className="hidden sm:inline">{stats.total === 0 ? " Students" : " Present"}</span>
                               </span>
                             </div>
 
-                            <div className="mt-5 space-y-4">
+                            <div className="mt-2.5 sm:mt-5 space-y-2.5 sm:space-y-4">
                               {/* Horizontal progress bar */}
                               <div className="space-y-1">
-                                <div className="flex justify-between text-[11px] font-bold text-slate-500">
-                                  <span>Daily Ratio</span>
-                                  <span>{stats.present + stats.late} / {stats.total} Pupils</span>
+                                <div className="flex justify-between text-[10px] sm:text-[11px] font-bold text-slate-500">
+                                  <span>Ratio</span>
+                                  <span>{stats.present + stats.late} / {stats.total}</span>
                                 </div>
-                                <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
+                                <div className="w-full bg-slate-100 h-1.5 sm:h-2 rounded-full overflow-hidden">
                                   <div
                                     className={cn(
                                       "h-full rounded-full transition-all duration-550 ease-out",
@@ -3079,28 +3127,28 @@ export default function Attendance() {
                               </div>
 
                               {/* Stats breakdown badge */}
-                              <div className="grid grid-cols-3 gap-2 text-center text-xs">
-                                <div className="bg-emerald-50 text-emerald-850 p-2.5 rounded-2xl border border-emerald-100/50">
-                                  <p className="text-[9px] font-black text-emerald-600 uppercase tracking-wide font-mono">Present</p>
-                                  <p className="font-extrabold text-sm mt-0.5 text-emerald-950">{stats.present}</p>
+                              <div className="grid grid-cols-3 gap-1 sm:gap-2 text-center text-xs">
+                                <div className="bg-emerald-50 text-emerald-850 p-1.5 sm:p-2.5 rounded-xl sm:rounded-2xl border border-emerald-100/50">
+                                  <p className="text-[8px] sm:text-[9px] font-black text-emerald-600 uppercase tracking-wide font-mono">Pres</p>
+                                  <p className="font-extrabold text-xs sm:text-sm mt-0.5 text-emerald-950">{stats.present}</p>
                                 </div>
-                                <div className="bg-rose-50 text-rose-850 p-2.5 rounded-2xl border border-rose-100/50">
-                                  <p className="text-[9px] font-black text-rose-600 uppercase tracking-wide font-mono">Absent</p>
-                                  <p className="font-extrabold text-sm mt-0.5 text-rose-955">{stats.absent}</p>
+                                <div className="bg-rose-50 text-rose-850 p-1.5 sm:p-2.5 rounded-xl sm:rounded-2xl border border-rose-100/50">
+                                  <p className="text-[8px] sm:text-[9px] font-black text-rose-600 uppercase tracking-wide font-mono">Abs</p>
+                                  <p className="font-extrabold text-xs sm:text-sm mt-0.5 text-rose-955">{stats.absent}</p>
                                 </div>
-                                <div className="bg-amber-50 text-amber-850 p-2.5 rounded-2xl border border-amber-100/50">
-                                  <p className="text-[9px] font-black text-amber-600 uppercase tracking-wide font-mono">Late</p>
-                                  <p className="font-extrabold text-sm mt-0.5 text-amber-955">{stats.late}</p>
+                                <div className="bg-amber-50 text-amber-850 p-1.5 sm:p-2.5 rounded-xl sm:rounded-2xl border border-amber-100/50">
+                                  <p className="text-[8px] sm:text-[9px] font-black text-amber-600 uppercase tracking-wide font-mono">Late</p>
+                                  <p className="font-extrabold text-xs sm:text-sm mt-0.5 text-amber-955">{stats.late}</p>
                                 </div>
                               </div>
 
                               {/* Sections tags */}
                               {stats.sections.length > 0 && (
-                                <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-400">
-                                  <span>Sections:</span>
+                                <div className="flex items-center gap-1 sm:gap-1.5 text-[10px] sm:text-[11px] font-bold text-slate-400">
+                                  <span className="hidden sm:inline">Sections:</span>
                                   <div className="flex flex-wrap gap-1">
                                     {stats.sections.map((sec, idx) => (
-                                      <span key={idx} className="bg-slate-100 text-slate-700 px-2 py-0.5 rounded-md font-extrabold text-[10px]">
+                                      <span key={idx} className="bg-indigo-50 sm:bg-slate-100 text-indigo-700 sm:text-slate-700 px-1.5 sm:px-2 py-0.5 rounded-md font-extrabold text-[9px] sm:text-[10px]">
                                         {sec}
                                       </span>
                                     ))}
@@ -3110,23 +3158,23 @@ export default function Attendance() {
                             </div>
                           </div>
 
-                          <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between gap-3">
+                          <div className="mt-3 sm:mt-6 pt-2.5 sm:pt-4 border-t border-slate-100 flex items-center justify-between gap-1.5 sm:gap-3">
                             <button
                               onClick={() => {
                                 setSelectedClass(className);
                                 setViewMode("detailed");
                               }}
-                              className="flex-1 flex items-center justify-center gap-1.5 bg-indigo-50/75 hover:bg-indigo-100 text-indigo-700 text-xs font-black py-2.5 px-3 rounded-xl transition-all shadow-2xs"
+                              className="flex-1 flex items-center justify-center gap-1 sm:gap-1.5 bg-gradient-to-r from-indigo-600 to-cyan-600 text-white sm:bg-none sm:bg-indigo-50/75 sm:hover:bg-indigo-100 sm:text-indigo-700 text-[11px] sm:text-xs font-black py-2 sm:py-2.5 px-2 sm:px-3 rounded-xl transition-all shadow-xs sm:shadow-2xs cursor-pointer"
                             >
-                              <Users className="w-3.5 h-3.5" />
-                              <span>Student-wise ({stats.total})</span>
+                              <Users className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
+                              <span className="truncate">Roster ({stats.total})</span>
                             </button>
                             <button
                               onClick={() => {
                                 setSelectedClass(className);
                                 setViewMode("detailed");
                               }}
-                              className="p-2.5 hover:bg-slate-50 border border-slate-200 hover:border-slate-350 text-slate-500 hover:text-slate-800 rounded-xl transition-all shadow-2xs"
+                              className="hidden sm:block p-2.5 hover:bg-slate-50 border border-slate-200 hover:border-slate-350 text-slate-500 hover:text-slate-800 rounded-xl transition-all shadow-2xs"
                             >
                               <ChevronRight className="w-4 h-4" />
                             </button>
@@ -3139,7 +3187,7 @@ export default function Attendance() {
               ) : (
                 <div>
                   {/* Status Categorized Navigation Toolbar */}
-                  <div className="p-3.5 sm:p-4 bg-slate-50/90 border-t border-b border-slate-200 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+                  <div className="p-2.5 sm:p-4 bg-slate-50/90 border-t border-b border-slate-200 flex flex-col xl:flex-row xl:items-center justify-between gap-2.5 sm:gap-3">
                     <div className="flex items-center gap-1.5 overflow-x-auto pb-1 xl:pb-0 scrollbar-none">
                       {[
                         { id: 'All', label: 'All Registered', count: currentLevelStats.total, icon: Users, activeCls: 'bg-slate-900 text-white shadow-xs' },
@@ -3160,7 +3208,7 @@ export default function Attendance() {
                               setShowAbsenteesOnly(tab.id === 'Absent');
                             }}
                             className={cn(
-                              "flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap border cursor-pointer",
+                              "flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold transition-all whitespace-nowrap border cursor-pointer",
                               isActive
                                 ? tab.activeCls
                                 : "bg-white text-slate-600 border-slate-200 hover:bg-slate-100"
@@ -3180,59 +3228,457 @@ export default function Attendance() {
                     </div>
 
                     {/* Quick Batch Actions for Scanning Sessions */}
-                    <div className="flex flex-wrap items-center gap-2 self-start xl:self-center shrink-0">
+                    <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-1.5 sm:gap-2 w-full xl:w-auto xl:self-center shrink-0">
                       <button
                         type="button"
                         onClick={() => printSpecificList("Current")}
                         title="Print this list with school header and signatures"
-                        className="flex items-center gap-1.5 px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 rounded-xl text-xs font-bold transition-all shadow-2xs cursor-pointer"
+                        className="flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 rounded-xl text-[11px] sm:text-xs font-bold transition-all shadow-2xs cursor-pointer"
                       >
-                        <Printer className="w-3.5 h-3.5" />
-                        <span>Print {statusFilter === "All" ? "List" : `${statusFilter}`}</span>
+                        <Printer className="w-3.5 h-3.5 shrink-0" />
+                        <span className="truncate">Print {statusFilter === "All" ? "List" : `${statusFilter}`}</span>
                       </button>
                       <button
                         type="button"
                         onClick={() => exportSpecificListPDF("Current")}
                         disabled={isGeneratingPdf}
                         title="Download this list as PDF document"
-                        className="flex items-center gap-1.5 px-3 py-1.5 bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 rounded-xl text-xs font-bold transition-all shadow-2xs cursor-pointer disabled:opacity-50"
+                        className="flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 rounded-xl text-[11px] sm:text-xs font-bold transition-all shadow-2xs cursor-pointer disabled:opacity-50"
                       >
-                        <FileText className="w-3.5 h-3.5 text-rose-600" />
-                        <span>Download PDF</span>
+                        <FileText className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+                        <span className="truncate">Download PDF</span>
                       </button>
                       <button
                         type="button"
                         onClick={() => exportSpecificList("Current")}
                         title="Export this list to CSV spreadsheet"
-                        className="flex items-center gap-1.5 px-3 py-1.5 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 rounded-xl text-xs font-bold transition-all shadow-2xs cursor-pointer"
+                        className="flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 rounded-xl text-[11px] sm:text-xs font-bold transition-all shadow-2xs cursor-pointer"
                       >
-                        <FileSpreadsheet className="w-3.5 h-3.5" />
-                        <span>Export {statusFilter === "All" ? "CSV" : `${statusFilter}`}</span>
+                        <FileSpreadsheet className="w-3.5 h-3.5 shrink-0" />
+                        <span className="truncate">Export {statusFilter === "All" ? "CSV" : `${statusFilter}`}</span>
                       </button>
                       <button
                         type="button"
                         disabled={isAutoMarking}
                         onClick={handleAutoMarkUnrecordedAbsent}
                         title="Mark all students who have not scanned in as Absent"
-                        className="flex items-center gap-1.5 px-3 py-1.5 bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 rounded-xl text-xs font-bold transition-all shadow-2xs disabled:opacity-50 cursor-pointer"
+                        className="flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 rounded-xl text-[11px] sm:text-xs font-bold transition-all shadow-2xs disabled:opacity-50 cursor-pointer"
                       >
-                        {isAutoMarking ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <UserX className="w-3.5 h-3.5" />}
-                        <span>⚡ Auto-Mark Unscanned as Absent</span>
+                        {isAutoMarking ? <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" /> : <UserX className="w-3.5 h-3.5 shrink-0" />}
+                        <span className="truncate">⚡ Auto-Mark Absent</span>
                       </button>
                       <button
                         type="button"
                         disabled={isAutoMarking}
                         onClick={handleMarkAllPresent}
                         title="Mark all students in current view as Present"
-                        className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 rounded-xl text-xs font-bold transition-all shadow-2xs disabled:opacity-50 cursor-pointer"
+                        className="col-span-2 sm:col-span-1 flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 bg-emerald-500 sm:bg-emerald-50 hover:bg-emerald-600 sm:hover:bg-emerald-100 border border-emerald-500 sm:border-emerald-200 text-white sm:text-emerald-700 rounded-xl text-[11px] sm:text-xs font-bold transition-all shadow-2xs disabled:opacity-50 cursor-pointer"
                       >
-                        <CheckCircle className="w-3.5 h-3.5" />
+                        <CheckCircle className="w-3.5 h-3.5 shrink-0" />
                         <span>Mark All Present</span>
                       </button>
                     </div>
                   </div>
 
-                  <div className="overflow-x-auto">
+                  {/* Mobile Economical Card List View */}
+                  <div className="sm:hidden p-2.5 space-y-2.5 bg-slate-50/70">
+                    {selectedClass || viewMode === "detailed" ? (
+                      memberType === "Student" ? (
+                        filteredStudents.length === 0 ? (
+                          <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-xs font-semibold text-slate-400">
+                            No students found in this category.
+                          </div>
+                        ) : (
+                          filteredStudents.map((student) => {
+                            const record = attendanceMap[`${date}:${student.id}`];
+                            const status = getCalculatedStatus(record, date);
+                            const cardTone =
+                              status === "Present"
+                                ? "border-emerald-200 bg-gradient-to-br from-white to-emerald-50/40"
+                                : status === "Absent"
+                                ? "border-rose-200 bg-gradient-to-br from-white to-rose-50/40"
+                                : status === "Late"
+                                ? "border-amber-200 bg-gradient-to-br from-white to-amber-50/40"
+                                : status === "Early Leave"
+                                ? "border-purple-200 bg-gradient-to-br from-white to-purple-50/40"
+                                : "border-indigo-100 bg-white";
+
+                            return (
+                              <div
+                                key={student.id}
+                                className={cn("rounded-2xl border p-3 shadow-xs space-y-2.5", cardTone)}
+                              >
+                                <div className="flex items-center justify-between gap-2.5">
+                                  <div className="flex items-center gap-2.5 min-w-0">
+                                    <img
+                                      src={getMemberPhotoUrl(student)}
+                                      alt={student.name}
+                                      onError={(e) => {
+                                        const fallback = `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(student.name)}`;
+                                        if (e.currentTarget.src !== fallback) e.currentTarget.src = fallback;
+                                      }}
+                                      className="w-10 h-10 rounded-xl border border-slate-200 bg-white object-cover shrink-0 shadow-2xs"
+                                      referrerPolicy="no-referrer"
+                                    />
+                                    <div className="min-w-0">
+                                      <h4 className="font-extrabold text-xs text-slate-900 truncate">
+                                        {student.name}
+                                      </h4>
+                                      <div className="flex items-center gap-1.5 mt-0.5 text-[10px] font-bold text-slate-500">
+                                        <span className="bg-indigo-50 text-indigo-700 px-1.5 py-0.5 rounded-md border border-indigo-100">
+                                          Roll {student.roll || "-"}
+                                        </span>
+                                        <span className="truncate">
+                                          {student.class} - {student.section || "A"}
+                                        </span>
+                                      </div>
+                                    </div>
+                                  </div>
+                                  <span
+                                    className={cn(
+                                      "text-[10px] font-black px-2 py-0.5 rounded-lg border shrink-0",
+                                      status === "Present"
+                                        ? "bg-emerald-600 text-white border-emerald-600"
+                                        : status === "Absent"
+                                        ? "bg-rose-600 text-white border-rose-600"
+                                        : status === "Late"
+                                        ? "bg-amber-500 text-white border-amber-500"
+                                        : status === "Early Leave"
+                                        ? "bg-purple-600 text-white border-purple-600"
+                                        : "bg-slate-100 text-slate-500 border-slate-200"
+                                    )}
+                                  >
+                                    {status === "Not Recorded" ? "Pending" : status}
+                                  </span>
+                                </div>
+
+                                <div className="grid grid-cols-4 gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleUpdateAttendanceStatus(student.id, "Present")}
+                                    className={cn(
+                                      "py-1.5 rounded-xl text-[11px] font-extrabold border transition-all cursor-pointer",
+                                      status === "Present"
+                                        ? "bg-emerald-600 border-emerald-600 text-white shadow-xs"
+                                        : "bg-white text-emerald-700 border-emerald-200/80"
+                                    )}
+                                  >
+                                    Present
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleUpdateAttendanceStatus(student.id, "Absent")}
+                                    className={cn(
+                                      "py-1.5 rounded-xl text-[11px] font-extrabold border transition-all cursor-pointer",
+                                      status === "Absent"
+                                        ? "bg-rose-600 border-rose-600 text-white shadow-xs"
+                                        : "bg-white text-rose-700 border-rose-200/80"
+                                    )}
+                                  >
+                                    Absent
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleUpdateAttendanceStatus(student.id, "Late")}
+                                    className={cn(
+                                      "py-1.5 rounded-xl text-[11px] font-extrabold border transition-all cursor-pointer",
+                                      status === "Late"
+                                        ? "bg-amber-500 border-amber-500 text-white shadow-xs"
+                                        : "bg-white text-amber-700 border-amber-200/80"
+                                    )}
+                                  >
+                                    Late
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const reason = prompt("Enter Early Leave Reason:", record?.earlyOutReason || "Early Departure");
+                                      if (reason !== null) {
+                                        handleUpdateAttendanceStatus(student.id, "Early Leave", reason);
+                                      }
+                                    }}
+                                    className={cn(
+                                      "py-1.5 rounded-xl text-[11px] font-extrabold border transition-all cursor-pointer",
+                                      status === "Early Leave"
+                                        ? "bg-purple-600 border-purple-600 text-white shadow-xs"
+                                        : "bg-white text-purple-700 border-purple-200/80"
+                                    )}
+                                  >
+                                    Early
+                                  </button>
+                                </div>
+
+                                <div className="grid grid-cols-2 gap-1.5">
+                                  <div className="flex items-center gap-1 bg-white/90 border border-slate-200 rounded-xl px-2 py-1">
+                                    <span className="text-[9px] font-black uppercase text-emerald-600 shrink-0">In</span>
+                                    <input
+                                      type="time"
+                                      value={
+                                        record?.inTime ||
+                                        (status !== "Absent" && status !== "Not Recorded" ? "08:30" : "")
+                                      }
+                                      disabled={status === "Absent" || status === "Not Recorded"}
+                                      onChange={(e) => handleUpdateInTime(student.id, e.target.value)}
+                                      className="w-full text-[11px] font-bold text-slate-700 bg-transparent outline-none disabled:opacity-40"
+                                    />
+                                  </div>
+                                  <div className="flex items-center gap-1 bg-white/90 border border-slate-200 rounded-xl px-2 py-1">
+                                    <span className="text-[9px] font-black uppercase text-rose-600 shrink-0">Out</span>
+                                    <input
+                                      type="time"
+                                      value={
+                                        record?.outTime ||
+                                        (status !== "Absent" && status !== "Not Recorded"
+                                          ? resolveForClass(student.class).closingTime
+                                          : "")
+                                      }
+                                      disabled={status === "Absent" || status === "Not Recorded"}
+                                      onChange={(e) => handleUpdateOutTime(student.id, e.target.value)}
+                                      className="w-full text-[11px] font-bold text-slate-700 bg-transparent outline-none disabled:opacity-40"
+                                    />
+                                  </div>
+                                </div>
+
+                                {status === "Early Leave" ? (
+                                  <input
+                                    type="text"
+                                    placeholder="Early exit reason..."
+                                    value={record?.earlyOutReason || ""}
+                                    onChange={(e) => handleUpdateEarlyOutReason(student.id, e.target.value)}
+                                    className="w-full px-2.5 py-1.5 text-[11px] text-purple-900 bg-purple-50 border border-purple-200 rounded-xl outline-none font-semibold"
+                                  />
+                                ) : (
+                                  <input
+                                    type="text"
+                                    placeholder="Remarks..."
+                                    value={record?.remarks || ""}
+                                    onChange={(e) => handleUpdateRemarks(student.id, e.target.value)}
+                                    className="w-full px-2.5 py-1.5 text-[11px] text-slate-700 bg-white/90 border border-slate-200 rounded-xl outline-none font-medium"
+                                  />
+                                )}
+                              </div>
+                            );
+                          })
+                        )
+                      ) : memberType === "Teacher" ? (
+                        filteredTeachers.length === 0 ? (
+                          <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-xs font-semibold text-slate-400">
+                            No teachers found matching your criteria.
+                          </div>
+                        ) : (
+                          filteredTeachers.map((teacher) => {
+                            const record = attendanceMap[`${date}:${teacher.id}`];
+                            const status = getCalculatedStatus(record, date);
+                            const cardTone =
+                              status === "Present"
+                                ? "border-emerald-200 bg-gradient-to-br from-white to-emerald-50/40"
+                                : status === "Absent"
+                                ? "border-rose-200 bg-gradient-to-br from-white to-rose-50/40"
+                                : status === "Late"
+                                ? "border-amber-200 bg-gradient-to-br from-white to-amber-50/40"
+                                : status === "Early Leave"
+                                ? "border-purple-200 bg-gradient-to-br from-white to-purple-50/40"
+                                : "border-indigo-100 bg-white";
+
+                            return (
+                              <div
+                                key={teacher.id}
+                                className={cn("rounded-2xl border p-3 shadow-xs space-y-2.5", cardTone)}
+                              >
+                                <div className="flex items-center justify-between gap-2.5">
+                                  <div className="flex items-center gap-2.5 min-w-0">
+                                    <img
+                                      src={getMemberPhotoUrl(teacher)}
+                                      alt={teacher.name}
+                                      onError={(e) => {
+                                        const fallback = `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(teacher.name)}`;
+                                        if (e.currentTarget.src !== fallback) e.currentTarget.src = fallback;
+                                      }}
+                                      className="w-10 h-10 rounded-xl border border-slate-200 bg-white object-cover shrink-0 shadow-2xs"
+                                      referrerPolicy="no-referrer"
+                                    />
+                                    <div className="min-w-0">
+                                      <h4 className="font-extrabold text-xs text-slate-900 truncate">
+                                        {teacher.name}
+                                      </h4>
+                                      <div className="flex items-center gap-1.5 mt-0.5 text-[10px] font-bold text-slate-500">
+                                        <span className="bg-fuchsia-50 text-fuchsia-700 px-1.5 py-0.5 rounded-md border border-fuchsia-100">
+                                          {teacher.id || "-"}
+                                        </span>
+                                        <span className="truncate">{teacher.subject || "Educator"}</span>
+                                      </div>
+                                    </div>
+                                  </div>
+                                  <span
+                                    className={cn(
+                                      "text-[10px] font-black px-2 py-0.5 rounded-lg border shrink-0",
+                                      status === "Present"
+                                        ? "bg-emerald-600 text-white border-emerald-600"
+                                        : status === "Absent"
+                                        ? "bg-rose-600 text-white border-rose-600"
+                                        : status === "Late"
+                                        ? "bg-amber-500 text-white border-amber-500"
+                                        : status === "Early Leave"
+                                        ? "bg-purple-600 text-white border-purple-600"
+                                        : "bg-slate-100 text-slate-500 border-slate-200"
+                                    )}
+                                  >
+                                    {status === "Not Recorded" ? "Pending" : status}
+                                  </span>
+                                </div>
+
+                                <div className="grid grid-cols-4 gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleUpdateAttendanceStatus(teacher.id, "Present")}
+                                    className={cn(
+                                      "py-1.5 rounded-xl text-[11px] font-extrabold border transition-all cursor-pointer",
+                                      status === "Present"
+                                        ? "bg-emerald-600 border-emerald-600 text-white shadow-xs"
+                                        : "bg-white text-emerald-700 border-emerald-200/80"
+                                    )}
+                                  >
+                                    Present
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleUpdateAttendanceStatus(teacher.id, "Absent")}
+                                    className={cn(
+                                      "py-1.5 rounded-xl text-[11px] font-extrabold border transition-all cursor-pointer",
+                                      status === "Absent"
+                                        ? "bg-rose-600 border-rose-600 text-white shadow-xs"
+                                        : "bg-white text-rose-700 border-rose-200/80"
+                                    )}
+                                  >
+                                    Absent
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleUpdateAttendanceStatus(teacher.id, "Late")}
+                                    className={cn(
+                                      "py-1.5 rounded-xl text-[11px] font-extrabold border transition-all cursor-pointer",
+                                      status === "Late"
+                                        ? "bg-amber-500 border-amber-500 text-white shadow-xs"
+                                        : "bg-white text-amber-700 border-amber-200/80"
+                                    )}
+                                  >
+                                    Late
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const reason = prompt("Enter Early Leave Reason:", record?.earlyOutReason || "Early Departure");
+                                      if (reason !== null) {
+                                        handleUpdateAttendanceStatus(teacher.id, "Early Leave", reason);
+                                      }
+                                    }}
+                                    className={cn(
+                                      "py-1.5 rounded-xl text-[11px] font-extrabold border transition-all cursor-pointer",
+                                      status === "Early Leave"
+                                        ? "bg-purple-600 border-purple-600 text-white shadow-xs"
+                                        : "bg-white text-purple-700 border-purple-200/80"
+                                    )}
+                                  >
+                                    Early
+                                  </button>
+                                </div>
+
+                                <div className="grid grid-cols-2 gap-1.5">
+                                  <div className="flex items-center gap-1 bg-white/90 border border-slate-200 rounded-xl px-2 py-1">
+                                    <span className="text-[9px] font-black uppercase text-emerald-600 shrink-0">In</span>
+                                    <input
+                                      type="time"
+                                      value={
+                                        record?.inTime ||
+                                        (status !== "Absent" && status !== "Not Recorded" ? "09:00" : "")
+                                      }
+                                      disabled={status === "Absent" || status === "Not Recorded"}
+                                      onChange={(e) => handleUpdateInTime(teacher.id, e.target.value)}
+                                      className="w-full text-[11px] font-bold text-slate-700 bg-transparent outline-none disabled:opacity-40"
+                                    />
+                                  </div>
+                                  <div className="flex items-center gap-1 bg-white/90 border border-slate-200 rounded-xl px-2 py-1">
+                                    <span className="text-[9px] font-black uppercase text-rose-600 shrink-0">Out</span>
+                                    <input
+                                      type="time"
+                                      value={
+                                        record?.outTime ||
+                                        (status !== "Absent" && status !== "Not Recorded" ? "15:00" : "")
+                                      }
+                                      disabled={status === "Absent" || status === "Not Recorded"}
+                                      onChange={(e) => handleUpdateOutTime(teacher.id, e.target.value)}
+                                      className="w-full text-[11px] font-bold text-slate-700 bg-transparent outline-none disabled:opacity-40"
+                                    />
+                                  </div>
+                                </div>
+
+                                {status === "Early Leave" ? (
+                                  <input
+                                    type="text"
+                                    placeholder="Early exit reason..."
+                                    value={record?.earlyOutReason || ""}
+                                    onChange={(e) => handleUpdateEarlyOutReason(teacher.id, e.target.value)}
+                                    className="w-full px-2.5 py-1.5 text-[11px] text-purple-900 bg-purple-50 border border-purple-200 rounded-xl outline-none font-semibold"
+                                  />
+                                ) : (
+                                  <input
+                                    type="text"
+                                    placeholder="Remarks..."
+                                    value={record?.remarks || ""}
+                                    onChange={(e) => handleUpdateRemarks(teacher.id, e.target.value)}
+                                    className="w-full px-2.5 py-1.5 text-[11px] text-slate-700 bg-white/90 border border-slate-200 rounded-xl outline-none font-medium"
+                                  />
+                                )}
+                              </div>
+                            );
+                          })
+                        )
+                      ) : null
+                    ) : (
+                      filteredAttendanceData.map((record) => (
+                        <div
+                          key={record.id}
+                          className="bg-white rounded-2xl border border-indigo-100 p-3 shadow-xs space-y-2"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <div>
+                              <h4 className="font-extrabold text-sm text-slate-900">{record.class}</h4>
+                              <p className="text-[11px] font-bold text-slate-500">
+                                {format(new Date(record.date), "MMM dd, yyyy")} • {record.markedBy}
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                              <span className="px-2 py-0.5 bg-emerald-50 border border-emerald-200 text-emerald-700 rounded-full text-[10px] font-bold">
+                                {record.status}
+                              </span>
+                              <button
+                                onClick={() => openEditModal(record)}
+                                className="p-1.5 text-blue-600 bg-blue-50 border border-blue-100 rounded-lg"
+                              >
+                                <Edit2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                          <div className="grid grid-cols-3 gap-1.5 text-center">
+                            <div className="bg-emerald-50 border border-emerald-100 rounded-xl p-1.5">
+                              <p className="text-[9px] font-black text-emerald-600 uppercase">Present</p>
+                              <p className="text-sm font-black text-emerald-800">{record.present}</p>
+                            </div>
+                            <div className="bg-rose-50 border border-rose-100 rounded-xl p-1.5">
+                              <p className="text-[9px] font-black text-rose-600 uppercase">Absent</p>
+                              <p className="text-sm font-black text-rose-800">{record.absent}</p>
+                            </div>
+                            <div className="bg-amber-50 border border-amber-100 rounded-xl p-1.5">
+                              <p className="text-[9px] font-black text-amber-600 uppercase">Late</p>
+                              <p className="text-sm font-black text-amber-800">{record.late}</p>
+                            </div>
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+
+                  <div className="hidden sm:block overflow-x-auto">
                     <table className="w-full text-left text-sm whitespace-nowrap">
                     <thead className="bg-slate-100 text-slate-600 border-b border-slate-200">
                       {selectedClass || viewMode === "detailed" ? (
@@ -3814,22 +4260,23 @@ export default function Attendance() {
           )
         )}
         {activeTab === "absent-manager" && (
-          <div className="space-y-6 animate-fade-in bg-slate-50 p-6 rounded-3xl border border-slate-100 shadow-inner">
+          <div className="space-y-4 sm:space-y-6 animate-fade-in bg-gradient-to-b from-indigo-50/60 via-slate-50 to-slate-50 sm:bg-none sm:bg-slate-50 p-3 sm:p-6 rounded-2xl sm:rounded-3xl border border-indigo-100 sm:border-slate-100 shadow-inner">
              {/* Header */}
-             <div className="flex flex-col lg:flex-row lg:justify-between lg:items-start gap-4 bg-white p-6 rounded-2xl border border-slate-200">
-                <div className="space-y-4 flex-1">
+             <div className="flex flex-col lg:flex-row lg:justify-between lg:items-start gap-3 sm:gap-4 bg-white p-3.5 sm:p-6 rounded-2xl border border-slate-200">
+                <div className="space-y-3 sm:space-y-4 flex-1">
                    <div>
-                      <h3 className="text-xl font-bold text-slate-800 flex items-center gap-2">
-                         <ScanFace className="w-6 h-6 text-indigo-500" />
-                         Live Attendance Monitor (रीयल-टाइम मॉनिटर)
+                      <h3 className="text-base sm:text-xl font-bold text-slate-800 flex items-center gap-2">
+                         <ScanFace className="w-5 h-5 sm:w-6 sm:h-6 text-indigo-500 shrink-0" />
+                         <span>Live Attendance Monitor</span>
+                         <span className="hidden sm:inline">(रीयल-टाइम मॉनिटर)</span>
                       </h3>
-                      <p className="text-sm text-slate-500 mt-1">
+                      <p className="text-xs sm:text-sm text-slate-500 mt-0.5 sm:mt-1">
                          View date-wise, class-wise, and teacher-wise attendance history and records. Watch results filter instantly.
                       </p>
                    </div>
                    
                    {/* Category & Class/Teacher Filters */}
-                   <div className="flex items-center gap-3 flex-wrap">
+                   <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
                       <div className="flex bg-slate-100 p-1 rounded-xl">
                          {(["All", "Student", "Teacher"] as const).map((cat) => (
                             <button
@@ -3840,7 +4287,7 @@ export default function Attendance() {
                                   if (cat !== "Teacher" && cat !== "All") setMonitorTeacherFilter("");
                                }}
                                className={cn(
-                                  "px-3 py-1.5 text-xs font-bold rounded-lg transition-colors",
+                                  "px-2.5 sm:px-3 py-1 sm:py-1.5 text-[11px] sm:text-xs font-bold rounded-lg transition-colors",
                                   monitorCategoryFilter === cat
                                      ? "bg-white text-slate-800 shadow-sm border border-slate-200"
                                      : "text-slate-500 hover:text-slate-700"
@@ -3855,7 +4302,7 @@ export default function Attendance() {
                          <select
                             value={monitorClassFilter}
                             onChange={(e) => setMonitorClassFilter(e.target.value)}
-                            className="bg-slate-50 border border-slate-200 text-slate-700 text-xs font-bold rounded-xl px-3 py-1.5 outline-none focus:border-indigo-300"
+                            className="bg-slate-50 border border-slate-200 text-slate-700 text-xs font-bold rounded-xl px-2.5 sm:px-3 py-1.5 outline-none focus:border-indigo-300"
                          >
 
                             {classes.map((cls) => (
@@ -3868,7 +4315,7 @@ export default function Attendance() {
                          <select
                             value={monitorTeacherFilter}
                             onChange={(e) => setMonitorTeacherFilter(e.target.value)}
-                            className="bg-slate-50 border border-slate-200 text-slate-700 text-xs font-bold rounded-xl px-3 py-1.5 outline-none focus:border-indigo-300 max-w-[180px]"
+                            className="bg-slate-50 border border-slate-200 text-slate-700 text-xs font-bold rounded-xl px-2.5 sm:px-3 py-1.5 outline-none focus:border-indigo-300 max-w-[160px] sm:max-w-[180px]"
                          >
                             <option value="">All Teachers</option>
                             {teachers.map((t) => (
@@ -3879,15 +4326,15 @@ export default function Attendance() {
                    </div>
                 </div>
 
-                <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 lg:self-end flex-wrap">
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-3 lg:self-end flex-wrap w-full lg:w-auto">
                    {/* Status Filter */}
-                   <div className="flex bg-slate-100 p-1 rounded-xl">
+                   <div className="flex bg-slate-100 p-1 rounded-xl overflow-x-auto scrollbar-none">
                       {(["All", "Present", "Absent", "Late", "Early Leave"] as const).map((status) => (
                          <button
                             key={status}
                             onClick={() => setMonitorStatusFilter(status)}
                             className={cn(
-                               "px-3 py-1 text-xs font-bold rounded-lg transition-colors",
+                               "px-2.5 sm:px-3 py-1 text-[11px] sm:text-xs font-bold rounded-lg transition-colors whitespace-nowrap shrink-0",
                                monitorStatusFilter === status
                                   ? status === "Absent" ? "bg-rose-500 text-white shadow-sm"
                                   : status === "Present" ? "bg-emerald-500 text-white shadow-sm"
@@ -3903,9 +4350,11 @@ export default function Attendance() {
                    </div>
 
                    {/* Date picker for history lookup */}
-                   <div className="flex items-center gap-1.5 bg-indigo-50/70 p-1.5 px-3 rounded-xl border border-indigo-100 text-indigo-700 text-xs font-extrabold shadow-xs">
-                      <CalendarIcon className="w-4 h-4 text-indigo-500 shrink-0" />
-                      <span>Date:</span>
+                   <div className="flex items-center justify-between sm:justify-start gap-1.5 bg-indigo-50/70 p-1.5 px-3 rounded-xl border border-indigo-100 text-indigo-700 text-xs font-extrabold shadow-xs">
+                      <span className="flex items-center gap-1.5">
+                        <CalendarIcon className="w-4 h-4 text-indigo-500 shrink-0" />
+                        <span>Date:</span>
+                      </span>
                       <input
                          type="date"
                          value={date}
@@ -3914,20 +4363,20 @@ export default function Attendance() {
                       />
                    </div>
 
-                   <div className="flex gap-1.5">
+                   <div className="grid grid-cols-2 sm:flex gap-1.5">
                      <button
                        onClick={printMonitorList}
-                       className="flex items-center gap-1.5 bg-indigo-50 border border-indigo-200 text-indigo-700 px-3.5 py-2 rounded-xl text-xs font-bold hover:bg-indigo-100 transition-colors shadow-sm cursor-pointer"
+                       className="flex items-center justify-center gap-1.5 bg-indigo-50 border border-indigo-200 text-indigo-700 px-3 sm:px-3.5 py-2 rounded-xl text-xs font-bold hover:bg-indigo-100 transition-colors shadow-sm cursor-pointer"
                      >
-                       <Printer className="w-3.5 h-3.5" />
-                       Print List
+                       <Printer className="w-3.5 h-3.5 shrink-0" />
+                       <span>Print List</span>
                      </button>
                      <button
                        onClick={exportMonitorList}
-                       className="flex items-center gap-1.5 bg-emerald-50 border border-emerald-200 text-emerald-700 px-3.5 py-2 rounded-xl text-xs font-bold hover:bg-emerald-100 transition-colors shadow-sm cursor-pointer"
+                       className="flex items-center justify-center gap-1.5 bg-emerald-50 border border-emerald-200 text-emerald-700 px-3 sm:px-3.5 py-2 rounded-xl text-xs font-bold hover:bg-emerald-100 transition-colors shadow-sm cursor-pointer"
                      >
-                       <FileSpreadsheet className="w-3.5 h-3.5" />
-                       Download Excel
+                       <FileSpreadsheet className="w-3.5 h-3.5 shrink-0" />
+                       <span>Download Excel</span>
                      </button>
                    </div>
                 </div>
@@ -3973,7 +4422,7 @@ export default function Attendance() {
                                </span>
                             </div>
 
-                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-6">
                                {groupedData[group].map((member) => {
                                   const fallbackAvatar = `https://api.dicebear.com/7.x/adventurer/svg?seed=${encodeURIComponent(member.name)}`;
                                   const avatar = member.photoUrl && !member.photoUrl.includes("dicebear") && !member.photoUrl.includes("unsplash") ? member.photoUrl : fallbackAvatar;
@@ -3993,8 +4442,15 @@ export default function Attendance() {
                                      "Other Staff": "bg-violet-50 text-violet-700 border-violet-100"
                                   } as any;
 
+                                  const mobileAccent =
+                                     currentStatus === "Present" ? "border-l-4 border-l-emerald-500 sm:border-l sm:border-l-slate-200"
+                                     : currentStatus === "Absent" ? "border-l-4 border-l-rose-500 sm:border-l sm:border-l-slate-200"
+                                     : currentStatus === "Late" ? "border-l-4 border-l-amber-500 sm:border-l sm:border-l-slate-200"
+                                     : currentStatus === "Early Leave" ? "border-l-4 border-l-purple-500 sm:border-l sm:border-l-slate-200"
+                                     : "";
+
                                   return (
-                                     <div key={member.id} className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm hover:shadow-md hover:border-slate-300 transition-all flex flex-col justify-between group">
+                                     <div key={member.id} className={cn("bg-white rounded-2xl border border-slate-200 p-3.5 sm:p-5 shadow-sm hover:shadow-md hover:border-slate-300 transition-all flex flex-col justify-between group", mobileAccent)}>
                                         <div className="flex items-start justify-between gap-4 mb-3">
                                            <div className="flex items-start gap-4 flex-1">
                                               <img 
@@ -4179,21 +4635,22 @@ export default function Attendance() {
           }
 
           return (
-            <div className="space-y-6 animate-fade-in">
+            <div className="space-y-4 sm:space-y-6 animate-fade-in">
               {/* Interactive Filters Panel */}
-              <div className="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-xs space-y-4">
-                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <div className="bg-gradient-to-br from-white via-emerald-50/35 to-cyan-50/35 sm:bg-none sm:bg-white p-3.5 sm:p-6 rounded-2xl sm:rounded-3xl border border-emerald-200/70 sm:border-slate-200/80 shadow-xs space-y-3 sm:space-y-4">
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 sm:gap-4">
                   <div>
-                    <h3 className="font-bold text-lg text-slate-800 flex items-center gap-2">
-                      <CalendarIcon className="w-5 h-5 text-indigo-500" />
-                      Monthly Register Ledger (मासिक उपस्थिति रजिस्टर)
+                    <h3 className="font-bold text-base sm:text-lg text-slate-800 flex items-center gap-2">
+                      <CalendarIcon className="w-5 h-5 text-emerald-600 sm:text-indigo-500 shrink-0" />
+                      <span>Monthly Register Ledger</span>
+                      <span className="hidden sm:inline">(मासिक उपस्थिति रजिस्टर)</span>
                     </h3>
                     <p className="text-xs text-slate-500 mt-0.5">
                       View, filter, edit custom class/staff lists, and export official printable ledgers.
                     </p>
                   </div>
                   
-                  <div className="flex flex-wrap items-center gap-3">
+                  <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 sm:gap-3">
                     <button
                       onClick={() => {
                         exportMonthlyRegisterCSV(
@@ -4205,10 +4662,10 @@ export default function Attendance() {
                           registerTargetType
                         );
                       }}
-                      className="flex items-center gap-1.5 px-4 py-2 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs cursor-pointer"
+                      className="flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2 bg-white border border-emerald-200 sm:border-slate-200 rounded-xl text-[11px] sm:text-xs font-bold text-emerald-700 sm:text-slate-700 hover:bg-slate-50 transition-colors shadow-xs cursor-pointer"
                     >
-                      <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
-                      <span>Download CSV</span>
+                      <FileSpreadsheet className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-600 shrink-0" />
+                      <span className="truncate">Download CSV</span>
                     </button>
                     <button
                       onClick={() => {
@@ -4221,10 +4678,10 @@ export default function Attendance() {
                           registerTargetType
                         );
                       }}
-                      className="flex items-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 rounded-xl text-xs font-bold text-white transition-colors shadow-sm cursor-pointer"
+                      className="flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2 bg-indigo-600 hover:bg-indigo-700 rounded-xl text-[11px] sm:text-xs font-bold text-white transition-colors shadow-sm cursor-pointer"
                     >
-                      <Printer className="w-4 h-4" />
-                      <span>Print Landscape PDF</span>
+                      <Printer className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+                      <span className="truncate">Print PDF</span>
                     </button>
                     <button
                       onClick={() => {
@@ -4237,10 +4694,10 @@ export default function Attendance() {
                           registerTargetType
                         );
                       }}
-                      className="flex items-center gap-1.5 px-4 py-2 bg-white border border-teal-200 hover:bg-teal-50 rounded-xl text-xs font-bold text-teal-700 transition-colors shadow-xs cursor-pointer"
+                      className="flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2 bg-white border border-teal-200 hover:bg-teal-50 rounded-xl text-[11px] sm:text-xs font-bold text-teal-700 transition-colors shadow-xs cursor-pointer"
                     >
-                      <Download className="w-4 h-4 text-teal-600" />
-                      <span>Early Out CSV</span>
+                      <Download className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-teal-600 shrink-0" />
+                      <span className="truncate">Early Out CSV</span>
                     </button>
                     <button
                       onClick={() => {
@@ -4253,15 +4710,15 @@ export default function Attendance() {
                           registerTargetType
                         );
                       }}
-                      className="flex items-center gap-1.5 px-4 py-2 bg-teal-600 hover:bg-teal-700 rounded-xl text-xs font-bold text-white transition-colors shadow-sm cursor-pointer"
+                      className="flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2 bg-teal-600 hover:bg-teal-700 rounded-xl text-[11px] sm:text-xs font-bold text-white transition-colors shadow-sm cursor-pointer"
                     >
-                      <Printer className="w-4 h-4 text-white" />
-                      <span>Early Out Report</span>
+                      <Printer className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-white shrink-0" />
+                      <span className="truncate">Early Out Report</span>
                     </button>
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 pt-2 border-t border-slate-100">
+                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-4 pt-2 border-t border-slate-100">
                   {/* Target Selector */}
                   <div>
                     <label className="block text-[10px] uppercase font-black text-slate-400 tracking-wider mb-1">
@@ -5395,30 +5852,44 @@ function TabButton({
   icon: Icon,
   label,
   disabled,
+  mobileSpanFull,
+  activeGradient,
+  className,
 }: {
   active: boolean;
   onClick: () => void;
   icon: any;
   label: string;
   disabled?: boolean;
+  mobileSpanFull?: boolean;
+  activeGradient?: string;
+  className?: string;
 }) {
   return (
     <button
       onClick={onClick}
       className={cn(
-        "flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold transition-all shrink-0 whitespace-nowrap",
+        "flex items-center gap-1.5 sm:gap-2 px-2.5 py-2 sm:px-5 sm:py-2.5 rounded-xl text-[11px] sm:text-sm font-bold transition-all shrink-0 whitespace-nowrap cursor-pointer",
+        mobileSpanFull && "col-span-2 sm:col-span-1 justify-center sm:justify-start",
         active
-          ? "bg-slate-900 text-white shadow-sm"
-          : "text-slate-600 hover:bg-slate-50 hover:text-slate-900",
-        disabled && "border border-amber-200/50"
+          ? cn(
+              "bg-gradient-to-r text-white shadow-md sm:bg-none sm:bg-slate-900 sm:shadow-sm",
+              activeGradient || "from-cyan-500 to-indigo-600"
+            )
+          : "bg-white/10 text-slate-200 hover:bg-white/15 sm:bg-none sm:bg-transparent sm:text-slate-600 sm:hover:bg-slate-50 sm:hover:text-slate-900",
+        disabled && "border border-amber-300/50 sm:border-amber-200/50",
+        className
       )}
     >
       <Icon
-        className={cn("w-4 h-4", active ? "text-white" : "text-slate-400")}
+        className={cn(
+          "w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0",
+          active ? "text-white" : "text-cyan-300 sm:text-slate-400"
+        )}
       />
-      <span>{label}</span>
+      <span className="truncate">{label}</span>
       {disabled && (
-        <span className="ml-1 px-1.5 py-0.5 text-[8px] font-extrabold tracking-wider bg-rose-50 text-rose-600 uppercase rounded-md border border-rose-100">
+        <span className="ml-1 px-1.5 py-0.5 text-[8px] font-extrabold tracking-wider bg-rose-500/20 sm:bg-rose-50 text-rose-200 sm:text-rose-600 uppercase rounded-md border border-rose-400/30 sm:border-rose-100">
           OFF
         </span>
       )}
