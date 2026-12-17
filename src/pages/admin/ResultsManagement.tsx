@@ -1278,14 +1278,7 @@ export default function ResultsManagement() {
   return (
     <div className="space-y-3">
       {/* Compact Top Action Bar */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 bg-white border border-slate-200 rounded-xl px-4 py-2.5">
-        <div className="flex items-baseline gap-2.5">
-          <h1 className="text-lg font-bold text-slate-900 tracking-tight whitespace-nowrap">Results Management</h1>
-          <span className="text-xs font-medium text-slate-500 tabular-nums whitespace-nowrap">
-            · {filteredResults.length} records
-          </span>
-        </div>
-
+      <div className="flex flex-wrap items-center justify-between gap-2 bg-white border border-slate-200 rounded-xl px-4 py-2.5">
         <div className="flex flex-wrap items-center gap-1.5">
           <button
             onClick={() => window.open('/#/result', '_blank')}
