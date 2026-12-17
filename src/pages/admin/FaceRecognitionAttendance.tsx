@@ -103,9 +103,15 @@ export default function FaceRecognitionAttendance() {
   const [loadingText, setLoadingText] = useState("Loading models...");
   const [isCameraActive, setIsCameraActive] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(true);
-  const [facingMode, setFacingMode] = useState<"user" | "environment">(
-    "environment",
-  );
+  const [facingMode, setFacingMode] = useState<"user" | "environment">(() => {
+    try {
+      return localStorage.getItem("bhogamur_face_camera_facing") === "environment"
+        ? "environment"
+        : "user";
+    } catch {
+      return "user";
+    }
+  });
   const [videoDevices, setVideoDevices] = useState<MediaDeviceInfo[]>([]);
   const [selectedDeviceId, setSelectedDeviceId] = useState<string>("");
 
@@ -262,14 +268,9 @@ export default function FaceRecognitionAttendance() {
         const devices = await navigator.mediaDevices.enumerateDevices();
         const videoInputs = devices.filter((device) => device.kind === "videoinput");
         setVideoDevices(videoInputs);
-        if (videoInputs.length > 0) {
-          const savedCamera = localStorage.getItem("bhogamur_selected_camera_id");
-          if (savedCamera && videoInputs.some(v => v.deviceId === savedCamera)) {
-            setSelectedDeviceId(savedCamera);
-          } else {
-            // If none saved or invalid, use first available
-            setSelectedDeviceId((prev) => prev || videoInputs[0].deviceId);
-          }
+        const savedCamera = localStorage.getItem("bhogamur_selected_camera_id");
+        if (savedCamera && videoInputs.some(v => v.deviceId === savedCamera)) {
+          setSelectedDeviceId(savedCamera);
         }
       }
     } catch (err) {
@@ -435,9 +436,9 @@ export default function FaceRecognitionAttendance() {
     }
 
     const startVideo = () => {
-      const constraints = selectedDeviceId
+      const constraints: MediaStreamConstraints = selectedDeviceId
         ? { video: { deviceId: { ideal: selectedDeviceId } } }
-        : { video: { facingMode: facingMode } };
+        : { video: { facingMode: { ideal: facingMode } } };
 
       navigator.mediaDevices
         .getUserMedia(constraints)
@@ -1117,39 +1118,59 @@ export default function FaceRecognitionAttendance() {
   >("recognized");
 
   return (
-    <div className="space-y-6 animate-fade-in text-slate-800">
-      {/* Header with Exit */}
-      <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4 bg-white p-6 rounded-3xl border border-slate-100 shadow-sm">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="p-2 bg-indigo-50 text-indigo-600 rounded-xl">
-              <Camera className="w-5 h-5" />
-            </span>
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-              Face Recognition Attendance Panel
+    <div className="space-y-4 animate-fade-in text-slate-800">
+      {/* Compact Header with Exit */}
+      <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 bg-white px-4 py-3 rounded-xl border border-slate-200">
+        <div className="flex items-center gap-2.5">
+          <span className="p-2 bg-indigo-50 text-indigo-600 rounded-lg shrink-0">
+            <Camera className="w-4 h-4" />
+          </span>
+          <div>
+            <h1 className="text-lg font-bold tracking-tight text-slate-900">
+              Face Recognition Attendance
             </h1>
+            <p className="text-slate-500 text-xs">
+              Portrait live face check-in & early-out attendance logs.
+            </p>
           </div>
-          <p className="text-slate-500 text-sm mt-1">
-            Check-in students or manage early-out leaves (Chutti) with live
-            facial recognition scan logs.
-          </p>
         </div>
-        <button
-          onClick={() => navigate("/admin/attendance")}
-          className="px-6 py-2.5 rounded-xl text-sm font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition-all flex items-center justify-center gap-2 self-start sm:self-center"
-        >
-          <X className="w-4 h-4" /> Close Panel
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              const nextFacing = facingMode === "user" ? "environment" : "user";
+              setFacingMode(nextFacing);
+              setSelectedDeviceId("");
+              try {
+                localStorage.setItem("bhogamur_face_camera_facing", nextFacing);
+                localStorage.removeItem("bhogamur_selected_camera_id");
+              } catch {
+                // Ignore storage errors
+              }
+            }}
+            className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-50 text-sky-700 border border-sky-200 hover:bg-sky-100 transition-colors flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+            title="Switch Front or Back Camera"
+          >
+            <RefreshCcw className="w-3.5 h-3.5" />
+            <span>{facingMode === "user" ? "Front Cam" : "Back Cam"}</span>
+          </button>
+          <button
+            onClick={() => navigate("/admin/attendance")}
+            className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200 transition-colors flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5" /> Close
+          </button>
+        </div>
       </div>
 
-      {/* Dictionary Building Optimizer Options */}
-      <div className="bg-white p-4 rounded-2xl border border-blue-100 shadow-xs flex flex-wrap items-center gap-4">
-        <div className="flex items-center gap-2">
-          <Filter className="w-4 h-4 text-blue-600" />
-          <span className="text-xs font-bold text-slate-700 uppercase tracking-widest">Dictionary Optimizer:</span>
+      {/* Compact Dictionary Building Optimizer Options */}
+      <div className="bg-white px-4 py-2.5 rounded-xl border border-slate-200 flex flex-wrap items-center gap-2.5">
+        <div className="flex items-center gap-1.5">
+          <Filter className="w-3.5 h-3.5 text-indigo-600" />
+          <span className="text-xs font-semibold text-slate-700">Dictionary:</span>
         </div>
         <select 
-          className="bg-slate-50 border border-slate-200 text-xs font-bold text-slate-700 py-2 px-3 rounded-lg outline-none focus:ring-2 focus:ring-blue-500"
+          className="bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700 py-1.5 px-2.5 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500/20"
           value={dictionaryFilterType}
           onChange={(e) => {
             setDictionaryFilterType(e.target.value as any);
@@ -1163,7 +1184,7 @@ export default function FaceRecognitionAttendance() {
 
         {dictionaryFilterType === "Student" && (
           <select 
-            className="bg-slate-50 border border-slate-200 text-xs font-bold text-slate-700 py-2 px-3 rounded-lg outline-none focus:ring-2 focus:ring-blue-500"
+            className="bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700 py-1.5 px-2.5 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500/20"
             value={dictionaryFilterClass}
             onChange={(e) => setDictionaryFilterClass(e.target.value)}
           >
@@ -1172,93 +1193,80 @@ export default function FaceRecognitionAttendance() {
             ))}
           </select>
         )}
-        <span className="text-[10px] text-slate-400 font-medium ml-auto">
-          Applies instantly to facial scanning models for faster detection
+        <span className="text-[11px] text-slate-500 ml-auto hidden sm:inline">
+          Instant class-level face matching
         </span>
       </div>
 
       {!isModelsLoaded || isFaceMatcherLoading ? (
-        <div className="bg-white border border-slate-200/60 shadow-xs rounded-[2.5rem] p-12 flex flex-col items-center justify-center text-center min-h-[400px]">
-          <div className="relative flex items-center justify-center mb-6">
-            <span className="absolute inline-flex h-16 w-16 rounded-full bg-blue-100 animate-ping opacity-60"></span>
-            <RefreshCcw className="relative w-12 h-12 text-blue-600 animate-spin" />
-          </div>
-          <h3 className="text-xl font-bold text-slate-800">
-            Booting AI Facial Matcher Models
+        <div className="bg-white border border-slate-200 rounded-xl p-8 flex flex-col items-center justify-center text-center min-h-[320px]">
+          <RefreshCcw className="w-8 h-8 text-indigo-600 animate-spin mb-3" />
+          <h3 className="text-base font-bold text-slate-800">
+            Loading AI Face Models
           </h3>
-          <p className="text-slate-500 mt-2 text-sm max-w-md">{loadingText}</p>
+          <p className="text-slate-500 mt-1 text-xs max-w-md">{loadingText}</p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
           {/* LEFT / MAIN WORKSPACE AREA */}
-          <div className="lg:col-span-2 space-y-6">
-            {/* Mode Selection Headers */}
-            <div className="bg-slate-100/80 p-2 rounded-2xl border border-slate-250/30 flex justify-between items-center gap-2">
-              <div className="flex-1 grid grid-cols-2 gap-2">
+          <div className="lg:col-span-5 xl:col-span-5 space-y-3">
+            {/* Compact Mode & Group Strip */}
+            <div className="bg-white p-2 rounded-xl border border-slate-200 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex-1 grid grid-cols-2 gap-1.5">
                 <button
                   onClick={() => {
                     setScanMode("check-in");
                     setSelectedPerson(null);
                   }}
-                  className={`flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-xs font-extrabold uppercase transition-all tracking-wider ${
+                  className={`py-2 px-3 rounded-lg text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
                     scanMode === "check-in"
-                      ? "bg-white text-emerald-700 shadow-md border border-slate-200"
-                      : "text-slate-600 hover:bg-white/50"
+                      ? "bg-emerald-600 text-white"
+                      : "bg-slate-50 text-slate-600 hover:bg-slate-100"
                   }`}
                 >
-                  🌅 Arrival (Check-In)
+                  Arrival (In)
                 </button>
                 <button
                   onClick={() => {
                     setScanMode("early-out");
                     setSelectedPerson(null);
                   }}
-                  className={`flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-xs font-extrabold uppercase transition-all tracking-wider ${
+                  className={`py-2 px-3 rounded-lg text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
                     scanMode === "early-out"
-                      ? "bg-rose-50 text-rose-800 shadow-md border border-rose-200"
-                      : "text-slate-600 hover:bg-white/50"
+                      ? "bg-rose-600 text-white"
+                      : "bg-slate-50 text-slate-600 hover:bg-slate-100"
                   }`}
                 >
-                  🚪 Early Out / Leave (Chutti)
+                  Early Out
                 </button>
               </div>
 
-              <div className="flex items-center gap-1 px-3 border-l border-slate-200">
-                <button
-                  onClick={() => setSoundEnabled(!soundEnabled)}
-                  title={
-                    soundEnabled
-                      ? "Mute audio indicator"
-                      : "Unmute audio indicator"
-                  }
-                  className={`p-2.5 rounded-xl transition-all ${
-                    soundEnabled
-                      ? "text-indigo-600 bg-indigo-50 border border-indigo-100"
-                      : "text-slate-400 hover:bg-slate-200"
-                  }`}
-                >
-                  {soundEnabled ? (
-                    <Volume2 className="w-4 h-4" />
-                  ) : (
-                    <VolumeX className="w-4 h-4" />
-                  )}
-                </button>
-              </div>
+              <button
+                onClick={() => setSoundEnabled(!soundEnabled)}
+                title={soundEnabled ? "Mute audio" : "Unmute audio"}
+                className={`p-2 rounded-lg border transition-colors cursor-pointer ${
+                  soundEnabled
+                    ? "text-indigo-600 bg-indigo-50 border-indigo-200"
+                    : "text-slate-400 bg-slate-50 border-slate-200 hover:bg-slate-100"
+                }`}
+              >
+                {soundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+              </button>
             </div>
 
             {/* Target Group Selector */}
-            <div className="flex justify-center bg-white border border-slate-200 rounded-[1.5rem] p-1.5 shadow-sm max-w-sm mx-auto">
+            <div className="grid grid-cols-2 gap-1.5 bg-white border border-slate-200 rounded-xl p-1">
               {(["Student", "Staff"] as const).map((group) => (
                 <button
                   key={group}
                   onClick={() => {
                     setScanTargetGroup(group);
-                    setRecognizedPeople(new Set()); // Reset on switch
+                    setRecognizedPeople(new Set());
                   }}
-                  className={`flex-1 py-2 text-xs font-bold uppercase tracking-wider rounded-xl transition-all ${
+                  className={`py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
                     scanTargetGroup === group
-                      ? "bg-indigo-600 text-white shadow-md"
-                      : "text-slate-500 hover:bg-slate-100"
+                      ? "bg-indigo-600 text-white"
+                      : "text-slate-600 hover:bg-slate-100"
                   }`}
                 >
                   {group} Scan
@@ -1267,19 +1275,15 @@ export default function FaceRecognitionAttendance() {
             </div>
 
             {/* 24-Hour Override Toggle Option (Super Admin Controls) */}
-            <div className="flex flex-col sm:flex-row items-center justify-between bg-slate-100/50 border border-slate-200/60 rounded-2xl p-3 px-4 max-w-sm mx-auto shadow-xs gap-3">
-              <div className="flex items-center gap-2.5">
-                <Clock
-                  className={`w-4 h-4 ${override24h ? "text-indigo-600 animate-pulse" : "text-slate-400"}`}
-                />
+            <div className="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 gap-2">
+              <div className="flex items-center gap-2">
+                <Clock className={`w-4 h-4 ${override24h ? "text-indigo-600" : "text-slate-400"}`} />
                 <div className="text-left">
-                  <p className="text-[11px] font-extrabold text-slate-800 uppercase tracking-widest">
-                    24-Hour Attendance (24 घंटे चालू)
+                  <p className="text-xs font-semibold text-slate-800">
+                    24-Hour Attendance
                   </p>
-                  <p className="text-[9px] text-slate-500 font-bold uppercase">
-                    {user?.role === "Super Admin"
-                      ? "⚡ Super Admin Bypass"
-                      : "🔒 Super Admin Option Only"}
+                  <p className="text-[10px] text-slate-500">
+                    {user?.role === "Super Admin" ? "Super Admin Bypass" : "Super Admin Only"}
                   </p>
                 </div>
               </div>
@@ -1427,58 +1431,42 @@ export default function FaceRecognitionAttendance() {
               </div>
             ) : null}
 
-            {/* CAMERA STREAM VERIFICATION MODULE / FEED */}
-            <div className="bg-white rounded-[2rem] border border-slate-200 shadow-sm p-6 flex flex-col items-center relative min-h-[400px] w-full">
+            {/* CAMERA STREAM VERIFICATION MODULE / FEED (PORTRAIT 3:4) */}
+            <div className="bg-white rounded-xl border border-slate-200 p-3 flex flex-col items-center relative w-full">
               {!isAllowedToScan ? (
-                <div className="w-full flex flex-col items-center justify-center text-center py-12 px-6 min-h-[350px] animate-fade-in z-10">
-                  <div className="w-16 h-16 bg-rose-50 border border-rose-100 rounded-3xl flex items-center justify-center text-rose-500 mb-5 shadow-xs">
-                    <Clock className="w-8 h-8 animate-pulse" />
+                <div className="w-full flex flex-col items-center justify-center text-center py-10 px-4 min-h-[340px] animate-fade-in z-10">
+                  <div className="w-12 h-12 bg-rose-50 border border-rose-200 rounded-xl flex items-center justify-center text-rose-500 mb-3">
+                    <Clock className="w-6 h-6" />
                   </div>
-                  <h3 className="text-xl font-extrabold text-slate-800 font-sans tracking-tight">
+                  <h3 className="text-base font-bold text-slate-800">
                     Attendance Offline / छुट्टी का समय
                   </h3>
-                  <p className="text-slate-500 text-sm max-w-md mt-2.5 leading-relaxed">
-                    School attendance is configured to run daily from{" "}
-                    <span className="text-emerald-600 font-bold">07:00 AM</span>{" "}
-                    to <span className="text-rose-600 font-bold">04:00 PM</span>{" "}
-                    (Indian Standard Time). Outside these hours, registration is
-                    locked.
+                  <p className="text-slate-500 text-xs max-w-xs mt-1.5 leading-relaxed">
+                    Configured hours: <strong className="text-emerald-600">07:00 AM</strong> – <strong className="text-rose-600">04:00 PM</strong> IST.
                   </p>
-                  <div className="mt-5 px-5 py-2.5 bg-slate-900 border border-slate-850 rounded-2xl text-emerald-400 font-mono text-sm tracking-widest shadow-inner flex items-center gap-2">
-                    <span className="h-2.5 w-2.5 rounded-full bg-emerald-500 animate-ping"></span>
-                    <span>IST CLOCK: {istTimeString || "Calculating..."}</span>
+                  <div className="mt-4 px-3.5 py-2 bg-slate-900 rounded-lg text-emerald-400 font-mono text-xs tabular-nums">
+                    IST: {istTimeString || "..."}
                   </div>
 
                   {user?.role === "Super Admin" ? (
-                    <div className="w-full max-w-xs bg-indigo-50/50 p-4 border border-indigo-100 rounded-2xl mt-8">
-                      <p className="text-[10px] text-indigo-800 font-extrabold uppercase tracking-widest mb-3">
-                        🛠️ Super Admin Bypass Panel
-                      </p>
-                      <button
-                        onClick={() => {
-                          setOverride24h(true);
-                          try {
-                            localStorage.setItem(
-                              "bhogamur_attendance_24h_override",
-                              "true",
-                            );
-                          } catch {
-                            // Ignore storage quota errors
-                          }
-                        }}
-                        className="w-full py-2.5 px-4 bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] text-white rounded-xl text-xs font-bold transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer border-none"
-                      >
-                        <Check className="w-4 h-4" />
-                        <span>Force Open 24h Attendance</span>
-                      </button>
-                    </div>
+                    <button
+                      onClick={() => {
+                        setOverride24h(true);
+                        try {
+                          localStorage.setItem("bhogamur_attendance_24h_override", "true");
+                        } catch {
+                          // Ignore storage quota errors
+                        }
+                      }}
+                      className="mt-4 py-2 px-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Check className="w-3.5 h-3.5" />
+                      <span>Open 24h Attendance</span>
+                    </button>
                   ) : (
-                    <div className="mt-8 flex items-center gap-2 p-3 bg-amber-50/60 border border-amber-100 rounded-xl text-xs font-medium text-amber-700 max-w-xs text-left">
-                      <ShieldAlert className="w-4 h-4 shrink-0 text-amber-500" />
-                      <span>
-                        Only Super Admins can override this schedule lock.
-                        Please contact your administrator.
-                      </span>
+                    <div className="mt-4 flex items-center gap-2 p-2.5 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-800 max-w-xs text-left">
+                      <ShieldAlert className="w-4 h-4 shrink-0 text-amber-600" />
+                      <span>Only Super Admins can override schedule lock.</span>
                     </div>
                   )}
                 </div>
@@ -1486,115 +1474,104 @@ export default function FaceRecognitionAttendance() {
                 <>
                   {/* Simulation Overlay Banner */}
                   {isSimulatingFaceScan && (
-                    <div className="absolute inset-0 bg-slate-900/95 rounded-[2rem] z-20 flex flex-col items-center justify-center p-6 text-center animate-fade-in overflow-hidden">
-                      {/* Laser scanning moving animation */}
-                      <div
-                        className="absolute top-0 left-0 right-0 h-1 bg-cyan-400/80 shadow-[0_0_15px_#22d3ee] animate-pulse"
-                        style={{
-                          animation: "bounce 2.2s infinite ease-in-out",
-                        }}
-                      ></div>
-
-                      <div className="relative mb-6">
-                        <div className="w-24 h-24 rounded-full border-4 border-cyan-400 border-t-transparent animate-spin flex items-center justify-center"></div>
-                        <Camera className="w-10 h-10 text-cyan-400 absolute top-7 left-7 animate-pulse" />
+                    <div className="absolute inset-0 bg-slate-900/95 rounded-xl z-20 flex flex-col items-center justify-center p-6 text-center animate-fade-in overflow-hidden">
+                      <div className="w-16 h-16 rounded-full border-4 border-cyan-400 border-t-transparent animate-spin flex items-center justify-center mb-4">
+                        <Camera className="w-6 h-6 text-cyan-400" />
                       </div>
-
-                      <h4 className="text-xl font-extrabold text-white uppercase tracking-wider">
-                        Simulating Face Recognition
+                      <h4 className="text-base font-bold text-white uppercase tracking-wider">
+                        Verifying Face
                       </h4>
-                      <p className="text-xs text-slate-300 mt-2 max-w-sm">
-                        Comparing bio-metric scan records with school datastore
-                        signatures. Please stand still...
-                      </p>
-
-                      {/* Fake Progress Indicator */}
-                      <div className="w-64 bg-slate-800 rounded-full h-2 mt-6 overflow-hidden border border-slate-700">
-                        <div
-                          className="bg-cyan-500 h-full transition-all duration-350"
-                          style={{ width: `${simulationProgress}%` }}
-                        ></div>
+                      <div className="w-48 bg-slate-800 rounded-full h-1.5 mt-4 overflow-hidden">
+                        <div className="bg-cyan-500 h-full transition-all duration-300" style={{ width: `${simulationProgress}%` }} />
                       </div>
-                      <span className="text-[10px] uppercase font-bold text-cyan-400 mt-2 tracking-widest">
-                        Matching Progress: {simulationProgress}%
+                      <span className="text-[11px] font-mono tabular-nums text-cyan-400 mt-2">
+                        {simulationProgress}%
                       </span>
                     </div>
                   )}
 
                   {loadingText && (
-                    <div className="absolute top-4 bg-yellow-100 text-yellow-800 px-4 py-2 rounded-xl text-xs font-bold z-10 shadow-sm border border-yellow-250">
+                    <div className="w-full mb-2 bg-amber-50 text-amber-800 px-3 py-1.5 rounded-lg text-xs font-medium border border-amber-200 text-center">
                       {loadingText}
                     </div>
                   )}
 
-                  {/* Feed container */}
-                  <div className="relative w-full overflow-hidden bg-slate-950 rounded-2xl shadow-inner mx-auto flex justify-center items-center min-h-[300px] md:min-h-[420px]">
+                  {/* Portrait 3:4 Feed container */}
+                  <div className="relative w-full max-w-[340px] aspect-[3/4] overflow-hidden bg-slate-950 rounded-lg mx-auto flex justify-center items-center border border-slate-800">
                     {/* Camera switch & dropdown selector buttons */}
-                    {isCameraActive && !isSimulatingFaceScan && (
-                      <>
-                        {videoDevices.length > 0 && (
-                          <div className="absolute top-4 left-4 z-20 flex items-center gap-1.5 px-3 py-1.5 bg-slate-900/80 hover:bg-slate-900 text-white rounded-xl text-xs font-bold border border-slate-700 shadow-md backdrop-blur-xs transition-all">
-                            <Camera className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
-                            <select
-                              className="bg-transparent border-none text-white text-xs font-bold outline-none cursor-pointer max-w-[130px] md:max-w-[185px] appearance-none"
-                              value={selectedDeviceId}
-                              onChange={(e) => {
-                                setSelectedDeviceId(e.target.value);
-                                try {
-                                  localStorage.setItem("bhogamur_selected_camera_id", e.target.value);
-                                } catch {
-                                  // Ignore storage quota errors
-                                }
-                              }}
-                              title="Select Camera Input"
-                            >
-                              {videoDevices.map((device, idx) => (
-                                <option key={device.deviceId || idx} value={device.deviceId} className="bg-slate-900 text-white">
-                                  {device.label || `Camera Device ${idx + 1}`}
-                                </option>
-                              ))}
-                            </select>
-                          </div>
-                        )}
-                        
-                        <button
-                          onClick={() =>
-                            setFacingMode((prev) =>
-                              prev === "user" ? "environment" : "user",
-                            )
-                          }
-                          className="absolute top-4 right-4 z-20 flex items-center gap-1.5 px-3 py-1.5 bg-slate-900/80 hover:bg-slate-900 text-white rounded-xl text-xs font-bold border border-slate-700 shadow-md backdrop-blur-xs transition-all cursor-pointer scale-100 active:scale-95"
-                          title="Switch Camera (Front/Back)"
+                    <div className="absolute top-2.5 inset-x-2.5 z-20 flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 px-2.5 py-1 bg-slate-900/85 text-white rounded-lg text-xs font-semibold border border-slate-700 backdrop-blur-xs min-w-0">
+                        <Camera className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+                        <select
+                          className="bg-transparent border-none text-white text-xs font-semibold outline-none cursor-pointer max-w-[130px] truncate"
+                          value={selectedDeviceId}
+                          onChange={(e) => {
+                            setSelectedDeviceId(e.target.value);
+                            try {
+                              if (e.target.value) {
+                                localStorage.setItem("bhogamur_selected_camera_id", e.target.value);
+                              } else {
+                                localStorage.removeItem("bhogamur_selected_camera_id");
+                              }
+                            } catch {
+                              // Ignore storage quota errors
+                            }
+                          }}
+                          title="Select Camera Input"
                         >
-                          <RefreshCcw className="w-3.5 h-3.5" />
-                          <span>
-                            {facingMode === "user" ? "Front Cam" : "Back Cam"}
-                          </span>
-                        </button>
-                      </>
-                    )}
+                          <option value="" className="bg-slate-900 text-white">
+                            Auto ({facingMode === "user" ? "Front" : "Back"})
+                          </option>
+                          {videoDevices.map((device, idx) => (
+                            <option key={device.deviceId || idx} value={device.deviceId} className="bg-slate-900 text-white">
+                              {device.label || `Camera ${idx + 1}`}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const nextFacing = facingMode === "user" ? "environment" : "user";
+                          setFacingMode(nextFacing);
+                          setSelectedDeviceId("");
+                          try {
+                            localStorage.setItem("bhogamur_face_camera_facing", nextFacing);
+                            localStorage.removeItem("bhogamur_selected_camera_id");
+                          } catch {
+                            // Ignore storage quota errors
+                          }
+                        }}
+                        className="flex items-center gap-1 px-2.5 py-1 bg-slate-900/85 hover:bg-slate-900 text-white rounded-lg text-xs font-semibold border border-slate-700 backdrop-blur-xs transition-colors cursor-pointer shrink-0"
+                        title="Switch Camera (Front/Back)"
+                      >
+                        <RefreshCcw className="w-3 h-3 text-sky-400" />
+                        <span>{facingMode === "user" ? "Front" : "Back"}</span>
+                      </button>
+                    </div>
+
                     <video
                       ref={videoRef}
                       autoPlay
                       muted
                       playsInline
                       onPlay={handleVideoPlay}
-                      className={`w-full h-auto object-cover max-h-[500px] rounded-2xl transform ${facingMode === "user" ? "-scale-x-100" : ""}`}
+                      className={`w-full h-full object-cover transform ${facingMode === "user" ? "-scale-x-100" : ""}`}
                     />
                     <canvas
                       ref={canvasRef}
-                      className={`absolute top-0 left-0 w-full h-full transform ${facingMode === "user" ? "-scale-x-100" : ""}`}
+                      className={`absolute inset-0 w-full h-full object-cover transform ${facingMode === "user" ? "-scale-x-100" : ""}`}
                     />
 
                     {!videoRef.current?.srcObject && !isSimulatingFaceScan && (
-                      <div className="absolute inset-0 flex flex-col items-center justify-center text-white bg-slate-900 p-8">
-                        <span className="p-4 bg-slate-800 rounded-full border border-slate-700/60 mb-4 text-indigo-400">
-                          <Camera className="w-8 h-8" />
+                      <div className="absolute inset-0 flex flex-col items-center justify-center text-white bg-slate-900 p-6 text-center">
+                        <span className="p-3 bg-slate-800 rounded-full border border-slate-700 mb-3 text-indigo-400">
+                          <Camera className="w-6 h-6" />
                         </span>
-                        <h4 className="text-lg font-bold">Cam Live Feed</h4>
-                        <p className="text-xs text-slate-400 mt-1 max-w-md text-center">
-                          Webcam access is ready. Toggle face recognition below
-                          to parse class descriptors automatically.
+                        <h4 className="text-sm font-bold">Portrait Face Scanner</h4>
+                        <p className="text-xs text-slate-400 mt-1 max-w-[220px]">
+                          Start camera to verify student or staff identity.
                         </p>
 
                         {!isCameraActive ? (
@@ -1603,34 +1580,25 @@ export default function FaceRecognitionAttendance() {
                               setActionSuccess("");
                               setIsCameraActive(true);
                             }}
-                            className="px-6 py-3 rounded-xl text-xs font-extrabold uppercase bg-indigo-600 hover:bg-indigo-700 text-white shadow-md transition-all mt-6 tracking-wider flex items-center gap-2"
+                            className="px-4 py-2 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white transition-colors mt-4 flex items-center gap-1.5 cursor-pointer"
                           >
-                            🚀 Start Real Camera
+                            Start Camera
                           </button>
                         ) : (
-                          <div className="flex items-center gap-2 text-indigo-400 font-extrabold text-xs uppercase tracking-widest mt-6 animate-pulse">
-                            <RefreshCcw className="w-4 h-4 animate-spin" />{" "}
-                            Waiting for Camera Permission...
+                          <div className="flex items-center gap-1.5 text-indigo-400 font-semibold text-xs mt-4">
+                            <RefreshCcw className="w-3.5 h-3.5 animate-spin" />
+                            <span>Starting Camera...</span>
                           </div>
                         )}
                       </div>
                     )}
                   </div>
 
-                  <div className="w-full mt-4 flex items-center justify-between text-xs font-bold text-slate-400 py-1 bg-slate-50 px-4 rounded-xl border border-slate-100">
-                    <span className="flex items-center gap-1.5">
-                      <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse"></span>{" "}
-                      Mode:{" "}
-                      <span className="text-slate-700">
-                        {scanMode === "check-in"
-                          ? "Check-In"
-                          : "Chutti (Leave)"}
-                      </span>
-                    </span>
+                  <div className="w-full max-w-[340px] mt-2.5 flex items-center justify-between text-xs font-medium text-slate-500 py-1.5 bg-slate-50 px-3 rounded-lg border border-slate-200">
                     <span>
-                      Date:{" "}
-                      <time className="text-slate-800">{todayDateStr}</time>
+                      Mode: <strong className="text-slate-800">{scanMode === "check-in" ? "Check-In" : "Early Out"}</strong>
                     </span>
+                    <time className="font-mono tabular-nums text-slate-700">{todayDateStr}</time>
                   </div>
                 </>
               )}
@@ -1638,7 +1606,7 @@ export default function FaceRecognitionAttendance() {
           </div>
 
           {/* RIGHT SIDEBAR PANEL */}
-          <div className="bg-white rounded-[2.5rem] border border-slate-200 shadow-sm p-6 flex flex-col h-[650px] lg:h-auto lg:min-h-[600px]">
+          <div className="lg:col-span-7 xl:col-span-7 bg-white rounded-xl border border-slate-200 p-4 flex flex-col min-h-[540px]">
             {/* Sidebar navigation internal tabs */}
             <div className="grid grid-cols-4 gap-1 bg-slate-100 rounded-xl p-1 mb-6">
               <button

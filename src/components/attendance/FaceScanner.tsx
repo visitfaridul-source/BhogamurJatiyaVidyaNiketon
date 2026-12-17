@@ -15,6 +15,7 @@ import {
   VolumeX,
   Filter,
   Clock,
+  RefreshCcw,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { motion, AnimatePresence } from "motion/react";
@@ -69,6 +70,15 @@ export default function FaceScanner({
   const [isScanning, setIsScanning] = useState(true);
   const [modelsLoaded, setModelsLoaded] = useState(false);
   const [videoDevices, setVideoDevices] = useState<MediaDeviceInfo[]>([]);
+  const [facingMode, setFacingMode] = useState<"user" | "environment">(() => {
+    try {
+      return localStorage.getItem("bhogamur_face_camera_facing") === "environment"
+        ? "environment"
+        : "user";
+    } catch {
+      return "user";
+    }
+  });
   const [selectedDeviceId, setSelectedDeviceId] = useState<string>("");
   const [cameraError, setCameraError] = useState<string>("");
   const [isRegisterModalOpen, setIsRegisterModalOpen] = useState(false);
@@ -124,13 +134,9 @@ export default function FaceScanner({
         const devices = await navigator.mediaDevices.enumerateDevices();
         const videoInputs = devices.filter((device) => device.kind === "videoinput");
         setVideoDevices(videoInputs);
-        if (videoInputs.length > 0 && !selectedDeviceId) {
-          const savedCamera = localStorage.getItem("bhogamur_selected_camera_id");
-          if (savedCamera && videoInputs.some(v => v.deviceId === savedCamera)) {
-            setSelectedDeviceId(savedCamera);
-          } else {
-            setSelectedDeviceId(videoInputs[0].deviceId);
-          }
+        const savedCamera = localStorage.getItem("bhogamur_selected_camera_id");
+        if (savedCamera && !selectedDeviceId && videoInputs.some(v => v.deviceId === savedCamera)) {
+          setSelectedDeviceId(savedCamera);
         }
       }
     } catch (err) {
@@ -478,7 +484,7 @@ export default function FaceScanner({
     createFaceMatcher();
   }, [modelsLoaded, students, teachers, cacheVersion, dictionaryFilterType, dictionaryFilterClass]);
 
-  // Pre-fetch camera permissions on mounting and list all video devices instantly
+  // Pre-fetch camera devices on mount without forcing an explicit deviceId over facingMode
   useEffect(() => {
     if (navigator.mediaDevices && navigator.mediaDevices.enumerateDevices) {
       navigator.mediaDevices.enumerateDevices()
@@ -488,24 +494,33 @@ export default function FaceScanner({
           const savedCamera = localStorage.getItem("bhogamur_selected_camera_id");
           if (savedCamera && videoInputs.some(v => v.deviceId === savedCamera)) {
             setSelectedDeviceId(savedCamera);
-          } else if (videoInputs.length > 0) {
-            setSelectedDeviceId(videoInputs[0].deviceId);
           }
         })
         .catch(err => console.log("Initial enumerateDevices failed:", err));
     }
   }, []);
 
-  // Automatically start tracking video play inside stream setup
+  const toggleCameraFacing = () => {
+    const nextFacing = facingMode === "user" ? "environment" : "user";
+    setFacingMode(nextFacing);
+    setSelectedDeviceId("");
+    try {
+      localStorage.setItem("bhogamur_face_camera_facing", nextFacing);
+      localStorage.removeItem("bhogamur_selected_camera_id");
+    } catch {
+      // Ignore storage quota errors
+    }
+  };
 
+  // Automatically start tracking video play inside stream setup
   useEffect(() => {
     let stream: MediaStream | null = null;
     setCameraError("");
 
     if (isScanning && !isRegisterModalOpen && modelsLoaded && videoRef.current) {
-      const constraints = selectedDeviceId 
-        ? { video: { deviceId: { ideal: selectedDeviceId } } } 
-        : { video: { facingMode: 'environment' } };
+      const constraints: MediaStreamConstraints = selectedDeviceId
+        ? { video: { deviceId: { ideal: selectedDeviceId } } }
+        : { video: { facingMode: { ideal: facingMode } } };
 
       navigator.mediaDevices
         .getUserMedia(constraints)
@@ -547,7 +562,7 @@ export default function FaceScanner({
         wakeLockRef.current.release().catch(() => {});
       }
     };
-  }, [isScanning, modelsLoaded, selectedDeviceId, isRegisterModalOpen]);
+  }, [isScanning, modelsLoaded, selectedDeviceId, facingMode, isRegisterModalOpen]);
 
    
 
@@ -861,168 +876,222 @@ export default function FaceScanner({
   };
 
   return (
-    <div className="flex flex-col xl:flex-row gap-6 animate-fade-in">
-      {/* Main Scanner Section */}
-      <div className="flex-1 flex flex-col gap-6">
-        <div className="bg-slate-900 rounded-[2rem] border border-slate-800 shadow-2xl overflow-hidden relative">
-          
-          {/* Top Control Bar */}
-          <div className="p-4 sm:p-6 pb-0 flex flex-col gap-4 relative z-20">
-            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+    <div className="space-y-3 animate-fade-in">
+      {/* Compact Unified Toolbar */}
+      <div className="bg-white rounded-xl border border-slate-200 px-3.5 py-2.5 flex flex-col gap-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex items-center gap-2">
+              <div className="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+                <ScanFace className="w-4 h-4" />
+              </div>
               <div>
-                <h2 className="text-2xl font-black text-white flex items-center gap-3 tracking-tight">
-                  <div className="p-2 bg-indigo-500/20 rounded-xl">
-                    <ScanFace className="w-6 h-6 text-indigo-400" />
-                  </div>
+                <h2 className="text-sm sm:text-base font-bold text-slate-900 leading-tight">
                   Live Face Scanner
                 </h2>
-                <div className="flex items-center gap-3 mt-2 text-sm">
-                  <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-400 font-medium">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-                    Sensors Active
-                  </span>
-                  <span className="text-slate-400 font-mono text-xs">AI VERIFICATION ENGINE</span>
-                </div>
-              </div>
-              
-              <div className="flex flex-wrap items-center gap-3 p-1.5 bg-slate-800/80 backdrop-blur rounded-2xl border border-slate-700/50">
-                <div className="flex rounded-xl overflow-hidden bg-slate-900">
-                  <button
-                    onClick={() => setScannerMode("Entry")}
-                    className={cn(
-                      "px-5 py-2 text-sm font-bold transition-all",
-                      scannerMode === "Entry"
-                        ? "bg-indigo-500 text-white shadow-lg"
-                        : "text-slate-400 hover:text-white hover:bg-slate-800",
-                    )}
-                  >
-                    Entry Mode
-                  </button>
-                  <button
-                    onClick={() => setScannerMode("Exit")}
-                    className={cn(
-                      "px-5 py-2 text-sm font-bold transition-all",
-                      scannerMode === "Exit"
-                        ? "bg-indigo-500 text-white shadow-lg"
-                        : "text-slate-400 hover:text-white hover:bg-slate-800",
-                    )}
-                  >
-                    Exit Mode
-                  </button>
-                </div>
-
-                <div className="h-6 w-px bg-slate-700 mx-1"></div>
-
-                {/* Time Management Button */}
-                <button
-                  type="button"
-                  onClick={() => setIsTimeManagerModalOpen(true)}
-                  className="px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-indigo-300 hover:text-white border border-indigo-500/30 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shadow-sm cursor-pointer"
-                  title="Configure Attendance Timings, Exam Hours (e.g. 4:30 PM), Shifts"
-                >
-                  <Clock className="w-3.5 h-3.5 text-indigo-400 animate-pulse" />
-                  <span className="hidden sm:inline">Timing:</span>
-                  <span className="font-extrabold text-white truncate max-w-[120px]">{timingConfig.activeSessionName.split(' ')[0]}</span>
-                  <span className="text-[10px] bg-indigo-500/20 text-indigo-300 px-1.5 py-0.5 rounded font-mono font-bold border border-indigo-500/30">
-                    {formatTime12h(timingConfig.closingTime)}
-                  </span>
-                </button>
-
-                <button
-                  onClick={() => setSoundEnabled(!soundEnabled)}
-                  className={cn(
-                    "p-2.5 rounded-xl transition-all border",
-                    soundEnabled 
-                      ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20" 
-                      : "bg-slate-800 text-slate-500 border-slate-700 hover:bg-slate-700"
-                  )}
-                  title={soundEnabled ? "Mute Output" : "Enable Audio"}
-                >
-                  {soundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
-                </button>
-
-                <button
-                  onClick={() => setIsScanning(!isScanning)}
-                  className={cn(
-                    "px-6 py-2.5 rounded-xl text-sm font-black transition-all shadow-lg flex items-center gap-2",
-                    isScanning
-                      ? "bg-rose-500 hover:bg-rose-600 text-white shadow-rose-500/25"
-                      : "bg-indigo-500 hover:bg-indigo-600 text-white shadow-indigo-500/25",
-                  )}
-                >
-                  {isScanning ? "🛑 Hault Scanner" : "▶️ Initialize Lens"}
-                </button>
-                
-                {onExit && (
-                  <button
-                    onClick={onExit}
-                    className="p-2.5 rounded-xl bg-slate-800 text-slate-300 hover:text-white hover:bg-slate-700 border border-slate-700 transition-all font-bold"
-                    title="Close Screen"
-                  >
-                    <X className="w-5 h-5" />
-                  </button>
-                )}
+                <p className="text-[11px] text-slate-500 font-medium">
+                  Portrait AI Attendance
+                </p>
               </div>
             </div>
 
-            {/* Dictionary Building Optimizer Options */}
-            <div className="bg-slate-800/60 p-3 rounded-xl border border-slate-700 shadow-xs flex flex-wrap items-center gap-3">
-              <span className="text-xs font-bold text-slate-300 uppercase tracking-widest flex items-center gap-2">
-                <Filter className="w-3.5 h-3.5 text-indigo-400" />
-                Dictionary Optimizer:
-              </span>
-              <select 
-                className="bg-slate-900 border border-slate-700 text-xs font-bold text-slate-200 py-1.5 px-3 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500"
-                value={dictionaryFilterType}
-                onChange={(e) => {
-                  const typeSelected = e.target.value as any;
-                  setDictionaryFilterType(typeSelected);
-                  if (typeSelected === "Student") setAttendanceCategory("Students");
-                  else if (typeSelected === "Teacher") setAttendanceCategory("Teachers");
-                  else setAttendanceCategory("All");
-                  if (typeSelected !== "Student") setDictionaryFilterClass("");
-                }}
+            <div className="inline-flex rounded-lg bg-slate-100 p-0.5 border border-slate-200">
+              <button
+                type="button"
+                onClick={() => setScannerMode("Entry")}
+                className={cn(
+                  "px-3 py-1 text-xs font-semibold rounded-md transition-all whitespace-nowrap cursor-pointer",
+                  scannerMode === "Entry"
+                    ? "bg-indigo-600 text-white shadow-xs"
+                    : "text-slate-600 hover:text-slate-900",
+                )}
               >
-                <option value="All">All Profiles (Student + Staff)</option>
-                <option value="Student">Students Only</option>
-                <option value="Teacher">Staff Only</option>
-              </select>
-
-              {dictionaryFilterType === "Student" && (
-                <select 
-                  className="bg-slate-900 border border-slate-700 text-xs font-bold text-slate-200 py-1.5 px-3 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500"
-                  value={dictionaryFilterClass}
-                  onChange={(e) => setDictionaryFilterClass(e.target.value)}
-                >
-                  <option value="">All Classes</option>
-                  {["Nursery", "LKG", "UKG", "Class 1", "Class 2", "Class 3", "Class 4", "Class 5", "Class 6", "Class 7", "Class 8", "Class 9", "Class 10", "Class 11", "Class 12"].map(c => (
-                    <option key={c} value={c}>{c}</option>
-                  ))}
-                </select>
-              )}
-              <span className="text-[10px] text-slate-400 font-medium ml-auto hidden sm:block">
-                Applies instantly to facial scanning models for faster detection
-              </span>
+                Entry Mode
+              </button>
+              <button
+                type="button"
+                onClick={() => setScannerMode("Exit")}
+                className={cn(
+                  "px-3 py-1 text-xs font-semibold rounded-md transition-all whitespace-nowrap cursor-pointer",
+                  scannerMode === "Exit"
+                    ? "bg-indigo-600 text-white shadow-xs"
+                    : "text-slate-600 hover:text-slate-900",
+                )}
+              >
+                Exit Mode
+              </button>
             </div>
           </div>
 
-          {/* Camera Viewport */}
-          <div className="relative aspect-video mt-6 bg-black border-y border-slate-800 flex flex-col items-center justify-center">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {/* Front / Back Camera Toggle */}
+            <button
+              type="button"
+              onClick={toggleCameraFacing}
+              className={cn(
+                "px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition-all flex items-center gap-1.5 whitespace-nowrap cursor-pointer",
+                facingMode === "user" && !selectedDeviceId
+                  ? "bg-sky-50 text-sky-700 border-sky-200 hover:bg-sky-100"
+                  : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100",
+              )}
+              title="Switch between Front Camera and Back Camera"
+            >
+              <RefreshCcw className="w-3.5 h-3.5" />
+              <span>{facingMode === "user" ? "Front Cam" : "Back Cam"}</span>
+            </button>
+
+            {/* Timing Button */}
+            <button
+              type="button"
+              onClick={() => setIsTimeManagerModalOpen(true)}
+              className="px-2.5 py-1.5 bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+              title="Configure Attendance Timings & Shifts"
+            >
+              <Clock className="w-3.5 h-3.5 text-indigo-600" />
+              <span className="truncate max-w-[90px]">{timingConfig.activeSessionName.split(" ")[0]}</span>
+              <span className="text-[11px] font-mono tabular-nums text-indigo-600 font-semibold">
+                {formatTime12h(timingConfig.closingTime)}
+              </span>
+            </button>
+
+            {/* Sound Toggle */}
+            <button
+              type="button"
+              onClick={() => setSoundEnabled(!soundEnabled)}
+              className={cn(
+                "p-1.5 rounded-lg transition-all border cursor-pointer",
+                soundEnabled
+                  ? "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100"
+                  : "bg-slate-50 text-slate-400 border-slate-200 hover:bg-slate-100",
+              )}
+              title={soundEnabled ? "Mute Audio" : "Enable Audio"}
+            >
+              {soundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+            </button>
+
+            {/* Register Face Button */}
+            <button
+              type="button"
+              onClick={() => setIsRegisterModalOpen(true)}
+              className="px-2.5 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+            >
+              <UserPlus className="w-3.5 h-3.5" /> Add Face
+            </button>
+
+            {/* Start / Stop Scanner */}
+            <button
+              type="button"
+              onClick={() => setIsScanning(!isScanning)}
+              className={cn(
+                "px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 whitespace-nowrap cursor-pointer",
+                isScanning
+                  ? "bg-rose-600 hover:bg-rose-700 text-white"
+                  : "bg-indigo-600 hover:bg-indigo-700 text-white",
+              )}
+            >
+              {isScanning ? "Stop Camera" : "Start Camera"}
+            </button>
+
+            {onExit && (
+              <button
+                type="button"
+                onClick={onExit}
+                className="p-1.5 rounded-lg bg-slate-100 text-slate-600 hover:text-slate-900 hover:bg-slate-200 border border-slate-200 transition-all cursor-pointer"
+                title="Close Scanner"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Compact Dictionary Optimizer Strip */}
+        <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center gap-2 text-xs">
+          <span className="font-semibold text-slate-600 flex items-center gap-1.5">
+            <Filter className="w-3.5 h-3.5 text-indigo-600" />
+            Dictionary:
+          </span>
+          <select
+            className="bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700 py-1 px-2.5 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500/20"
+            value={dictionaryFilterType}
+            onChange={(e) => {
+              const typeSelected = e.target.value as any;
+              setDictionaryFilterType(typeSelected);
+              if (typeSelected === "Student") setAttendanceCategory("Students");
+              else if (typeSelected === "Teacher") setAttendanceCategory("Teachers");
+              else setAttendanceCategory("All");
+              if (typeSelected !== "Student") setDictionaryFilterClass("");
+            }}
+          >
+            <option value="All">All (Students + Staff)</option>
+            <option value="Student">Students Only</option>
+            <option value="Teacher">Staff Only</option>
+          </select>
+
+          {dictionaryFilterType === "Student" && (
+            <select
+              className="bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700 py-1 px-2.5 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500/20"
+              value={dictionaryFilterClass}
+              onChange={(e) => setDictionaryFilterClass(e.target.value)}
+            >
+              <option value="">All Classes</option>
+              {["Nursery", "LKG", "UKG", "Class 1", "Class 2", "Class 3", "Class 4", "Class 5", "Class 6", "Class 7", "Class 8", "Class 9", "Class 10", "Class 11", "Class 12"].map(c => (
+                <option key={c} value={c}>{c}</option>
+              ))}
+            </select>
+          )}
+
+          {cameraError && (
+            <span className="text-rose-600 font-medium text-[11px] bg-rose-50 px-2 py-0.5 rounded border border-rose-200">
+              {cameraError}
+            </span>
+          )}
+
+          <div className="ml-auto flex items-center gap-3 text-[11px] font-mono tabular-nums text-slate-500">
+            <span>Saved Faces: <strong className="text-slate-800">{registeredFaceIds.length}</strong></span>
+            <span>Session: <strong className="text-slate-800">{logs.length}</strong></span>
+          </div>
+        </div>
+      </div>
+
+      {/* Main Economical Grid: Portrait Camera + Session Ledger */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        {/* Left: Portrait Camera Module */}
+        <div className="lg:col-span-5 xl:col-span-4 bg-slate-950 rounded-xl border border-slate-800 p-3 flex flex-col gap-2.5">
+          {/* Portrait 3:4 Camera Viewport */}
+          <div className="relative w-full max-w-[340px] aspect-[3/4] mx-auto bg-black rounded-lg overflow-hidden border border-slate-800 flex flex-col items-center justify-center">
             {/* Viewport Corner Brackets */}
-            <div className="absolute top-4 left-4 w-8 h-8 border-t-2 border-l-2 border-indigo-500/50 rounded-tl-lg z-10 pointer-events-none"></div>
-            <div className="absolute top-4 right-4 w-8 h-8 border-t-2 border-r-2 border-indigo-500/50 rounded-tr-lg z-10 pointer-events-none"></div>
-            <div className="absolute bottom-4 left-4 w-8 h-8 border-b-2 border-l-2 border-indigo-500/50 rounded-bl-lg z-10 pointer-events-none"></div>
-            <div className="absolute bottom-4 right-4 w-8 h-8 border-b-2 border-r-2 border-indigo-500/50 rounded-br-lg z-10 pointer-events-none"></div>
+            <div className="absolute top-3 left-3 w-6 h-6 border-t-2 border-l-2 border-indigo-400/70 rounded-tl z-10 pointer-events-none"></div>
+            <div className="absolute top-3 right-3 w-6 h-6 border-t-2 border-r-2 border-indigo-400/70 rounded-tr z-10 pointer-events-none"></div>
+            <div className="absolute bottom-3 left-3 w-6 h-6 border-b-2 border-l-2 border-indigo-400/70 rounded-bl z-10 pointer-events-none"></div>
+            <div className="absolute bottom-3 right-3 w-6 h-6 border-b-2 border-r-2 border-indigo-400/70 rounded-br z-10 pointer-events-none"></div>
+
+            {/* Top Overlay Controls (REC + Quick Front/Back Switch) */}
+            <div className="absolute top-2.5 inset-x-2.5 z-20 flex items-center justify-between pointer-events-none">
+              <div className="flex items-center gap-1.5 bg-black/65 backdrop-blur-xs px-2 py-1 rounded-md border border-white/10 text-white">
+                <span className={cn("w-1.5 h-1.5 rounded-full", isScanning ? "bg-rose-500" : "bg-slate-500")} />
+                <span className="text-[10px] font-bold tracking-wider uppercase font-mono">
+                  {isScanning ? "LIVE" : "PAUSED"}
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={toggleCameraFacing}
+                className="pointer-events-auto flex items-center gap-1 px-2 py-1 bg-black/70 hover:bg-black/90 text-white rounded-md text-[11px] font-semibold border border-white/15 backdrop-blur-xs transition-all cursor-pointer"
+                title="Switch Front / Back Camera"
+              >
+                <RefreshCcw className="w-3 h-3 text-sky-400" />
+                <span>{facingMode === "user" ? "Front" : "Back"}</span>
+              </button>
+            </div>
 
             {isScanning ? (
               !modelsLoaded || isFaceMatcherLoading ? (
-                <div className="flex flex-col items-center justify-center text-center text-indigo-400 z-10">
-                  <div className="relative">
-                    <div className="absolute inset-0 border-4 border-indigo-500/20 rounded-full animate-ping"></div>
-                    <Loader2 className="w-12 h-12 animate-spin relative z-10 text-indigo-500" />
-                  </div>
-                  <p className="font-extrabold mt-6 tracking-widest uppercase text-sm">Initializing Neural Net</p>
-                  <p className="text-xs text-indigo-400/60 mt-2 font-mono">{loaderMessage}</p>
+                <div className="flex flex-col items-center justify-center text-center text-indigo-300 px-4 z-10">
+                  <Loader2 className="w-9 h-9 animate-spin text-indigo-400" />
+                  <p className="font-bold mt-3 tracking-wider uppercase text-xs">Loading Face Models</p>
+                  <p className="text-[11px] text-indigo-300/75 mt-1 font-mono">{loaderMessage}</p>
                 </div>
               ) : (
                 <>
@@ -1032,113 +1101,95 @@ export default function FaceScanner({
                     playsInline
                     muted
                     onPlay={handleVideoPlay}
-                    className="w-full h-full object-cover opacity-90 mix-blend-lighten"
+                    className={cn(
+                      "w-full h-full object-cover",
+                      facingMode === "user" && "-scale-x-100"
+                    )}
                   />
 
-                  {/* Processing Overlay Effect */}
-                  <div className="absolute inset-0 pointer-events-none bg-[radial-gradient(ellipse_at_center,rgba(0,0,0,0)50%,rgba(0,0,0,0.8)100%)]"></div>
-                  
-                  {/* Grid Lines */}
-                  <div className="absolute inset-0 pointer-events-none bg-[linear-gradient(rgba(255,255,255,0.03)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.03)_1px,transparent_1px)] bg-[size:40px_40px] opacity-20"></div>
+                  {/* Subtle vignette */}
+                  <div className="absolute inset-0 pointer-events-none bg-[radial-gradient(ellipse_at_center,rgba(0,0,0,0)55%,rgba(0,0,0,0.65)100%)]"></div>
 
-                  {/* Live Bounding Boxes Overlays */}
+                  {/* Portrait Face Frame Box */}
                   {detectedFaces.map((face, idx) => {
                     const isUnregistered = face.id === "unknown";
                     return (
                       <motion.div
                         key={idx}
-                        initial={{ opacity: 0, scale: 1.1 }}
+                        initial={{ opacity: 0, scale: 1.05 }}
                         animate={{ opacity: 1, scale: 1 }}
-                        className={cn(
-                          "absolute z-20 transition-all duration-150 flex items-center justify-center",
-                        )}
+                        className="absolute z-20 transition-all duration-150 flex items-center justify-center pointer-events-none"
                         style={{
-                          left: "30%",
-                          top: "20%",
-                          width: "40%",
-                          height: "60%",
+                          left: "20%",
+                          top: "18%",
+                          width: "60%",
+                          height: "52%",
                         }}
                       >
-                         <svg className="absolute inset-0 w-full h-full drop-shadow-md" viewBox="0 0 100 100" preserveAspectRatio="none">
-                           <path d="M0,20 L0,0 L20,0 M80,0 L100,0 L100,20 M100,80 L100,100 L80,100 M20,100 L0,100 L0,80" fill="none" stroke={isUnregistered ? "#f43f5e" : "#10b981"} strokeWidth="1" />
-                           <rect x="0" y="0" width="100" height="100" fill={isUnregistered ? "rgba(244, 63, 94, 0.1)" : "rgba(16, 185, 129, 0.1)"} />
-                         </svg>
+                        <svg className="absolute inset-0 w-full h-full" viewBox="0 0 100 100" preserveAspectRatio="none">
+                          <path d="M0,18 L0,0 L18,0 M82,0 L100,0 L100,18 M100,82 L100,100 L82,100 M18,100 L0,100 L0,82" fill="none" stroke={isUnregistered ? "#f43f5e" : "#10b981"} strokeWidth="1.5" />
+                          <rect x="0" y="0" width="100" height="100" fill={isUnregistered ? "rgba(244, 63, 94, 0.08)" : "rgba(16, 185, 129, 0.08)"} />
+                        </svg>
 
-                         <div className={cn(
-                           "absolute -bottom-12 font-mono px-4 py-2 rounded-lg text-white font-black text-xs uppercase tracking-widest whitespace-nowrap shadow-2xl backdrop-blur-md flex items-center gap-2",
-                           isUnregistered ? "bg-rose-500/90 border border-rose-400" : "bg-emerald-500/90 border border-emerald-400"
-                         )}>
-                           {isUnregistered && <span className="w-1.5 h-1.5 bg-white rounded-full animate-ping"></span>}
-                           {isUnregistered ? "UNKNOWN IDENTITY" : `${face.name} • ${face.confidence}%`}
-                         </div>
+                        <div className={cn(
+                          "absolute -bottom-8 font-mono px-2.5 py-1 rounded-md text-white font-bold text-[11px] uppercase tracking-wide whitespace-nowrap shadow-lg backdrop-blur-xs",
+                          isUnregistered ? "bg-rose-600/90 border border-rose-400" : "bg-emerald-600/90 border border-emerald-400"
+                        )}>
+                          {isUnregistered ? "UNKNOWN" : `${face.name} · ${face.confidence}%`}
+                        </div>
                       </motion.div>
                     );
                   })}
 
-                  {/* Top Left Live Indicator */}
-                  <div className="absolute top-4 left-4 flex items-center gap-2 bg-black/50 backdrop-blur px-3 py-1.5 rounded-lg border border-white/10 text-white">
-                    <div className="w-2 h-2 bg-red-500 rounded-full animate-pulse shadow-[0_0_8px_rgba(239,68,68,0.8)]" />
-                    <span className="text-[10px] font-black tracking-widest uppercase opacity-90 font-mono">
-                      REC
-                    </span>
-                  </div>
-
-                  {/* Immersive Diagnostic Overlay */}
+                  {/* Compact Diagnostic Alert Inside Portrait Frame */}
                   <AnimatePresence>
                     {scanResultAlert && (
                       <motion.div
-                        initial={{ opacity: 0, scale: 0.95, y: 20 }}
-                        animate={{ opacity: 1, scale: 1, y: 0 }}
-                        exit={{ opacity: 0, scale: 0.9, y: 10 }}
-                        className="absolute inset-x-6 bottom-6 z-40 rounded-2xl overflow-hidden shadow-2xl border border-white/10 backdrop-blur-xl"
+                        initial={{ opacity: 0, y: 12 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: 8 }}
+                        className="absolute inset-x-2.5 bottom-2.5 z-40 rounded-xl overflow-hidden shadow-xl border border-white/15 backdrop-blur-md"
                         style={{
-                          background: scanResultAlert.status === "UNREGISTERED" 
-                            ? "linear-gradient(to right, rgba(225,29,72,0.95), rgba(159,18,57,0.95))"
+                          background: scanResultAlert.status === "UNREGISTERED"
+                            ? "rgba(225,29,72,0.95)"
                             : scanResultAlert.status === "ALREADY LOGGED"
-                            ? "linear-gradient(to right, rgba(217,119,6,0.95), rgba(146,64,14,0.95))"
-                            : "linear-gradient(to right, rgba(5,150,105,0.95), rgba(6,78,59,0.95))"
+                              ? "rgba(217,119,6,0.95)"
+                              : "rgba(5,150,105,0.95)"
                         }}
                       >
-                        <div className="p-4 sm:p-5 flex items-center gap-5">
-                          <div className="relative shrink-0">
-                            <img
-                              src={scanResultAlert.photo}
-                              alt={scanResultAlert.name}
-                              referrerPolicy="no-referrer"
-                              className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl border-2 border-white/30 object-cover shadow-inner bg-black/20"
-                            />
-                            <div className="absolute -bottom-2 -right-2 w-8 h-8 rounded-xl flex items-center justify-center text-sm font-black shadow-xl"
-                              style={{
-                                background: scanResultAlert.status === "UNREGISTERED" ? "#f43f5e" : scanResultAlert.status === "ALREADY LOGGED" ? "#f59e0b" : "#10b981"
-                              }}
-                            >
-                              {scanResultAlert.status === "UNREGISTERED" ? "⚠️" : scanResultAlert.status === "ALREADY LOGGED" ? "🔁" : "✓"}
-                            </div>
-                          </div>
-
+                        <div className="p-2.5 flex items-center gap-2.5 pr-7 relative">
+                          <img
+                            src={scanResultAlert.photo}
+                            alt={scanResultAlert.name}
+                            referrerPolicy="no-referrer"
+                            className="w-11 h-11 rounded-lg border border-white/30 object-cover bg-black/20 shrink-0"
+                          />
                           <div className="flex-1 min-w-0 text-white">
-                            <p className="text-[10px] sm:text-xs font-mono tracking-widest uppercase text-white/70 mb-1">
-                              {scanResultAlert.type} // {scanResultAlert.class} // ID: {scanResultAlert.id}
+                            <p className="text-[10px] font-mono uppercase text-white/80 truncate">
+                              {scanResultAlert.type} · {scanResultAlert.id}
                             </p>
-                            <h4 className="text-lg sm:text-2xl font-black tracking-tight uppercase truncate">
+                            <h4 className="text-sm font-bold truncate leading-tight">
                               {scanResultAlert.name}
                             </h4>
-                            <div className="flex items-center gap-3 mt-2">
-                              <span className="bg-black/30 px-2.5 py-1 rounded-md text-[10px] font-black uppercase tracking-wider">
-                                {scanResultAlert.status === "UNREGISTERED" 
-                                  ? "ACCESS DENIED"
+                            <div className="flex items-center gap-2 mt-0.5">
+                              <span className="bg-black/25 px-1.5 py-0.5 rounded text-[10px] font-bold uppercase">
+                                {scanResultAlert.status === "UNREGISTERED"
+                                  ? "UNKNOWN"
                                   : scanResultAlert.status === "ALREADY LOGGED"
-                                  ? "DUPLICATE ENTRY"
-                                  : "VERIFIED & LOGGED"}
+                                    ? "ALREADY LOGGED"
+                                    : "LOGGED"}
                               </span>
-                              <span className="text-[10px] font-mono text-white/50">
+                              <span className="text-[10px] font-mono text-white/75 tabular-nums">
                                 {scanResultAlert.time}
                               </span>
                             </div>
                           </div>
-
-                          <button onClick={() => setScanResultAlert(null)} className="absolute top-4 right-4 p-1.5 rounded-lg bg-black/20 text-white/70 hover:bg-black/40 hover:text-white transition-all">
-                            <X className="w-4 h-4" />
+                          <button
+                            type="button"
+                            onClick={() => setScanResultAlert(null)}
+                            className="absolute top-2 right-2 p-1 rounded bg-black/20 text-white/80 hover:bg-black/40 hover:text-white transition-all"
+                          >
+                            <X className="w-3.5 h-3.5" />
                           </button>
                         </div>
                       </motion.div>
@@ -1147,172 +1198,149 @@ export default function FaceScanner({
                 </>
               )
             ) : (
-              <div className="text-center p-8 flex flex-col items-center">
-                <div className="w-20 h-20 bg-slate-800 rounded-full flex items-center justify-center mb-4">
-                  <Camera className="w-8 h-8 text-slate-500" />
+              <div className="text-center p-6 flex flex-col items-center">
+                <div className="w-14 h-14 bg-slate-900 rounded-full flex items-center justify-center mb-3 border border-slate-800">
+                  <Camera className="w-6 h-6 text-slate-400" />
                 </div>
-                <p className="text-slate-300 font-bold tracking-widest uppercase text-sm">
-                  System Offline
+                <p className="text-slate-200 font-bold tracking-wider uppercase text-xs">
+                  Camera Paused
                 </p>
-                <p className="text-slate-500 text-xs mt-2 font-mono">
-                  Awaiting initialization command.
+                <p className="text-slate-500 text-[11px] mt-1 font-mono">
+                  Click Start Camera to resume scanning
                 </p>
               </div>
             )}
           </div>
 
-          {/* Bottom Control Bar */}
-          <div className="p-4 sm:p-6 bg-slate-900 grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
-             <div className="flex items-center gap-3 bg-slate-800/50 p-2 rounded-2xl border border-slate-700/50">
-               <div className="p-3 bg-slate-800 rounded-xl">
-                 <Camera className="w-4 h-4 text-indigo-400" />
-               </div>
-               <div className="flex-1 min-w-0 pr-2">
-                 <p className="text-[10px] uppercase tracking-widest font-bold text-slate-400">Capture Device</p>
-                 <select
-                   className="w-full bg-transparent border-none text-white text-xs font-bold outline-none cursor-pointer truncate mt-0.5 appearance-none"
-                   value={selectedDeviceId}
-                   onChange={(e) => {
-                     setSelectedDeviceId(e.target.value);
-                     try {
-                       localStorage.setItem("bhogamur_selected_camera_id", e.target.value);
-                     } catch {
-                       // Ignore storage quota errors
-                     }
-                   }}
-                 >
-                   {videoDevices.length === 0 && <option value="">No devices found</option>}
-                   {videoDevices.map((device, idx) => (
-                     <option key={idx} value={device.deviceId} className="bg-slate-900 text-white">
-                       {device.label || `Camera Device ${idx + 1}`}
-                     </option>
-                   ))}
-                 </select>
-               </div>
-               <button
-                 type="button"
-                 onClick={async () => {
-                   setIsScanning(false);
-                   if (videoRef.current) videoRef.current.srcObject = null;
-                   setTimeout(async () => {
-                     await updateDeviceList();
-                     setIsScanning(true);
-                   }, 150);
-                 }}
-                 className="px-3 py-2 bg-indigo-500/20 text-indigo-300 hover:bg-indigo-500 hover:text-white rounded-xl text-[10px] font-black uppercase tracking-wider transition-all"
-               >
-                 Reset
-               </button>
-             </div>
+          {/* Compact Device Picker + Reset */}
+          <div className="flex items-center gap-2 bg-slate-900 p-2 rounded-lg border border-slate-800">
+            <Camera className="w-4 h-4 text-indigo-400 shrink-0 ml-1" />
+            <select
+              className="flex-1 min-w-0 bg-transparent border-none text-slate-100 text-xs font-medium outline-none cursor-pointer truncate"
+              value={selectedDeviceId}
+              onChange={(e) => {
+                setSelectedDeviceId(e.target.value);
+                try {
+                  if (e.target.value) {
+                    localStorage.setItem("bhogamur_selected_camera_id", e.target.value);
+                  } else {
+                    localStorage.removeItem("bhogamur_selected_camera_id");
+                  }
+                } catch {
+                  // Ignore storage quota errors
+                }
+              }}
+            >
+              <option value="" className="bg-slate-900 text-white">
+                Auto ({facingMode === "user" ? "Front Camera" : "Back Camera"})
+              </option>
+              {videoDevices.map((device, idx) => (
+                <option key={device.deviceId || idx} value={device.deviceId} className="bg-slate-900 text-white">
+                  {device.label || `Camera ${idx + 1}`}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={async () => {
+                setIsScanning(false);
+                if (videoRef.current) videoRef.current.srcObject = null;
+                setTimeout(async () => {
+                  await updateDeviceList();
+                  setIsScanning(true);
+                }, 150);
+              }}
+              className="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-md text-[11px] font-semibold transition-colors cursor-pointer shrink-0"
+            >
+              Reset
+            </button>
+          </div>
 
-             <div className="flex justify-around items-center h-full px-4 text-center divide-x divide-slate-800">
-                <div className="px-4">
-                  <p className="text-2xl font-black text-emerald-400 font-mono tracking-tighter">99.8<span className="text-sm">%</span></p>
-                  <p className="text-[9px] uppercase tracking-widest text-slate-500 font-bold mt-1">Accuracy</p>
-                </div>
-                <div className="px-4">
-                  <p className="text-2xl font-black text-indigo-400 font-mono tracking-tighter">120<span className="text-sm">ms</span></p>
-                  <p className="text-[9px] uppercase tracking-widest text-slate-500 font-bold mt-1">Latency</p>
-                </div>
-                <div className="px-4">
-                  <p className="text-2xl font-black text-amber-400 font-mono tracking-tighter">{registeredFaceIds.length}</p>
-                  <p className="text-[9px] uppercase tracking-widest text-slate-500 font-bold mt-1">Identities</p>
-                </div>
-             </div>
+          {/* Economical Inline Metrics Strip */}
+          <div className="grid grid-cols-3 divide-x divide-slate-800 bg-slate-900/70 rounded-lg border border-slate-800 py-2 text-center">
+            <div>
+              <p className="text-sm font-bold text-emerald-400 font-mono tabular-nums">99.8%</p>
+              <p className="text-[10px] uppercase tracking-wider text-slate-500 font-semibold">Accuracy</p>
+            </div>
+            <div>
+              <p className="text-sm font-bold text-indigo-400 font-mono tabular-nums">120ms</p>
+              <p className="text-[10px] uppercase tracking-wider text-slate-500 font-semibold">Latency</p>
+            </div>
+            <div>
+              <p className="text-sm font-bold text-amber-400 font-mono tabular-nums">{registeredFaceIds.length}</p>
+              <p className="text-[10px] uppercase tracking-wider text-slate-500 font-semibold">Identities</p>
+            </div>
           </div>
         </div>
 
-        {/* Security Controls & Manual Registration */}
-        <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-4">
-            <div className="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex flex-col items-center justify-center shrink-0">
-               <ShieldAlert className="w-6 h-6" />
-            </div>
+        {/* Right: Compact Session Ledger */}
+        <div className="lg:col-span-7 xl:col-span-8 bg-white rounded-xl border border-slate-200 flex flex-col overflow-hidden">
+          <div className="px-4 py-2.5 border-b border-slate-200 bg-slate-50/70 flex items-center justify-between">
             <div>
-              <h3 className="font-bold text-slate-800 tracking-tight">Identity Management</h3>
-              <p className="text-xs text-slate-500 font-medium">Automatic synced across all institutional portals.</p>
+              <h3 className="text-sm font-bold text-slate-900">Session Attendance Ledger</h3>
+              <p className="text-[11px] text-slate-500">Real-time face verification logs ({scannerMode} Mode)</p>
             </div>
-          </div>
-          <button
-            onClick={() => setIsRegisterModalOpen(true)}
-            className="w-full sm:w-auto px-6 py-3 bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white rounded-xl text-sm font-bold shadow-md transition-all flex items-center justify-center gap-2 whitespace-nowrap"
-          >
-            <UserPlus className="w-4 h-4" /> Add Identity
-          </button>
-        </div>
-      </div>
-
-      {/* Side Panel: Log Activity */}
-      <div className="w-full xl:w-96 flex flex-col gap-6 shrink-0 h-full max-h-[85vh]">
-        <div className="bg-white rounded-[2rem] border border-slate-200 shadow-sm flex flex-col overflow-hidden h-full">
-          <div className="p-5 sm:p-6 border-b border-slate-100 bg-slate-50/50 flex justify-between items-center z-10">
-            <div>
-              <h3 className="font-bold text-slate-800 tracking-tight flex items-center gap-2">
-                Session Ledger
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-              </h3>
-              <p className="text-[10px] uppercase font-bold text-slate-400 tracking-widest mt-1">Real-time DB Sync</p>
-            </div>
-            <span className="text-xs font-black bg-white border border-slate-200 text-slate-600 px-3 py-1.5 rounded-full shadow-sm">
+            <span className="text-xs font-semibold font-mono tabular-nums bg-white border border-slate-200 text-slate-700 px-2.5 py-1 rounded-md">
               {logs.length} Logged
             </span>
           </div>
 
-          <div className="flex-1 overflow-y-auto min-h-[400px] p-5 sm:p-6 space-y-3 bg-slate-50/30">
+          <div className="flex-1 overflow-y-auto min-h-[380px] max-h-[560px] divide-y divide-slate-100">
             {logs.length === 0 ? (
-              <div className="h-full flex flex-col items-center justify-center text-center text-slate-400">
-                <ScanFace className="w-12 h-12 text-slate-200 mb-3" />
-                <p className="text-sm font-bold text-slate-600">No Check-ins Yet</p>
-                <p className="text-xs mt-1">Waiting for initial facial scan...</p>
+              <div className="h-[360px] flex flex-col items-center justify-center text-center text-slate-400 px-6">
+                <ScanFace className="w-10 h-10 text-slate-300 mb-2" />
+                <p className="text-sm font-semibold text-slate-700">No Check-ins Yet</p>
+                <p className="text-xs text-slate-500 mt-1">
+                  Position face vertically inside the portrait scanner frame.
+                </p>
               </div>
             ) : (
               logs.map((log, i) => (
                 <div
                   key={i}
                   className={cn(
-                    "flex items-center gap-4 p-3.5 rounded-2xl border bg-white animate-fade-in transition-all",
-                    log.status === "ALREADY LOGGED" || log.status === "UNREGISTERED"
-                      ? "border-rose-100 shadow-[0_4px_15px_-3px_rgba(254,226,226,0.5)]"
-                      : log.status === "LATE"
-                        ? "border-amber-100 shadow-[0_4px_15px_-3px_rgba(254,243,199,0.5)]"
-                        : "border-slate-100 hover:border-slate-300 shadow-sm",
+                    "flex items-center gap-3 px-4 py-2.5 transition-colors hover:bg-slate-50/80",
+                    log.status === "UNREGISTERED" ? "bg-rose-50/30" : log.status === "ALREADY LOGGED" ? "bg-amber-50/25" : ""
                   )}
                 >
-                  <div className="relative">
-                    <img referrerPolicy="no-referrer" src={log.photo} alt={log.name} className="w-12 h-12 rounded-xl object-cover bg-slate-100" />
-                    <div className={cn(
-                      "absolute -bottom-1 -right-1 w-5 h-5 rounded-md flex items-center justify-center text-[10px] font-black border-2 border-white",
-                      log.status === "ALREADY LOGGED" || log.status === "UNREGISTERED" ? "bg-rose-500 text-white" : log.status === "LATE" ? "bg-amber-500 text-white" : "bg-emerald-500 text-white"
-                    )}>
-                       {log.status === "UNREGISTERED" ? "!" : log.status === "ALREADY LOGGED" ? "↺" : "✓"}
-                    </div>
+                  <div className="relative shrink-0">
+                    <img
+                      referrerPolicy="no-referrer"
+                      src={log.photo}
+                      alt={log.name}
+                      className="w-9 h-9 rounded-lg object-cover bg-slate-100 border border-slate-200"
+                    />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <p className="text-sm font-black text-slate-800 truncate mb-0.5">
+                    <p className="text-sm font-semibold text-slate-900 truncate">
                       {log.name}
                     </p>
-                    <div className="flex items-center gap-1.5">
-                      <span className={cn(
-                        "text-[9px] px-1.5 py-0.5 rounded-md font-black uppercase tracking-wider",
-                        log.type === "Student" ? "bg-blue-50 text-blue-600" : log.type === "Teacher" ? "bg-purple-50 text-purple-600" : "bg-slate-100 text-slate-600"
-                      )}>
-                        {log.type}
-                      </span>
-                      <span className="text-[10px] text-slate-500 truncate font-mono">
-                        {log.class}
-                      </span>
-                    </div>
+                    <p className="text-xs text-slate-500 truncate">
+                      {log.type}{log.class ? ` · ${log.class}` : ""}
+                    </p>
                   </div>
-                  <div className="text-right shrink-0">
-                    <p className={cn(
-                      "text-[10px] font-black uppercase tracking-wider mb-1",
-                      log.status === "ALREADY LOGGED" || log.status === "UNREGISTERED" ? "text-rose-600" : log.status === "LATE" ? "text-amber-600" : "text-emerald-600"
-                    )}>
-                      {log.status === "ALREADY LOGGED" ? "DUPLICATE" : log.status === "UNREGISTERED" ? "UNKNOWN" : log.status || "PRESENT"}
-                    </p>
-                    <p className="text-[10px] font-bold text-slate-400 bg-slate-100 px-2 py-0.5 rounded-md inline-block">
+                  <div className="text-right shrink-0 flex items-center gap-2.5">
+                    <span
+                      className={cn(
+                        "text-[11px] font-semibold uppercase px-2 py-0.5 rounded border",
+                        log.status === "ALREADY LOGGED"
+                          ? "bg-amber-50 text-amber-700 border-amber-200"
+                          : log.status === "UNREGISTERED"
+                            ? "bg-rose-50 text-rose-700 border-rose-200"
+                            : log.status === "LATE"
+                              ? "bg-amber-50 text-amber-700 border-amber-200"
+                              : "bg-emerald-50 text-emerald-700 border-emerald-200",
+                      )}
+                    >
+                      {log.status === "ALREADY LOGGED"
+                        ? "Duplicate"
+                        : log.status === "UNREGISTERED"
+                          ? "Unknown"
+                          : log.status || "Present"}
+                    </span>
+                    <span className="text-xs font-mono tabular-nums text-slate-500">
                       {log.time}
-                    </p>
+                    </span>
                   </div>
                 </div>
               ))
@@ -1803,7 +1831,7 @@ function RegisterFaceModal({
                   autoPlay
                   playsInline
                   muted
-                  className="absolute inset-0 w-full h-full object-cover"
+                  className="absolute inset-0 w-full h-full object-cover -scale-x-100"
                 />
                 {!videoRef.current?.srcObject && !scanError && (
                   <div className="absolute inset-0 flex items-center justify-center">
