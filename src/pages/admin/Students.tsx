@@ -6,7 +6,7 @@ import * as XLSX from 'xlsx';
 import PhotoEditor from '../../components/PhotoEditor';
 import { useSchool } from '../../context/SchoolContext';
 import { useConfirm } from '../../context/ConfirmationContext';
-import { formatSerialRoll, compressImage } from '../../lib/utils';
+import { formatSerialRoll, optimizeDocumentSource, optimizeDocumentDataUrl } from '../../lib/utils';
 
 const ensureDDMMYYYY = (dateVal: string | Date | undefined | null) => {
   if (!dateVal) return '-';
@@ -92,21 +92,31 @@ export default function Students() {
   const [isEditingPhoto, setIsEditingPhoto] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Proof Documents (DOB & Aadhaar) for Add/Edit Student
+  // Proof Documents (DOB, Aadhaar, Admit Card, Pass Certificate) & Class for Add/Edit Student
+  const [studentModalClass, setStudentModalClass] = useState<string>('');
   const [dobDocUrl, setDobDocUrl] = useState<string>('');
   const [aadhaarDocUrl, setAadhaarDocUrl] = useState<string>('');
+  const [admitCardUrl, setAdmitCardUrl] = useState<string>('');
+  const [passCertificateUrl, setPassCertificateUrl] = useState<string>('');
   const [docUploadNotice, setDocUploadNotice] = useState<string | null>(null);
-  const [activeDocCameraTarget, setActiveDocCameraTarget] = useState<'dob' | 'aadhaar' | null>(null);
+  const [activeDocCameraTarget, setActiveDocCameraTarget] = useState<
+    'dob' | 'aadhaar' | 'admitCard' | 'passCertificate' | null
+  >(null);
   const [docCameraFacingMode, setDocCameraFacingMode] = useState<'environment' | 'user'>('environment');
   const [previewDoc, setPreviewDoc] = useState<{ title: string; url: string } | null>(null);
   const dobDocInputRef = useRef<HTMLInputElement>(null);
   const aadhaarDocInputRef = useRef<HTMLInputElement>(null);
+  const admitCardInputRef = useRef<HTMLInputElement>(null);
+  const passCertInputRef = useRef<HTMLInputElement>(null);
   const docVideoRef = useRef<HTMLVideoElement>(null);
   const docStreamRef = useRef<MediaStream | null>(null);
 
   useEffect(() => {
+    setStudentModalClass(editingStudent?.class || '');
     setDobDocUrl(editingStudent?.dobDocumentUrl || '');
     setAadhaarDocUrl(editingStudent?.aadhaarDocumentUrl || '');
+    setAdmitCardUrl(editingStudent?.admitCardUrl || '');
+    setPassCertificateUrl(editingStudent?.passCertificateUrl || '');
     setDocUploadNotice(null);
   }, [editingStudent, isAddStudentModalOpen]);
 
@@ -135,7 +145,20 @@ export default function Students() {
     };
   }, []);
 
-  const openDocCamera = async (target: 'dob' | 'aadhaar', mode: 'environment' | 'user' = docCameraFacingMode) => {
+  const setStudentDocByTarget = (
+    target: 'dob' | 'aadhaar' | 'admitCard' | 'passCertificate',
+    val: string
+  ) => {
+    if (target === 'dob') setDobDocUrl(val);
+    else if (target === 'aadhaar') setAadhaarDocUrl(val);
+    else if (target === 'admitCard') setAdmitCardUrl(val);
+    else setPassCertificateUrl(val);
+  };
+
+  const openDocCamera = async (
+    target: 'dob' | 'aadhaar' | 'admitCard' | 'passCertificate',
+    mode: 'environment' | 'user' = docCameraFacingMode
+  ) => {
     setDocUploadNotice(null);
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       setDocUploadNotice('Camera is not supported in this browser. Please browse a file instead.');
@@ -145,7 +168,14 @@ export default function Students() {
       if (docStreamRef.current) {
         docStreamRef.current.getTracks().forEach((t) => t.stop());
       }
-      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: mode }, audio: false });
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: mode,
+          width: { ideal: 1920 },
+          height: { ideal: 1440 },
+        },
+        audio: false,
+      });
       docStreamRef.current = stream;
       setActiveDocCameraTarget(target);
       if (docVideoRef.current) {
@@ -159,43 +189,31 @@ export default function Students() {
 
   const captureDocFromCamera = () => {
     if (!docVideoRef.current || !activeDocCameraTarget) return;
-    const video = docVideoRef.current;
-    const MAX_W = 800;
-    let w = video.videoWidth;
-    let h = video.videoHeight;
-    if (!w || !h) return;
-    if (w > MAX_W) {
-      h = Math.round((h / w) * MAX_W);
-      w = MAX_W;
+    const dataUrl = optimizeDocumentSource(docVideoRef.current, 1280, 195_000);
+    if (dataUrl) {
+      setStudentDocByTarget(activeDocCameraTarget, dataUrl);
+      stopDocCamera();
     }
-    const canvas = document.createElement('canvas');
-    canvas.width = w;
-    canvas.height = h;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    ctx.drawImage(video, 0, 0, w, h);
-    const dataUrl = canvas.toDataURL('image/jpeg', 0.62);
-    if (activeDocCameraTarget === 'dob') setDobDocUrl(dataUrl);
-    else setAadhaarDocUrl(dataUrl);
-    stopDocCamera();
   };
 
-  const handleStudentDocFileSelect = (target: 'dob' | 'aadhaar', e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleStudentDocFileSelect = (
+    target: 'dob' | 'aadhaar' | 'admitCard' | 'passCertificate',
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
     setDocUploadNotice(null);
 
     if (file.type === 'application/pdf') {
-      if (file.size > 300 * 1024) {
-        setDocUploadNotice('PDF must be under 300 KB. Please choose a smaller file or image.');
+      if (file.size > 220 * 1024) {
+        setDocUploadNotice('PDF must be under 220 KB. Please choose a smaller file or image.');
         return;
       }
       const reader = new FileReader();
       reader.onload = () => {
         if (typeof reader.result === 'string') {
-          if (target === 'dob') setDobDocUrl(reader.result);
-          else setAadhaarDocUrl(reader.result);
+          setStudentDocByTarget(target, reader.result);
         }
       };
       reader.readAsDataURL(file);
@@ -207,9 +225,8 @@ export default function Students() {
       try {
         const result = typeof reader.result === 'string' ? reader.result : '';
         if (!result) return;
-        const compressed = await compressImage(result, 800, 800, 0.65);
-        if (target === 'dob') setDobDocUrl(compressed);
-        else setAadhaarDocUrl(compressed);
+        const optimized = await optimizeDocumentDataUrl(result, 1280, 195_000);
+        setStudentDocByTarget(target, optimized);
       } catch {
         setDocUploadNotice('Unable to process selected file.');
       }
@@ -872,7 +889,7 @@ export default function Students() {
               }}
             >
               <option value="">All Classes</option>
-              {['Nursery', 'LKG', 'UKG', 'Class 1', 'Class 2', 'Class 3', 'Class 4', 'Class 5', 'Class 6', 'Class 7', 'Class 8', 'Class 9', 'Class 10', 'Class 11', 'Class 12'].map(c => <option key={c} value={c}>{c}</option>)}
+              {['Nursery', 'LKG', 'UKG', 'Class 1', 'Class 2', 'Class 3', 'Class 4', 'Class 5', 'Class 6', 'Class 7', 'Class 8', 'Class 9', 'Class 10', 'Class 11', 'Class 12', 'HS 1st Year', 'HS 2nd Year'].map(c => <option key={c} value={c}>{c}</option>)}
             </select>
             {selectedClassFilter && availableSectionsFilter.length > 0 && (
               <select 
@@ -1207,11 +1224,18 @@ export default function Students() {
             finalRoll = String(nextSerial);
           }
 
+          const cleanHsRoll = ((formData.get('hsRoll') as string) || '').trim().toUpperCase();
+          const cleanHsNumber = ((formData.get('hsNumber') as string) || '').trim().toUpperCase();
+
           const newStudent = {
             id: admId,
             name: (formData.get('fullName') as string || 'UNKNOWN STUDENT').trim().toUpperCase(),
             gender: (formData.get('gender') as string || 'Male'),
             class: targetClass,
+            ...(cleanHsRoll ? { hsRoll: cleanHsRoll } : {}),
+            ...(cleanHsNumber ? { hsNumber: cleanHsNumber } : {}),
+            ...(admitCardUrl ? { admitCardUrl } : {}),
+            ...(passCertificateUrl ? { passCertificateUrl } : {}),
             section: targetSec,
             roll: finalRoll,
             parentName: (formData.get('fatherName') as string || '-').trim().toUpperCase(),
@@ -1279,9 +1303,14 @@ export default function Students() {
                       </div>
                       <div className="space-y-1.5">
                         <label className="text-sm font-semibold text-slate-700">Class</label>
-                        <select name="class" defaultValue={editingStudent?.class} className="w-full px-4 py-2.5 bg-white border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all text-sm uppercase">
+                        <select
+                          name="class"
+                          value={studentModalClass}
+                          onChange={(e) => setStudentModalClass(e.target.value)}
+                          className="w-full px-4 py-2.5 bg-white border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all text-sm uppercase"
+                        >
                           <option value="">Select Class</option>
-                          {['Nursery', 'LKG', 'UKG', 'Class 1', 'Class 2', 'Class 3', 'Class 4', 'Class 5', 'Class 6', 'Class 7', 'Class 8', 'Class 9', 'Class 10', 'Class 11', 'Class 12'].map(c => <option key={c} value={c}>{c}</option>)}
+                          {['Nursery', 'LKG', 'UKG', 'Class 1', 'Class 2', 'Class 3', 'Class 4', 'Class 5', 'Class 6', 'Class 7', 'Class 8', 'Class 9', 'Class 10', 'Class 11', 'Class 12', 'HS 1st Year', 'HS 2nd Year'].map(c => <option key={c} value={c}>{c}</option>)}
                         </select>
                       </div>
                       <div className="space-y-1.5">
@@ -1311,6 +1340,113 @@ export default function Students() {
                         </select>
                       </div>
                     </div>
+                    {(studentModalClass === 'HS 1st Year' ||
+                      studentModalClass === 'HS 2nd Year' ||
+                      editingStudent?.hsRoll ||
+                      editingStudent?.hsNumber ||
+                      admitCardUrl ||
+                      passCertificateUrl) && (
+                      <div className="mt-4 pt-4 border-t border-indigo-200/70 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                        <div className="space-y-1.5">
+                          <label className="text-xs font-bold uppercase tracking-wider text-indigo-900">HS Roll</label>
+                          <input
+                            type="text"
+                            name="hsRoll"
+                            defaultValue={editingStudent?.hsRoll || ''}
+                            placeholder="HS Roll"
+                            className="w-full px-3.5 py-2 bg-white border border-slate-200 rounded-xl text-sm uppercase focus:outline-none focus:border-indigo-500"
+                          />
+                        </div>
+                        <div className="space-y-1.5">
+                          <label className="text-xs font-bold uppercase tracking-wider text-indigo-900">HS Number</label>
+                          <input
+                            type="text"
+                            name="hsNumber"
+                            defaultValue={editingStudent?.hsNumber || ''}
+                            placeholder="HS Number"
+                            className="w-full px-3.5 py-2 bg-white border border-slate-200 rounded-xl text-sm uppercase focus:outline-none focus:border-indigo-500"
+                          />
+                        </div>
+                        <div className="space-y-1.5">
+                          <label className="text-xs font-bold uppercase tracking-wider text-indigo-900">Admit Card</label>
+                          <input
+                            ref={admitCardInputRef}
+                            type="file"
+                            accept="image/*,application/pdf"
+                            onChange={(e) => handleStudentDocFileSelect('admitCard', e)}
+                            className="hidden"
+                          />
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => admitCardInputRef.current?.click()}
+                              className={`flex-1 h-[40px] px-2.5 flex items-center justify-center gap-1 rounded-xl border text-xs font-semibold cursor-pointer ${
+                                admitCardUrl ? 'bg-emerald-50 border-emerald-300 text-emerald-700' : 'bg-white border-slate-200 text-slate-600 hover:bg-blue-50 hover:text-blue-600'
+                              }`}
+                            >
+                              <FolderOpen className="w-4 h-4" />
+                              <span>{admitCardUrl ? 'Replace' : 'Browse'}</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => openDocCamera('admitCard')}
+                              title="Capture Admit Card"
+                              className="h-[40px] w-[40px] shrink-0 flex items-center justify-center rounded-xl border border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 cursor-pointer"
+                            >
+                              <Camera className="w-4 h-4" />
+                            </button>
+                          </div>
+                          {admitCardUrl && (
+                            <div className="flex items-center justify-between text-[11px] text-emerald-700 font-semibold">
+                              <span>Attached</span>
+                              <div className="flex items-center gap-2">
+                                <button type="button" onClick={() => setPreviewDoc({ title: 'Admit Card', url: admitCardUrl })} className="text-blue-600 hover:underline cursor-pointer">View</button>
+                                <button type="button" onClick={() => setAdmitCardUrl('')} className="text-rose-600 cursor-pointer"><X className="w-3.5 h-3.5" /></button>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                        <div className="space-y-1.5">
+                          <label className="text-xs font-bold uppercase tracking-wider text-indigo-900">Pass Certificate</label>
+                          <input
+                            ref={passCertInputRef}
+                            type="file"
+                            accept="image/*,application/pdf"
+                            onChange={(e) => handleStudentDocFileSelect('passCertificate', e)}
+                            className="hidden"
+                          />
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => passCertInputRef.current?.click()}
+                              className={`flex-1 h-[40px] px-2.5 flex items-center justify-center gap-1 rounded-xl border text-xs font-semibold cursor-pointer ${
+                                passCertificateUrl ? 'bg-emerald-50 border-emerald-300 text-emerald-700' : 'bg-white border-slate-200 text-slate-600 hover:bg-blue-50 hover:text-blue-600'
+                              }`}
+                            >
+                              <FolderOpen className="w-4 h-4" />
+                              <span>{passCertificateUrl ? 'Replace' : 'Browse'}</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => openDocCamera('passCertificate')}
+                              title="Capture Pass Certificate"
+                              className="h-[40px] w-[40px] shrink-0 flex items-center justify-center rounded-xl border border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 cursor-pointer"
+                            >
+                              <Camera className="w-4 h-4" />
+                            </button>
+                          </div>
+                          {passCertificateUrl && (
+                            <div className="flex items-center justify-between text-[11px] text-emerald-700 font-semibold">
+                              <span>Attached</span>
+                              <div className="flex items-center gap-2">
+                                <button type="button" onClick={() => setPreviewDoc({ title: 'Pass Certificate', url: passCertificateUrl })} className="text-blue-600 hover:underline cursor-pointer">View</button>
+                                <button type="button" onClick={() => setPassCertificateUrl('')} className="text-rose-600 cursor-pointer"><X className="w-3.5 h-3.5" /></button>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    )}
                  </div>
 
                  {/* Section 2: Student Details & Photo */}
@@ -1570,7 +1706,13 @@ export default function Students() {
           >
             <div className="px-4 py-3 bg-slate-900 text-white flex items-center justify-between gap-2">
               <span className="text-sm font-bold">
-                {activeDocCameraTarget === 'dob' ? 'Capture Birth Proof (D.O.B)' : 'Capture Aadhaar Document'}
+                {activeDocCameraTarget === 'dob'
+                  ? 'Capture Birth Proof (D.O.B)'
+                  : activeDocCameraTarget === 'admitCard'
+                    ? 'Capture Admit Card'
+                    : activeDocCameraTarget === 'passCertificate'
+                      ? 'Capture Pass Certificate'
+                      : 'Capture Aadhaar Document'}
               </span>
               <button type="button" onClick={stopDocCamera} className="p-1.5 rounded-lg hover:bg-white/15 cursor-pointer">
                 <X className="w-4 h-4" />
@@ -1685,7 +1827,7 @@ export default function Students() {
                         onChange={(e) => setBulkClass(e.target.value)}
                         className="bg-white border border-indigo-200 rounded-xl px-3 py-1.5 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
                       >
-                        {['Nursery', 'LKG', 'UKG', 'Class 1', 'Class 2', 'Class 3', 'Class 4', 'Class 5', 'Class 6', 'Class 7', 'Class 8', 'Class 9', 'Class 10', 'Class 11', 'Class 12'].map(c => (
+                        {['Nursery', 'LKG', 'UKG', 'Class 1', 'Class 2', 'Class 3', 'Class 4', 'Class 5', 'Class 6', 'Class 7', 'Class 8', 'Class 9', 'Class 10', 'Class 11', 'Class 12', 'HS 1st Year', 'HS 2nd Year'].map(c => (
                           <option key={c} value={c}>{c}</option>
                         ))}
                       </select>

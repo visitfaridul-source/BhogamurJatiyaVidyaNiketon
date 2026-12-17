@@ -23,6 +23,10 @@ export interface Student {
   motherName?: string;
   address?: string;
   aadhaar?: string;
+  hsRoll?: string;
+  hsNumber?: string;
+  admitCardUrl?: string;
+  passCertificateUrl?: string;
   dobDocumentUrl?: string;
   aadhaarDocumentUrl?: string;
   pen?: string;
@@ -37,6 +41,10 @@ export interface OnlineAdmissionForm {
   name: string;
   gender?: string;
   class: string;
+  hsRoll?: string;
+  hsNumber?: string;
+  admitCardUrl?: string;
+  passCertificateUrl?: string;
   dob: string;
   dobDocumentUrl?: string;
   parentName: string;

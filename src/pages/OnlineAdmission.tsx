@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useSchool } from '../context/SchoolContext';
 import { useWebsite } from '../context/WebsiteContext';
 import PhotoEditor from '../components/PhotoEditor';
+import { optimizeDocumentSource } from '../lib/utils';
 import {
   ArrowLeft,
   Camera,
@@ -112,31 +113,6 @@ const compressImageDataUrl = (source: HTMLImageElement | HTMLVideoElement, mirro
   return canvas.toDataURL('image/jpeg', 0.65);
 };
 
-const compressDocumentDataUrl = (source: HTMLImageElement | HTMLVideoElement): string | null => {
-  const srcWidth = source instanceof HTMLVideoElement ? source.videoWidth : source.width;
-  const srcHeight = source instanceof HTMLVideoElement ? source.videoHeight : source.height;
-  if (!srcWidth || !srcHeight) return null;
-
-  const MAX_WIDTH = 800;
-  let targetWidth = srcWidth;
-  let targetHeight = srcHeight;
-
-  if (targetWidth > MAX_WIDTH) {
-    const ratio = targetHeight / targetWidth;
-    targetWidth = MAX_WIDTH;
-    targetHeight = Math.round(targetWidth * ratio);
-  }
-
-  const canvas = document.createElement('canvas');
-  canvas.width = targetWidth;
-  canvas.height = targetHeight;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return null;
-
-  ctx.drawImage(source, 0, 0, targetWidth, targetHeight);
-  return canvas.toDataURL('image/jpeg', 0.62);
-};
-
 export default function OnlineAdmission() {
   const navigate = useNavigate();
   const { setOnlineAdmissions } = useSchool();
@@ -173,11 +149,21 @@ export default function OnlineAdmission() {
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [isPhotoEditorOpen, setIsPhotoEditorOpen] = useState(false);
 
-  // Proof Document Upload & Camera states (DOB & Aadhaar)
+  // Academic Class & HS Examination Details
+  const [selectedClass, setSelectedClass] = useState('');
+  const [hsRoll, setHsRoll] = useState('');
+  const [hsNumber, setHsNumber] = useState('');
+  const isHSClass = selectedClass === 'HS 1st Year' || selectedClass === 'HS 2nd Year';
+
+  // Proof Document Upload & Camera states (DOB, Aadhaar, Admit Card, Pass Certificate)
   const [dobDocUrl, setDobDocUrl] = useState<string | null>(null);
   const [aadhaarDocUrl, setAadhaarDocUrl] = useState<string | null>(null);
+  const [admitCardUrl, setAdmitCardUrl] = useState<string | null>(null);
+  const [passCertificateUrl, setPassCertificateUrl] = useState<string | null>(null);
   const [docUploadError, setDocUploadError] = useState<string | null>(null);
-  const [activeDocCameraTarget, setActiveDocCameraTarget] = useState<'dob' | 'aadhaar' | null>(null);
+  const [activeDocCameraTarget, setActiveDocCameraTarget] = useState<
+    'dob' | 'aadhaar' | 'admitCard' | 'passCertificate' | null
+  >(null);
   const [docCameraFacingMode, setDocCameraFacingMode] = useState<'environment' | 'user'>('environment');
   const [docCameraError, setDocCameraError] = useState<string | null>(null);
   const [previewDoc, setPreviewDoc] = useState<{ title: string; url: string } | null>(null);
@@ -187,6 +173,8 @@ export default function OnlineAdmission() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const dobDocInputRef = useRef<HTMLInputElement>(null);
   const aadhaarDocInputRef = useRef<HTMLInputElement>(null);
+  const admitCardInputRef = useRef<HTMLInputElement>(null);
+  const passCertInputRef = useRef<HTMLInputElement>(null);
   const docVideoRef = useRef<HTMLVideoElement>(null);
   const docStreamRef = useRef<MediaStream | null>(null);
 
@@ -447,7 +435,7 @@ export default function OnlineAdmission() {
   };
 
   const openDocCamera = async (
-    target: 'dob' | 'aadhaar',
+    target: 'dob' | 'aadhaar' | 'admitCard' | 'passCertificate',
     mode: 'environment' | 'user' = docCameraFacingMode
   ) => {
     setDocCameraError(null);
@@ -464,7 +452,11 @@ export default function OnlineAdmission() {
         docStreamRef.current.getTracks().forEach((track) => track.stop());
       }
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: mode },
+        video: {
+          facingMode: mode,
+          width: { ideal: 1920 },
+          height: { ideal: 1440 },
+        },
         audio: false,
       });
       docStreamRef.current = stream;
@@ -486,21 +478,27 @@ export default function OnlineAdmission() {
     openDocCamera(activeDocCameraTarget, nextMode);
   };
 
+  const setDocumentByTarget = (
+    target: 'dob' | 'aadhaar' | 'admitCard' | 'passCertificate',
+    val: string
+  ) => {
+    if (target === 'dob') setDobDocUrl(val);
+    else if (target === 'aadhaar') setAadhaarDocUrl(val);
+    else if (target === 'admitCard') setAdmitCardUrl(val);
+    else setPassCertificateUrl(val);
+  };
+
   const captureDocCamera = () => {
     if (!docVideoRef.current || !activeDocCameraTarget) return;
-    const dataUrl = compressDocumentDataUrl(docVideoRef.current);
+    const dataUrl = optimizeDocumentSource(docVideoRef.current, 1280, 195_000);
     if (dataUrl) {
-      if (activeDocCameraTarget === 'dob') {
-        setDobDocUrl(dataUrl);
-      } else {
-        setAadhaarDocUrl(dataUrl);
-      }
+      setDocumentByTarget(activeDocCameraTarget, dataUrl);
       stopDocCamera();
     }
   };
 
   const handleDocFileUpload = (
-    target: 'dob' | 'aadhaar',
+    target: 'dob' | 'aadhaar' | 'admitCard' | 'passCertificate',
     e: React.ChangeEvent<HTMLInputElement>
   ) => {
     const file = e.target.files?.[0];
@@ -510,20 +508,15 @@ export default function OnlineAdmission() {
     setDocUploadError(null);
     setDocCameraError(null);
 
-    const setTargetDoc = (val: string) => {
-      if (target === 'dob') setDobDocUrl(val);
-      else setAadhaarDocUrl(val);
-    };
-
     if (file.type === 'application/pdf') {
-      if (file.size > 300 * 1024) {
-        setDocUploadError('PDF must be under 300 KB. Please upload a smaller PDF or use an image.');
+      if (file.size > 220 * 1024) {
+        setDocUploadError('PDF must be under 220 KB so all documents save reliably. Please upload an image/photo or a smaller PDF.');
         return;
       }
       const reader = new FileReader();
       reader.onloadend = () => {
         if (typeof reader.result === 'string') {
-          setTargetDoc(reader.result);
+          setDocumentByTarget(target, reader.result);
         }
       };
       reader.readAsDataURL(file);
@@ -534,9 +527,9 @@ export default function OnlineAdmission() {
     reader.onloadend = () => {
       const img = new Image();
       img.onload = () => {
-        const compressed = compressDocumentDataUrl(img);
-        if (compressed) {
-          setTargetDoc(compressed);
+        const optimized = optimizeDocumentSource(img, 1280, 195_000);
+        if (optimized) {
+          setDocumentByTarget(target, optimized);
         }
       };
       img.src = reader.result as string;
@@ -618,13 +611,20 @@ export default function OnlineAdmission() {
     try {
       const formData = new FormData(e.currentTarget);
 
+      const cleanHsRoll = isHSClass ? hsRoll.trim() : '';
+      const cleanHsNumber = isHSClass ? hsNumber.trim() : '';
+
       const newAdmission = {
         id: `REQ-${Date.now().toString().slice(-6)}`,
         createdAt: Date.now(),
         submitDate: ensureDDMMYYYY(new Date()),
         name: (formData.get('fullName') as string).trim(),
         gender: (formData.get('gender') as string) || 'Male',
-        class: formData.get('class') as string,
+        class: (formData.get('class') as string) || selectedClass,
+        ...(cleanHsRoll ? { hsRoll: cleanHsRoll } : {}),
+        ...(cleanHsNumber ? { hsNumber: cleanHsNumber } : {}),
+        ...(isHSClass && admitCardUrl ? { admitCardUrl } : {}),
+        ...(isHSClass && passCertificateUrl ? { passCertificateUrl } : {}),
         dob: ensureDDMMYYYY(formData.get('dob') as string),
         ...(dobDocUrl ? { dobDocumentUrl: dobDocUrl } : {}),
         parentName: (formData.get('fatherName') as string).trim(),
@@ -759,19 +759,40 @@ export default function OnlineAdmission() {
                     </p>
                   </div>
                 )}
+                {(submittedData.hsRoll || submittedData.hsNumber) && (
+                  <>
+                    <div>
+                      <p className="text-[11px] text-slate-500 font-semibold uppercase">Roll</p>
+                      <p className="text-slate-900 font-medium border-b border-slate-200 pb-1 uppercase">
+                        {submittedData.hsRoll || '-'}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[11px] text-slate-500 font-semibold uppercase">Number</p>
+                      <p className="text-slate-900 font-medium border-b border-slate-200 pb-1 uppercase">
+                        {submittedData.hsNumber || '-'}
+                      </p>
+                    </div>
+                  </>
+                )}
                 <div className="col-span-2">
                   <p className="text-[11px] text-slate-500 font-semibold uppercase">Residential Address</p>
                   <p className="text-slate-900 font-medium border-b border-slate-200 pb-1">
                     {submittedData.address}
                   </p>
                 </div>
-                {(submittedData.dobDocumentUrl || submittedData.aadhaarDocumentUrl) && (
+                {(submittedData.dobDocumentUrl ||
+                  submittedData.aadhaarDocumentUrl ||
+                  submittedData.admitCardUrl ||
+                  submittedData.passCertificateUrl) && (
                   <div className="col-span-2">
                     <p className="text-[11px] text-slate-500 font-semibold uppercase">Documents Uploaded</p>
                     <p className="text-slate-900 font-medium border-b border-slate-200 pb-1 text-xs">
                       {[
                         submittedData.dobDocumentUrl ? 'D.O.B Proof Attached' : '',
                         submittedData.aadhaarDocumentUrl ? 'Aadhaar Card Attached' : '',
+                        submittedData.admitCardUrl ? 'Admit Card Attached' : '',
+                        submittedData.passCertificateUrl ? 'Pass Certificate Attached' : '',
                       ]
                         .filter(Boolean)
                         .join(' · ')}
@@ -886,6 +907,8 @@ export default function OnlineAdmission() {
                     </label>
                     <select
                       name="class"
+                      value={selectedClass}
+                      onChange={(e) => setSelectedClass(e.target.value)}
                       className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 outline-none text-sm text-slate-900"
                       required
                     >
@@ -906,6 +929,8 @@ export default function OnlineAdmission() {
                         'Class 10',
                         'Class 11',
                         'Class 12',
+                        'HS 1st Year',
+                        'HS 2nd Year',
                       ].map((c) => (
                         <option key={c} value={c}>
                           {c}
@@ -1026,6 +1051,175 @@ export default function OnlineAdmission() {
                     />
                   </div>
                 </div>
+
+                {isHSClass && (
+                  <div className="rounded-xl border border-indigo-200 bg-indigo-50/60 p-3.5 space-y-3">
+                    <div className="flex items-center justify-between gap-2 border-b border-indigo-200/70 pb-1.5">
+                      <span className="text-xs font-bold uppercase tracking-wider text-indigo-900">
+                        {selectedClass} Roll, Number &amp; Documents
+                      </span>
+                      <span className="text-[11px] font-medium text-indigo-700">
+                        High-clarity auto-optimized upload &amp; capture
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                          Roll *
+                        </label>
+                        <input
+                          type="text"
+                          name="hsRoll"
+                          value={hsRoll}
+                          onChange={(e) => setHsRoll(e.target.value)}
+                          placeholder="e.g. 1204 or B24-001"
+                          className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 outline-none text-sm text-slate-900 uppercase"
+                          required={isHSClass}
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                          Number *
+                        </label>
+                        <input
+                          type="text"
+                          name="hsNumber"
+                          value={hsNumber}
+                          onChange={(e) => setHsNumber(e.target.value)}
+                          placeholder="e.g. 045812"
+                          className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 outline-none text-sm text-slate-900 uppercase"
+                          required={isHSClass}
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                          Admit Card (Upload / Capture)
+                        </label>
+                        <input
+                          ref={admitCardInputRef}
+                          type="file"
+                          accept="image/*,application/pdf"
+                          onChange={(e) => handleDocFileUpload('admitCard', e)}
+                          className="hidden"
+                        />
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => admitCardInputRef.current?.click()}
+                            className={`flex-1 h-[38px] px-2.5 inline-flex items-center justify-center gap-1.5 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${
+                              admitCardUrl
+                                ? 'bg-emerald-50 border-emerald-300 text-emerald-700 hover:bg-emerald-100'
+                                : 'bg-white border-slate-300 text-slate-700 hover:bg-blue-50 hover:text-blue-700 hover:border-blue-300'
+                            }`}
+                          >
+                            <FolderOpen className="w-4 h-4 shrink-0" />
+                            <span>{admitCardUrl ? 'Replace File' : 'Upload Admit Card'}</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openDocCamera('admitCard')}
+                            title="Capture Admit Card via Camera"
+                            aria-label="Capture Admit Card via Camera"
+                            className="h-[38px] px-3 shrink-0 inline-flex items-center justify-center gap-1 rounded-lg border border-indigo-200 bg-indigo-100/80 text-indigo-800 hover:bg-indigo-200/80 text-xs font-semibold transition-colors cursor-pointer"
+                          >
+                            <Camera className="w-4 h-4 shrink-0" />
+                            <span>Capture</span>
+                          </button>
+                        </div>
+                        {admitCardUrl && (
+                          <div className="mt-1 flex items-center justify-between gap-2 text-[11px] text-emerald-700 font-medium">
+                            <span className="inline-flex items-center gap-1 truncate">
+                              <FileCheck2 className="w-3.5 h-3.5 shrink-0" />
+                              Admit Card attached
+                            </span>
+                            <div className="flex items-center gap-2 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => setPreviewDoc({ title: 'Admit Card', url: admitCardUrl })}
+                                className="inline-flex items-center gap-0.5 text-blue-600 hover:underline font-semibold cursor-pointer"
+                              >
+                                <Eye className="w-3 h-3" /> View
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setAdmitCardUrl(null)}
+                                className="text-rose-600 hover:text-rose-700 cursor-pointer"
+                                title="Remove Admit Card"
+                              >
+                                <X className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                          Pass Certificate (Upload / Capture)
+                        </label>
+                        <input
+                          ref={passCertInputRef}
+                          type="file"
+                          accept="image/*,application/pdf"
+                          onChange={(e) => handleDocFileUpload('passCertificate', e)}
+                          className="hidden"
+                        />
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => passCertInputRef.current?.click()}
+                            className={`flex-1 h-[38px] px-2.5 inline-flex items-center justify-center gap-1.5 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${
+                              passCertificateUrl
+                                ? 'bg-emerald-50 border-emerald-300 text-emerald-700 hover:bg-emerald-100'
+                                : 'bg-white border-slate-300 text-slate-700 hover:bg-blue-50 hover:text-blue-700 hover:border-blue-300'
+                            }`}
+                          >
+                            <FolderOpen className="w-4 h-4 shrink-0" />
+                            <span>{passCertificateUrl ? 'Replace File' : 'Upload Certificate'}</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openDocCamera('passCertificate')}
+                            title="Capture Pass Certificate via Camera"
+                            aria-label="Capture Pass Certificate via Camera"
+                            className="h-[38px] px-3 shrink-0 inline-flex items-center justify-center gap-1 rounded-lg border border-indigo-200 bg-indigo-100/80 text-indigo-800 hover:bg-indigo-200/80 text-xs font-semibold transition-colors cursor-pointer"
+                          >
+                            <Camera className="w-4 h-4 shrink-0" />
+                            <span>Capture</span>
+                          </button>
+                        </div>
+                        {passCertificateUrl && (
+                          <div className="mt-1 flex items-center justify-between gap-2 text-[11px] text-emerald-700 font-medium">
+                            <span className="inline-flex items-center gap-1 truncate">
+                              <FileCheck2 className="w-3.5 h-3.5 shrink-0" />
+                              Pass Certificate attached
+                            </span>
+                            <div className="flex items-center gap-2 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => setPreviewDoc({ title: 'Pass Certificate', url: passCertificateUrl })}
+                                className="inline-flex items-center gap-0.5 text-blue-600 hover:underline font-semibold cursor-pointer"
+                              >
+                                <Eye className="w-3 h-3" /> View
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setPassCertificateUrl(null)}
+                                className="text-rose-600 hover:text-rose-700 cursor-pointer"
+                                title="Remove Pass Certificate"
+                              >
+                                <X className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Right Column: Compact Passport Photo Capture & Upload */}
@@ -1703,7 +1897,11 @@ export default function OnlineAdmission() {
               <span className="text-sm font-bold">
                 {activeDocCameraTarget === 'dob'
                   ? 'Capture Birth Proof (D.O.B Document)'
-                  : 'Capture Aadhaar Document'}
+                  : activeDocCameraTarget === 'admitCard'
+                    ? 'Capture Admit Card'
+                    : activeDocCameraTarget === 'passCertificate'
+                      ? 'Capture Pass Certificate'
+                      : 'Capture Aadhaar Document'}
               </span>
               <button
                 type="button"

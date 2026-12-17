@@ -25,7 +25,7 @@ import {
   FolderOpen,
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
-import { buildAdmissionRequestNoMap, compressImage } from '../../lib/utils';
+import { buildAdmissionRequestNoMap, compressImage, optimizeDocumentDataUrl } from '../../lib/utils';
 
 type AdmissionDraft = OnlineAdmissionForm & {
   section: string;
@@ -50,6 +50,8 @@ const STANDARD_CLASS_OPTIONS = [
   'Class 10',
   'Class 11',
   'Class 12',
+  'HS 1st Year',
+  'HS 2nd Year',
 ];
 
 const ensureDDMMYYYY = (dateVal: string | Date | undefined | null) => {
@@ -104,6 +106,8 @@ export default function AdmissionData() {
   const photoInputRef = useRef<HTMLInputElement | null>(null);
   const dobDocInputRef = useRef<HTMLInputElement | null>(null);
   const aadhaarDocInputRef = useRef<HTMLInputElement | null>(null);
+  const admitCardInputRef = useRef<HTMLInputElement | null>(null);
+  const passCertInputRef = useRef<HTMLInputElement | null>(null);
 
   const requestNoMap = useMemo(
     () => buildAdmissionRequestNoMap(onlineAdmissions),
@@ -134,6 +138,10 @@ export default function AdmissionData() {
       name: admission.name || '',
       gender: admission.gender || 'Male',
       class: admission.class || '',
+      hsRoll: admission.hsRoll || '',
+      hsNumber: admission.hsNumber || '',
+      admitCardUrl: admission.admitCardUrl || '',
+      passCertificateUrl: admission.passCertificateUrl || '',
       dob: admission.dob || '',
       phone: admission.phone || '',
       parentName: admission.parentName || '',
@@ -186,7 +194,7 @@ export default function AdmissionData() {
   };
 
   const handleDocumentUpload = (
-    field: 'dobDocumentUrl' | 'aadhaarDocumentUrl',
+    field: 'dobDocumentUrl' | 'aadhaarDocumentUrl' | 'admitCardUrl' | 'passCertificateUrl',
     e: React.ChangeEvent<HTMLInputElement>
   ) => {
     const file = e.target.files?.[0];
@@ -194,8 +202,8 @@ export default function AdmissionData() {
     if (!file) return;
 
     if (file.type === 'application/pdf') {
-      if (file.size > 300 * 1024) {
-        setModalNotice({ type: 'error', message: 'PDF document must be under 300 KB.' });
+      if (file.size > 220 * 1024) {
+        setModalNotice({ type: 'error', message: 'PDF document must be under 220 KB.' });
         return;
       }
       const reader = new FileReader();
@@ -213,8 +221,8 @@ export default function AdmissionData() {
       try {
         const result = typeof reader.result === 'string' ? reader.result : '';
         if (!result) return;
-        const compressed = await compressImage(result, 800, 800, 0.65);
-        updateDraftField(field, compressed);
+        const optimized = await optimizeDocumentDataUrl(result, 1280, 195_000);
+        updateDraftField(field, optimized);
       } catch {
         setModalNotice({ type: 'error', message: 'Unable to process the selected document.' });
       }
@@ -229,6 +237,8 @@ export default function AdmissionData() {
       'Name': a.name,
       'Gender': a.gender || 'Male',
       'Class Applied': a.class,
+      'HS Roll': a.hsRoll || '',
+      'HS Number': a.hsNumber || '',
       'DOB': ensureDDMMYYYY(a.dob),
       'Mobile No': a.phone,
       "Father's Name": a.parentName,
@@ -250,6 +260,10 @@ export default function AdmissionData() {
     const cleanPhoto = (draft.photoUrl || '').trim();
     const cleanDobDoc = (draft.dobDocumentUrl || '').trim();
     const cleanAadhaarDoc = (draft.aadhaarDocumentUrl || '').trim();
+    const cleanAdmitCard = (draft.admitCardUrl || '').trim();
+    const cleanPassCert = (draft.passCertificateUrl || '').trim();
+    const cleanHsRoll = (draft.hsRoll || '').trim();
+    const cleanHsNumber = (draft.hsNumber || '').trim();
     const updated: OnlineAdmissionForm = {
       id: draft.id,
       ...(draft.requestNo ? { requestNo: draft.requestNo } : {}),
@@ -258,6 +272,10 @@ export default function AdmissionData() {
       name: (draft.name || '').trim(),
       gender: draft.gender || 'Male',
       class: (draft.class || '').trim(),
+      ...(cleanHsRoll ? { hsRoll: cleanHsRoll } : {}),
+      ...(cleanHsNumber ? { hsNumber: cleanHsNumber } : {}),
+      ...(cleanAdmitCard ? { admitCardUrl: cleanAdmitCard } : {}),
+      ...(cleanPassCert ? { passCertificateUrl: cleanPassCert } : {}),
       dob: (draft.dob || '').trim(),
       ...(cleanDobDoc ? { dobDocumentUrl: cleanDobDoc } : {}),
       parentName: (draft.parentName || '').trim(),
@@ -314,6 +332,10 @@ export default function AdmissionData() {
       name: updatedAdmission.name,
       gender: updatedAdmission.gender || 'Male',
       class: updatedAdmission.class,
+      ...(updatedAdmission.hsRoll ? { hsRoll: updatedAdmission.hsRoll } : {}),
+      ...(updatedAdmission.hsNumber ? { hsNumber: updatedAdmission.hsNumber } : {}),
+      ...(updatedAdmission.admitCardUrl ? { admitCardUrl: updatedAdmission.admitCardUrl } : {}),
+      ...(updatedAdmission.passCertificateUrl ? { passCertificateUrl: updatedAdmission.passCertificateUrl } : {}),
       section: (editDraft.section || 'A').trim() || 'A',
       roll: (editDraft.roll || '-').trim() || '-',
       parentName: updatedAdmission.parentName,
@@ -1024,6 +1046,140 @@ export default function AdmissionData() {
                     </p>
                   )}
                 </div>
+
+                {(isEditing ||
+                  activeRecord.class === 'HS 1st Year' ||
+                  activeRecord.class === 'HS 2nd Year' ||
+                  activeRecord.hsRoll ||
+                  activeRecord.hsNumber ||
+                  activeRecord.admitCardUrl ||
+                  activeRecord.passCertificateUrl) && (
+                  <div className="sm:col-span-2 p-3.5 rounded-2xl bg-indigo-50/70 border border-indigo-200/80 space-y-2.5">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-indigo-800">
+                      HS Roll, Number &amp; Documents
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Roll</p>
+                        {isEditing ? (
+                          <input
+                            type="text"
+                            value={activeRecord.hsRoll || ''}
+                            onChange={(e) => updateDraftField('hsRoll', e.target.value)}
+                            placeholder="HS Roll"
+                            className="w-full mt-1 px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-bold font-mono text-slate-800 uppercase focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                          />
+                        ) : (
+                          <p className="font-bold font-mono text-slate-800 mt-0.5 uppercase">{activeRecord.hsRoll || '-'}</p>
+                        )}
+                      </div>
+                      <div>
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Number</p>
+                        {isEditing ? (
+                          <input
+                            type="text"
+                            value={activeRecord.hsNumber || ''}
+                            onChange={(e) => updateDraftField('hsNumber', e.target.value)}
+                            placeholder="HS Number"
+                            className="w-full mt-1 px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-bold font-mono text-slate-800 uppercase focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                          />
+                        ) : (
+                          <p className="font-bold font-mono text-slate-800 mt-0.5 uppercase">{activeRecord.hsNumber || '-'}</p>
+                        )}
+                      </div>
+                      <div className="flex items-center justify-between gap-2 bg-white px-3 py-2 rounded-xl border border-indigo-100">
+                        <span className="text-xs font-bold text-slate-700">Admit Card</span>
+                        <div className="flex items-center gap-1.5">
+                          {activeRecord.admitCardUrl ? (
+                            <button
+                              type="button"
+                              onClick={() => setPreviewDoc({ title: 'Admit Card', url: activeRecord.admitCardUrl || '' })}
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold hover:bg-emerald-100 cursor-pointer"
+                            >
+                              <FileText className="w-3 h-3" /> View Doc
+                            </button>
+                          ) : (
+                            <span className="text-[11px] text-slate-400">Not attached</span>
+                          )}
+                          {isEditing && (
+                            <>
+                              <input
+                                ref={admitCardInputRef}
+                                type="file"
+                                accept="image/*,application/pdf"
+                                onChange={(e) => handleDocumentUpload('admitCardUrl', e)}
+                                className="hidden"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => admitCardInputRef.current?.click()}
+                                title="Upload / Replace Admit Card"
+                                className="p-1 rounded-md bg-slate-50 border border-slate-200 text-indigo-600 hover:bg-indigo-50 cursor-pointer"
+                              >
+                                <FolderOpen className="w-3 h-3" />
+                              </button>
+                              {activeRecord.admitCardUrl && (
+                                <button
+                                  type="button"
+                                  onClick={() => updateDraftField('admitCardUrl', '')}
+                                  title="Remove Admit Card"
+                                  className="p-1 rounded-md bg-slate-50 border border-slate-200 text-rose-600 hover:bg-rose-50 cursor-pointer"
+                                >
+                                  <Trash2 className="w-3 h-3" />
+                                </button>
+                              )}
+                            </>
+                          )}
+                        </div>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 bg-white px-3 py-2 rounded-xl border border-indigo-100">
+                        <span className="text-xs font-bold text-slate-700">Pass Certificate</span>
+                        <div className="flex items-center gap-1.5">
+                          {activeRecord.passCertificateUrl ? (
+                            <button
+                              type="button"
+                              onClick={() => setPreviewDoc({ title: 'Pass Certificate', url: activeRecord.passCertificateUrl || '' })}
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold hover:bg-emerald-100 cursor-pointer"
+                            >
+                              <FileText className="w-3 h-3" /> View Doc
+                            </button>
+                          ) : (
+                            <span className="text-[11px] text-slate-400">Not attached</span>
+                          )}
+                          {isEditing && (
+                            <>
+                              <input
+                                ref={passCertInputRef}
+                                type="file"
+                                accept="image/*,application/pdf"
+                                onChange={(e) => handleDocumentUpload('passCertificateUrl', e)}
+                                className="hidden"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => passCertInputRef.current?.click()}
+                                title="Upload / Replace Pass Certificate"
+                                className="p-1 rounded-md bg-slate-50 border border-slate-200 text-indigo-600 hover:bg-indigo-50 cursor-pointer"
+                              >
+                                <FolderOpen className="w-3 h-3" />
+                              </button>
+                              {activeRecord.passCertificateUrl && (
+                                <button
+                                  type="button"
+                                  onClick={() => updateDraftField('passCertificateUrl', '')}
+                                  title="Remove Pass Certificate"
+                                  className="p-1 rounded-md bg-slate-50 border border-slate-200 text-rose-600 hover:bg-rose-50 cursor-pointer"
+                                >
+                                  <Trash2 className="w-3 h-3" />
+                                </button>
+                              )}
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
 

@@ -13,6 +13,10 @@
         "parentName": { "type": "string" },
         "phone": { "type": "string" },
         "status": { "type": "string" },
+        "hsRoll": { "type": "string" },
+        "hsNumber": { "type": "string" },
+        "admitCardUrl": { "type": "string" },
+        "passCertificateUrl": { "type": "string" },
         "dobDocumentUrl": { "type": "string" },
         "aadhaarDocumentUrl": { "type": "string" }
       }
@@ -40,6 +44,10 @@
         "submitDate": { "type": "string" },
         "name": { "type": "string" },
         "class": { "type": "string" },
+        "hsRoll": { "type": "string" },
+        "hsNumber": { "type": "string" },
+        "admitCardUrl": { "type": "string" },
+        "passCertificateUrl": { "type": "string" },
         "dob": { "type": "string" },
         "dobDocumentUrl": { "type": "string" },
         "parentName": { "type": "string" },

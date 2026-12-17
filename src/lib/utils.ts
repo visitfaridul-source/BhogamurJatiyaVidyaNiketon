@@ -134,6 +134,74 @@ export function compressImage(base64Str: string, maxWidth = 800, maxHeight = 800
   });
 }
 
+/**
+ * Optimizes uploaded/captured documents (Admit Card, Pass Certificate, DOB Proof, Aadhaar)
+ * so text and seals stay crisp and readable while capping payload size cleanly for Firestore (~145 KB).
+ */
+export function optimizeDocumentSource(
+  source: HTMLImageElement | HTMLVideoElement,
+  maxEdge = 1280,
+  maxDataUrlChars = 195_000
+): string | null {
+  const srcWidth = source instanceof HTMLVideoElement ? source.videoWidth : source.width;
+  const srcHeight = source instanceof HTMLVideoElement ? source.videoHeight : source.height;
+  if (!srcWidth || !srcHeight) return null;
+
+  const renderAtScale = (edgeCap: number, qualities: number[]): string | null => {
+    let width = srcWidth;
+    let height = srcHeight;
+    if (width > edgeCap || height > edgeCap) {
+      const ratio = Math.min(edgeCap / width, edgeCap / height);
+      width = Math.max(1, Math.round(width * ratio));
+      height = Math.max(1, Math.round(height * ratio));
+    }
+
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, width, height);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(source, 0, 0, width, height);
+
+    let result = '';
+    for (const q of qualities) {
+      result = canvas.toDataURL('image/jpeg', q);
+      if (result.length <= maxDataUrlChars) {
+        return result;
+      }
+    }
+    return result;
+  };
+
+  const primary = renderAtScale(maxEdge, [0.84, 0.78, 0.72, 0.65, 0.58]);
+  if (!primary) return null;
+  if (primary.length <= maxDataUrlChars) return primary;
+
+  const fallbackEdge = Math.max(840, Math.round(maxEdge * 0.75));
+  return renderAtScale(fallbackEdge, [0.72, 0.64, 0.56, 0.48]) || primary;
+}
+
+export function optimizeDocumentDataUrl(
+  base64Str: string,
+  maxEdge = 1280,
+  maxDataUrlChars = 195_000
+): Promise<string> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      const optimized = optimizeDocumentSource(img, maxEdge, maxDataUrlChars);
+      resolve(optimized || base64Str);
+    };
+    img.onerror = () => resolve(base64Str);
+    img.src = base64Str;
+  });
+}
+
 export function parseAdmissionDateTimestamp(dateVal?: string): number {
   if (!dateVal) return 0;
   const trimmed = dateVal.trim();
