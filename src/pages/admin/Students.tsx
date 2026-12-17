@@ -1,12 +1,12 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { Search, Plus, Filter, MoreVertical, Edit, Trash2, Download, Upload, IdCard, X, Printer, UserPlus, Image as ImageIcon, FileSpreadsheet, ClipboardList, Camera, RefreshCcw, ListOrdered } from 'lucide-react';
+import { Search, Plus, Filter, MoreVertical, Edit, Trash2, Download, Upload, IdCard, X, Printer, UserPlus, Image as ImageIcon, FileSpreadsheet, ClipboardList, Camera, RefreshCcw, ListOrdered, FolderOpen, FileCheck2, Eye } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import * as XLSX from 'xlsx';
 import PhotoEditor from '../../components/PhotoEditor';
 import { useSchool } from '../../context/SchoolContext';
 import { useConfirm } from '../../context/ConfirmationContext';
-import { formatSerialRoll } from '../../lib/utils';
+import { formatSerialRoll, compressImage } from '../../lib/utils';
 
 const ensureDDMMYYYY = (dateVal: string | Date | undefined | null) => {
   if (!dateVal) return '-';
@@ -91,6 +91,131 @@ export default function Students() {
   const [viewingStudentForPhoto, setViewingStudentForPhoto] = useState<any>(null);
   const [isEditingPhoto, setIsEditingPhoto] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Proof Documents (DOB & Aadhaar) for Add/Edit Student
+  const [dobDocUrl, setDobDocUrl] = useState<string>('');
+  const [aadhaarDocUrl, setAadhaarDocUrl] = useState<string>('');
+  const [docUploadNotice, setDocUploadNotice] = useState<string | null>(null);
+  const [activeDocCameraTarget, setActiveDocCameraTarget] = useState<'dob' | 'aadhaar' | null>(null);
+  const [docCameraFacingMode, setDocCameraFacingMode] = useState<'environment' | 'user'>('environment');
+  const [previewDoc, setPreviewDoc] = useState<{ title: string; url: string } | null>(null);
+  const dobDocInputRef = useRef<HTMLInputElement>(null);
+  const aadhaarDocInputRef = useRef<HTMLInputElement>(null);
+  const docVideoRef = useRef<HTMLVideoElement>(null);
+  const docStreamRef = useRef<MediaStream | null>(null);
+
+  useEffect(() => {
+    setDobDocUrl(editingStudent?.dobDocumentUrl || '');
+    setAadhaarDocUrl(editingStudent?.aadhaarDocumentUrl || '');
+    setDocUploadNotice(null);
+  }, [editingStudent, isAddStudentModalOpen]);
+
+  useEffect(() => {
+    if (activeDocCameraTarget && docVideoRef.current && docStreamRef.current) {
+      docVideoRef.current.srcObject = docStreamRef.current;
+    }
+  }, [activeDocCameraTarget, docCameraFacingMode]);
+
+  const stopDocCamera = () => {
+    if (docStreamRef.current) {
+      docStreamRef.current.getTracks().forEach((track) => track.stop());
+      docStreamRef.current = null;
+    }
+    if (docVideoRef.current) {
+      docVideoRef.current.srcObject = null;
+    }
+    setActiveDocCameraTarget(null);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (docStreamRef.current) {
+        docStreamRef.current.getTracks().forEach((track) => track.stop());
+      }
+    };
+  }, []);
+
+  const openDocCamera = async (target: 'dob' | 'aadhaar', mode: 'environment' | 'user' = docCameraFacingMode) => {
+    setDocUploadNotice(null);
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      setDocUploadNotice('Camera is not supported in this browser. Please browse a file instead.');
+      return;
+    }
+    try {
+      if (docStreamRef.current) {
+        docStreamRef.current.getTracks().forEach((t) => t.stop());
+      }
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: mode }, audio: false });
+      docStreamRef.current = stream;
+      setActiveDocCameraTarget(target);
+      if (docVideoRef.current) {
+        docVideoRef.current.srcObject = stream;
+      }
+    } catch {
+      stopDocCamera();
+      setDocUploadNotice('Camera permission denied or unavailable.');
+    }
+  };
+
+  const captureDocFromCamera = () => {
+    if (!docVideoRef.current || !activeDocCameraTarget) return;
+    const video = docVideoRef.current;
+    const MAX_W = 800;
+    let w = video.videoWidth;
+    let h = video.videoHeight;
+    if (!w || !h) return;
+    if (w > MAX_W) {
+      h = Math.round((h / w) * MAX_W);
+      w = MAX_W;
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.drawImage(video, 0, 0, w, h);
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.62);
+    if (activeDocCameraTarget === 'dob') setDobDocUrl(dataUrl);
+    else setAadhaarDocUrl(dataUrl);
+    stopDocCamera();
+  };
+
+  const handleStudentDocFileSelect = (target: 'dob' | 'aadhaar', e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setDocUploadNotice(null);
+
+    if (file.type === 'application/pdf') {
+      if (file.size > 300 * 1024) {
+        setDocUploadNotice('PDF must be under 300 KB. Please choose a smaller file or image.');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (typeof reader.result === 'string') {
+          if (target === 'dob') setDobDocUrl(reader.result);
+          else setAadhaarDocUrl(reader.result);
+        }
+      };
+      reader.readAsDataURL(file);
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = async () => {
+      try {
+        const result = typeof reader.result === 'string' ? reader.result : '';
+        if (!result) return;
+        const compressed = await compressImage(result, 800, 800, 0.65);
+        if (target === 'dob') setDobDocUrl(compressed);
+        else setAadhaarDocUrl(compressed);
+      } catch {
+        setDocUploadNotice('Unable to process selected file.');
+      }
+    };
+    reader.readAsDataURL(file);
+  };
 
   // Automatically update old students with default address
   useEffect(() => {
@@ -1040,9 +1165,11 @@ export default function Students() {
             status: (formData.get('status') as string || 'Active'),
             admissionDate: ensureDDMMYYYY(formData.get('admissionDate') as string || new Date().toISOString().split('T')[0]),
             dob: ensureDDMMYYYY(formData.get('dob') as string || '-'),
+            ...(dobDocUrl ? { dobDocumentUrl: dobDocUrl } : {}),
             motherName: (formData.get('motherName') as string || '-').trim().toUpperCase(),
             address: (formData.get('address') as string || '-').trim().toUpperCase(),
             aadhaar: (formData.get('aadhaar') as string || '-').trim().toUpperCase(),
+            ...(aadhaarDocUrl ? { aadhaarDocumentUrl: aadhaarDocUrl } : {}),
             pen: (formData.get('pen') as string || '-').trim().toUpperCase(),
             apaar: (formData.get('apaar') as string || '-').trim().toUpperCase(),
             ...(photoPreview || editingStudent?.photoUrl ? { photoUrl: photoPreview || editingStudent?.photoUrl } : {}),
@@ -1154,15 +1281,51 @@ export default function Students() {
                          </div>
                          <div className="space-y-1.5">
                            <label className="text-sm font-semibold text-slate-700">Date of Birth (D.O.B)</label>
-                           <input 
-                             type="text" 
-                             name="dob" 
-                             maxLength={10}
-                             placeholder="DD/MM/YYYY" 
-                             defaultValue={editingStudent?.dob ? formatDateForInput(editingStudent.dob) : ""} 
-                             onChange={handleDateInputChange}
-                             className="w-full px-4 py-2.5 bg-white border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all text-sm uppercase" 
-                           />
+                           <div className="flex items-center gap-1.5">
+                             <input 
+                               type="text" 
+                               name="dob" 
+                               maxLength={10}
+                               placeholder="DD/MM/YYYY" 
+                               defaultValue={editingStudent?.dob ? formatDateForInput(editingStudent.dob) : ""} 
+                               onChange={handleDateInputChange}
+                               className="flex-1 min-w-0 px-4 py-2.5 bg-white border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all text-sm uppercase" 
+                             />
+                             <input
+                               ref={dobDocInputRef}
+                               type="file"
+                               accept="image/*,application/pdf"
+                               onChange={(e) => handleStudentDocFileSelect('dob', e)}
+                               className="hidden"
+                             />
+                             <button
+                               type="button"
+                               onClick={() => dobDocInputRef.current?.click()}
+                               title="Browse DOB Document"
+                               className={`h-[42px] w-[42px] shrink-0 flex items-center justify-center rounded-xl border transition-colors cursor-pointer ${
+                                 dobDocUrl ? 'bg-emerald-50 border-emerald-300 text-emerald-700' : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-blue-50 hover:text-blue-600'
+                               }`}
+                             >
+                               <FolderOpen className="w-4 h-4" />
+                             </button>
+                             <button
+                               type="button"
+                               onClick={() => openDocCamera('dob')}
+                               title="Capture DOB Document via Camera"
+                               className="h-[42px] w-[42px] shrink-0 flex items-center justify-center rounded-xl border border-indigo-200 bg-indigo-50/70 text-indigo-700 hover:bg-indigo-100 transition-colors cursor-pointer"
+                             >
+                               <Camera className="w-4 h-4" />
+                             </button>
+                           </div>
+                           {dobDocUrl && (
+                             <div className="flex items-center justify-between gap-2 text-[11px] text-emerald-700 font-semibold">
+                               <span className="inline-flex items-center gap-1"><FileCheck2 className="w-3.5 h-3.5" /> DOB proof attached</span>
+                               <div className="flex items-center gap-2">
+                                 <button type="button" onClick={() => setPreviewDoc({ title: 'Date of Birth Document', url: dobDocUrl })} className="inline-flex items-center gap-0.5 text-blue-600 hover:underline cursor-pointer"><Eye className="w-3 h-3" /> View</button>
+                                 <button type="button" onClick={() => setDobDocUrl('')} className="text-rose-600 cursor-pointer"><X className="w-3.5 h-3.5" /></button>
+                               </div>
+                             </div>
+                           )}
                          </div>
                          <div className="space-y-1.5 md:col-span-2">
                            <label className="text-sm font-semibold text-slate-700">Mobile Number</label>
@@ -1266,7 +1429,43 @@ export default function Students() {
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
                       <div className="space-y-1.5">
                         <label className="text-sm font-semibold text-slate-700">Aadhaar No. (12 Digits)</label>
-                        <input type="text" name="aadhaar" defaultValue={(editingStudent as any)?.aadhaar} pattern="\d{12}" className="w-full px-4 py-2.5 bg-white border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all text-sm uppercase" placeholder="XXXX XXXX XXXX" />
+                        <div className="flex items-center gap-1.5">
+                          <input type="text" name="aadhaar" defaultValue={(editingStudent as any)?.aadhaar} pattern="\d{12}" className="flex-1 min-w-0 px-4 py-2.5 bg-white border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all text-sm uppercase" placeholder="XXXX XXXX XXXX" />
+                          <input
+                            ref={aadhaarDocInputRef}
+                            type="file"
+                            accept="image/*,application/pdf"
+                            onChange={(e) => handleStudentDocFileSelect('aadhaar', e)}
+                            className="hidden"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => aadhaarDocInputRef.current?.click()}
+                            title="Browse Aadhaar Document"
+                            className={`h-[42px] w-[42px] shrink-0 flex items-center justify-center rounded-xl border transition-colors cursor-pointer ${
+                              aadhaarDocUrl ? 'bg-emerald-50 border-emerald-300 text-emerald-700' : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-blue-50 hover:text-blue-600'
+                            }`}
+                          >
+                            <FolderOpen className="w-4 h-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openDocCamera('aadhaar')}
+                            title="Capture Aadhaar via Camera"
+                            className="h-[42px] w-[42px] shrink-0 flex items-center justify-center rounded-xl border border-indigo-200 bg-indigo-50/70 text-indigo-700 hover:bg-indigo-100 transition-colors cursor-pointer"
+                          >
+                            <Camera className="w-4 h-4" />
+                          </button>
+                        </div>
+                        {aadhaarDocUrl && (
+                          <div className="flex items-center justify-between gap-2 text-[11px] text-emerald-700 font-semibold">
+                            <span className="inline-flex items-center gap-1"><FileCheck2 className="w-3.5 h-3.5" /> Aadhaar attached</span>
+                            <div className="flex items-center gap-2">
+                              <button type="button" onClick={() => setPreviewDoc({ title: 'Aadhaar Document', url: aadhaarDocUrl })} className="inline-flex items-center gap-0.5 text-blue-600 hover:underline cursor-pointer"><Eye className="w-3 h-3" /> View</button>
+                              <button type="button" onClick={() => setAadhaarDocUrl('')} className="text-rose-600 cursor-pointer"><X className="w-3.5 h-3.5" /></button>
+                            </div>
+                          </div>
+                        )}
                       </div>
                       <div className="space-y-1.5">
                         <label className="text-sm font-semibold text-slate-700">PEN No. (Permanent Ed. No.)</label>
@@ -1277,6 +1476,9 @@ export default function Students() {
                         <input type="text" name="apaar" defaultValue={(editingStudent as any)?.apaar} className="w-full px-4 py-2.5 bg-white border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all text-sm uppercase" placeholder="Enter APAAR ID" />
                       </div>
                     </div>
+                    {docUploadNotice && (
+                      <p className="mt-2 text-xs font-semibold text-rose-600">{docUploadNotice}</p>
+                    )}
                  </div>
 
                </form>
@@ -1286,7 +1488,7 @@ export default function Students() {
              <div className="px-8 py-5 border-t border-slate-100 bg-white flex justify-end gap-3 shrink-0 rounded-b-3xl">
                <button 
                  type="button"
-                 onClick={() => { setIsAddStudentModalOpen(false); setEditingStudent(null); }}
+                 onClick={() => { setIsAddStudentModalOpen(false); setEditingStudent(null); stopCamera(); stopDocCamera(); }}
                  className="px-6 py-2.5 text-sm font-bold text-slate-600 hover:bg-slate-100 rounded-xl transition-colors"
                >
                  Cancel
@@ -1302,6 +1504,84 @@ export default function Students() {
           </div>
         </div>
       , document.body)}
+
+      {activeDocCameraTarget && createPortal(
+        <div
+          className="fixed inset-0 z-[115] bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={stopDocCamera}
+        >
+          <div
+            className="bg-white rounded-2xl w-full max-w-md overflow-hidden shadow-2xl border border-slate-200"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-4 py-3 bg-slate-900 text-white flex items-center justify-between gap-2">
+              <span className="text-sm font-bold">
+                {activeDocCameraTarget === 'dob' ? 'Capture Birth Proof (D.O.B)' : 'Capture Aadhaar Document'}
+              </span>
+              <button type="button" onClick={stopDocCamera} className="p-1.5 rounded-lg hover:bg-white/15 cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-4 space-y-3">
+              <div className="relative aspect-[4/3] w-full rounded-xl bg-slate-950 overflow-hidden">
+                <video
+                  ref={docVideoRef}
+                  autoPlay
+                  playsInline
+                  muted
+                  className={`w-full h-full object-cover ${docCameraFacingMode === 'user' ? 'scale-x-[-1]' : ''}`}
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    const nextMode = docCameraFacingMode === 'environment' ? 'user' : 'environment';
+                    setDocCameraFacingMode(nextMode);
+                    openDocCamera(activeDocCameraTarget, nextMode);
+                  }}
+                  className="absolute top-2.5 right-2.5 p-2 rounded-full bg-slate-900/75 text-white hover:bg-slate-900 cursor-pointer"
+                  title="Switch Camera"
+                >
+                  <RefreshCcw className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="flex justify-end gap-2">
+                <button type="button" onClick={stopDocCamera} className="px-4 py-2 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer">Cancel</button>
+                <button type="button" onClick={captureDocFromCamera} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer">
+                  <Camera className="w-3.5 h-3.5" /> Capture
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
+
+      {previewDoc && createPortal(
+        <div
+          className="fixed inset-0 z-[115] bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setPreviewDoc(null)}
+        >
+          <div
+            className="bg-white rounded-2xl w-full max-w-lg max-h-[85vh] overflow-hidden shadow-2xl border border-slate-200 flex flex-col"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-4 py-3 bg-slate-900 text-white flex items-center justify-between gap-2">
+              <span className="text-sm font-bold">{previewDoc.title}</span>
+              <button type="button" onClick={() => setPreviewDoc(null)} className="p-1.5 rounded-lg hover:bg-white/15 cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-4 overflow-auto flex items-center justify-center bg-slate-50">
+              {previewDoc.url.startsWith('data:application/pdf') ? (
+                <iframe src={previewDoc.url} title={previewDoc.title} className="w-full h-[60vh] rounded-lg border border-slate-200 bg-white" />
+              ) : (
+                <img src={previewDoc.url} alt={previewDoc.title} className="max-h-[65vh] w-auto rounded-lg object-contain border border-slate-200" />
+              )}
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
 
       {/* Excel Copy-Paste Modal */}
       {showBulkPasteModal && createPortal(

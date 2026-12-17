@@ -7,6 +7,9 @@ import {
   ArrowLeft,
   Camera,
   CheckCircle2,
+  Eye,
+  FileCheck2,
+  FolderOpen,
   MapPin,
   Printer,
   RefreshCcw,
@@ -109,6 +112,31 @@ const compressImageDataUrl = (source: HTMLImageElement | HTMLVideoElement, mirro
   return canvas.toDataURL('image/jpeg', 0.65);
 };
 
+const compressDocumentDataUrl = (source: HTMLImageElement | HTMLVideoElement): string | null => {
+  const srcWidth = source instanceof HTMLVideoElement ? source.videoWidth : source.width;
+  const srcHeight = source instanceof HTMLVideoElement ? source.videoHeight : source.height;
+  if (!srcWidth || !srcHeight) return null;
+
+  const MAX_WIDTH = 800;
+  let targetWidth = srcWidth;
+  let targetHeight = srcHeight;
+
+  if (targetWidth > MAX_WIDTH) {
+    const ratio = targetHeight / targetWidth;
+    targetWidth = MAX_WIDTH;
+    targetHeight = Math.round(targetWidth * ratio);
+  }
+
+  const canvas = document.createElement('canvas');
+  canvas.width = targetWidth;
+  canvas.height = targetHeight;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+
+  ctx.drawImage(source, 0, 0, targetWidth, targetHeight);
+  return canvas.toDataURL('image/jpeg', 0.62);
+};
+
 export default function OnlineAdmission() {
   const navigate = useNavigate();
   const { setOnlineAdmissions } = useSchool();
@@ -145,9 +173,22 @@ export default function OnlineAdmission() {
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [isPhotoEditorOpen, setIsPhotoEditorOpen] = useState(false);
 
+  // Proof Document Upload & Camera states (DOB & Aadhaar)
+  const [dobDocUrl, setDobDocUrl] = useState<string | null>(null);
+  const [aadhaarDocUrl, setAadhaarDocUrl] = useState<string | null>(null);
+  const [docUploadError, setDocUploadError] = useState<string | null>(null);
+  const [activeDocCameraTarget, setActiveDocCameraTarget] = useState<'dob' | 'aadhaar' | null>(null);
+  const [docCameraFacingMode, setDocCameraFacingMode] = useState<'environment' | 'user'>('environment');
+  const [docCameraError, setDocCameraError] = useState<string | null>(null);
+  const [previewDoc, setPreviewDoc] = useState<{ title: string; url: string } | null>(null);
+
   const videoRef = useRef<HTMLVideoElement>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const dobDocInputRef = useRef<HTMLInputElement>(null);
+  const aadhaarDocInputRef = useRef<HTMLInputElement>(null);
+  const docVideoRef = useRef<HTMLVideoElement>(null);
+  const docStreamRef = useRef<MediaStream | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -378,15 +419,134 @@ export default function OnlineAdmission() {
   }, [isCameraActive, facingMode]);
 
   useEffect(() => {
+    if (activeDocCameraTarget && docVideoRef.current && docStreamRef.current) {
+      docVideoRef.current.srcObject = docStreamRef.current;
+    }
+  }, [activeDocCameraTarget, docCameraFacingMode]);
+
+  useEffect(() => {
     return () => {
       if (mediaStreamRef.current) {
         mediaStreamRef.current.getTracks().forEach((track) => track.stop());
       }
+      if (docStreamRef.current) {
+        docStreamRef.current.getTracks().forEach((track) => track.stop());
+      }
     };
   }, []);
 
+  const stopDocCamera = () => {
+    if (docStreamRef.current) {
+      docStreamRef.current.getTracks().forEach((track) => track.stop());
+      docStreamRef.current = null;
+    }
+    if (docVideoRef.current) {
+      docVideoRef.current.srcObject = null;
+    }
+    setActiveDocCameraTarget(null);
+  };
+
+  const openDocCamera = async (
+    target: 'dob' | 'aadhaar',
+    mode: 'environment' | 'user' = docCameraFacingMode
+  ) => {
+    setDocCameraError(null);
+    setDocUploadError(null);
+    stopCamera();
+
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      setDocCameraError('Camera is not supported in this browser. Please browse a file instead.');
+      return;
+    }
+
+    try {
+      if (docStreamRef.current) {
+        docStreamRef.current.getTracks().forEach((track) => track.stop());
+      }
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: mode },
+        audio: false,
+      });
+      docStreamRef.current = stream;
+      setActiveDocCameraTarget(target);
+      if (docVideoRef.current) {
+        docVideoRef.current.srcObject = stream;
+      }
+    } catch (err) {
+      console.error('Document camera access error:', err);
+      stopDocCamera();
+      setDocCameraError('Camera permission denied or unavailable. Please upload via Browse icon.');
+    }
+  };
+
+  const toggleDocCamera = () => {
+    if (!activeDocCameraTarget) return;
+    const nextMode = docCameraFacingMode === 'environment' ? 'user' : 'environment';
+    setDocCameraFacingMode(nextMode);
+    openDocCamera(activeDocCameraTarget, nextMode);
+  };
+
+  const captureDocCamera = () => {
+    if (!docVideoRef.current || !activeDocCameraTarget) return;
+    const dataUrl = compressDocumentDataUrl(docVideoRef.current);
+    if (dataUrl) {
+      if (activeDocCameraTarget === 'dob') {
+        setDobDocUrl(dataUrl);
+      } else {
+        setAadhaarDocUrl(dataUrl);
+      }
+      stopDocCamera();
+    }
+  };
+
+  const handleDocFileUpload = (
+    target: 'dob' | 'aadhaar',
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    setDocUploadError(null);
+    setDocCameraError(null);
+
+    const setTargetDoc = (val: string) => {
+      if (target === 'dob') setDobDocUrl(val);
+      else setAadhaarDocUrl(val);
+    };
+
+    if (file.type === 'application/pdf') {
+      if (file.size > 300 * 1024) {
+        setDocUploadError('PDF must be under 300 KB. Please upload a smaller PDF or use an image.');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        if (typeof reader.result === 'string') {
+          setTargetDoc(reader.result);
+        }
+      };
+      reader.readAsDataURL(file);
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      const img = new Image();
+      img.onload = () => {
+        const compressed = compressDocumentDataUrl(img);
+        if (compressed) {
+          setTargetDoc(compressed);
+        }
+      };
+      img.src = reader.result as string;
+    };
+    reader.readAsDataURL(file);
+  };
+
   const startCamera = async (mode: 'user' | 'environment' = facingMode) => {
     setCameraError(null);
+    stopDocCamera();
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       setCameraError('Camera is not supported in this browser. Please upload a photo instead.');
       return;
@@ -453,6 +613,7 @@ export default function OnlineAdmission() {
 
     setIsSubmitting(true);
     stopCamera();
+    stopDocCamera();
 
     try {
       const formData = new FormData(e.currentTarget);
@@ -465,11 +626,13 @@ export default function OnlineAdmission() {
         gender: (formData.get('gender') as string) || 'Male',
         class: formData.get('class') as string,
         dob: ensureDDMMYYYY(formData.get('dob') as string),
+        ...(dobDocUrl ? { dobDocumentUrl: dobDocUrl } : {}),
         parentName: (formData.get('fatherName') as string).trim(),
         motherName: (formData.get('motherName') as string).trim(),
         phone: (formData.get('mobile') as string).trim(),
         address: formattedAddress || ((formData.get('address') as string) || '').trim(),
         aadhaar: ((formData.get('aadhaar') as string) || '').trim(),
+        ...(aadhaarDocUrl ? { aadhaarDocumentUrl: aadhaarDocUrl } : {}),
         pen: ((formData.get('pen') as string) || '').trim(),
         apaar: ((formData.get('apaar') as string) || '').trim(),
         ...(photoPreview ? { photoUrl: photoPreview } : {}),
@@ -602,6 +765,19 @@ export default function OnlineAdmission() {
                     {submittedData.address}
                   </p>
                 </div>
+                {(submittedData.dobDocumentUrl || submittedData.aadhaarDocumentUrl) && (
+                  <div className="col-span-2">
+                    <p className="text-[11px] text-slate-500 font-semibold uppercase">Documents Uploaded</p>
+                    <p className="text-slate-900 font-medium border-b border-slate-200 pb-1 text-xs">
+                      {[
+                        submittedData.dobDocumentUrl ? 'D.O.B Proof Attached' : '',
+                        submittedData.aadhaarDocumentUrl ? 'Aadhaar Card Attached' : '',
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </p>
+                  </div>
+                )}
               </div>
 
               {/* Passport Photo Box on Slip */}
@@ -659,6 +835,7 @@ export default function OnlineAdmission() {
             type="button"
             onClick={() => {
               stopCamera();
+              stopDocCamera();
               navigate('/');
             }}
             className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900 transition-colors cursor-pointer"
@@ -769,15 +946,71 @@ export default function OnlineAdmission() {
                     <label className="block text-xs font-semibold text-slate-700 mb-1">
                       Date of Birth (D.O.B) *
                     </label>
-                    <input
-                      type="text"
-                      name="dob"
-                      maxLength={10}
-                      placeholder="DD/MM/YYYY"
-                      onChange={handleDateInputChange}
-                      className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 outline-none text-sm text-slate-900"
-                      required
-                    />
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        type="text"
+                        name="dob"
+                        maxLength={10}
+                        placeholder="DD/MM/YYYY"
+                        onChange={handleDateInputChange}
+                        className="flex-1 min-w-0 px-3 py-2 bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 outline-none text-sm text-slate-900"
+                        required
+                      />
+                      <input
+                        ref={dobDocInputRef}
+                        type="file"
+                        accept="image/*,application/pdf"
+                        onChange={(e) => handleDocFileUpload('dob', e)}
+                        className="hidden"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => dobDocInputRef.current?.click()}
+                        title="Browse DOB Document (Image / PDF)"
+                        aria-label="Browse DOB Document"
+                        className={`h-[38px] w-[38px] shrink-0 flex items-center justify-center rounded-lg border transition-colors cursor-pointer ${
+                          dobDocUrl
+                            ? 'bg-emerald-50 border-emerald-300 text-emerald-700 hover:bg-emerald-100'
+                            : 'bg-slate-50 border-slate-300 text-slate-600 hover:bg-blue-50 hover:text-blue-600 hover:border-blue-300'
+                        }`}
+                      >
+                        <FolderOpen className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => openDocCamera('dob')}
+                        title="Capture DOB Document via Camera"
+                        aria-label="Capture DOB Document via Camera"
+                        className="h-[38px] w-[38px] shrink-0 flex items-center justify-center rounded-lg border border-indigo-200 bg-indigo-50/80 text-indigo-700 hover:bg-indigo-100 transition-colors cursor-pointer"
+                      >
+                        <Camera className="w-4 h-4" />
+                      </button>
+                    </div>
+                    {dobDocUrl && (
+                      <div className="mt-1 flex items-center justify-between gap-2 text-[11px] text-emerald-700 font-medium">
+                        <span className="inline-flex items-center gap-1 truncate">
+                          <FileCheck2 className="w-3.5 h-3.5 shrink-0" />
+                          DOB proof attached
+                        </span>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => setPreviewDoc({ title: 'Date of Birth Document', url: dobDocUrl })}
+                            className="inline-flex items-center gap-0.5 text-blue-600 hover:underline font-semibold cursor-pointer"
+                          >
+                            <Eye className="w-3 h-3" /> View
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setDobDocUrl(null)}
+                            className="text-rose-600 hover:text-rose-700 cursor-pointer"
+                            title="Remove DOB document"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   <div className="sm:col-span-2">
@@ -1335,13 +1568,69 @@ export default function OnlineAdmission() {
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
                     Aadhaar No. (12 Digits)
                   </label>
-                  <input
-                    type="text"
-                    name="aadhaar"
-                    pattern="\d{12}"
-                    className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 outline-none text-sm text-slate-900"
-                    placeholder="12-digit number"
-                  />
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="text"
+                      name="aadhaar"
+                      pattern="\d{12}"
+                      className="flex-1 min-w-0 px-3 py-2 bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 outline-none text-sm text-slate-900"
+                      placeholder="12-digit number"
+                    />
+                    <input
+                      ref={aadhaarDocInputRef}
+                      type="file"
+                      accept="image/*,application/pdf"
+                      onChange={(e) => handleDocFileUpload('aadhaar', e)}
+                      className="hidden"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => aadhaarDocInputRef.current?.click()}
+                      title="Browse Aadhaar Document (Image / PDF)"
+                      aria-label="Browse Aadhaar Document"
+                      className={`h-[38px] w-[38px] shrink-0 flex items-center justify-center rounded-lg border transition-colors cursor-pointer ${
+                        aadhaarDocUrl
+                          ? 'bg-emerald-50 border-emerald-300 text-emerald-700 hover:bg-emerald-100'
+                          : 'bg-slate-50 border-slate-300 text-slate-600 hover:bg-blue-50 hover:text-blue-600 hover:border-blue-300'
+                      }`}
+                    >
+                      <FolderOpen className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openDocCamera('aadhaar')}
+                      title="Capture Aadhaar via Camera"
+                      aria-label="Capture Aadhaar via Camera"
+                      className="h-[38px] w-[38px] shrink-0 flex items-center justify-center rounded-lg border border-indigo-200 bg-indigo-50/80 text-indigo-700 hover:bg-indigo-100 transition-colors cursor-pointer"
+                    >
+                      <Camera className="w-4 h-4" />
+                    </button>
+                  </div>
+                  {aadhaarDocUrl && (
+                    <div className="mt-1 flex items-center justify-between gap-2 text-[11px] text-emerald-700 font-medium">
+                      <span className="inline-flex items-center gap-1 truncate">
+                        <FileCheck2 className="w-3.5 h-3.5 shrink-0" />
+                        Aadhaar attached
+                      </span>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => setPreviewDoc({ title: 'Aadhaar Document', url: aadhaarDocUrl })}
+                          className="inline-flex items-center gap-0.5 text-blue-600 hover:underline font-semibold cursor-pointer"
+                        >
+                          <Eye className="w-3 h-3" /> View
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setAadhaarDocUrl(null)}
+                          className="text-rose-600 hover:text-rose-700 cursor-pointer"
+                          title="Remove Aadhaar document"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
@@ -1366,6 +1655,11 @@ export default function OnlineAdmission() {
                   />
                 </div>
               </div>
+              {(docUploadError || docCameraError) && (
+                <p className="text-xs text-rose-600 font-medium">
+                  {docUploadError || docCameraError}
+                </p>
+              )}
             </div>
 
             {/* Compact Submit Bar */}
@@ -1394,6 +1688,110 @@ export default function OnlineAdmission() {
             setIsPhotoEditorOpen(false);
           }}
         />
+      )}
+
+      {activeDocCameraTarget && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={stopDocCamera}
+        >
+          <div
+            className="bg-white rounded-2xl w-full max-w-md overflow-hidden shadow-xl border border-slate-200"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-4 py-3 bg-slate-900 text-white flex items-center justify-between gap-2">
+              <span className="text-sm font-bold">
+                {activeDocCameraTarget === 'dob'
+                  ? 'Capture Birth Proof (D.O.B Document)'
+                  : 'Capture Aadhaar Document'}
+              </span>
+              <button
+                type="button"
+                onClick={stopDocCamera}
+                className="p-1.5 rounded-lg hover:bg-white/15 transition-colors cursor-pointer"
+                aria-label="Close camera"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-4 space-y-3">
+              <div className="relative aspect-[4/3] w-full rounded-xl bg-slate-950 overflow-hidden">
+                <video
+                  ref={docVideoRef}
+                  autoPlay
+                  playsInline
+                  muted
+                  className={`w-full h-full object-cover ${
+                    docCameraFacingMode === 'user' ? 'scale-x-[-1]' : ''
+                  }`}
+                />
+                <button
+                  type="button"
+                  onClick={toggleDocCamera}
+                  className="absolute top-2.5 right-2.5 p-2 rounded-full bg-slate-900/75 text-white hover:bg-slate-900 transition-colors cursor-pointer"
+                  title="Switch Camera"
+                >
+                  <RefreshCcw className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={stopDocCamera}
+                  className="px-4 py-2 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={captureDocCamera}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer"
+                >
+                  <Camera className="w-3.5 h-3.5" /> Capture Document
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {previewDoc && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setPreviewDoc(null)}
+        >
+          <div
+            className="bg-white rounded-2xl w-full max-w-lg max-h-[85vh] overflow-hidden shadow-xl border border-slate-200 flex flex-col"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-4 py-3 bg-slate-900 text-white flex items-center justify-between gap-2">
+              <span className="text-sm font-bold">{previewDoc.title}</span>
+              <button
+                type="button"
+                onClick={() => setPreviewDoc(null)}
+                className="p-1.5 rounded-lg hover:bg-white/15 transition-colors cursor-pointer"
+                aria-label="Close document preview"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-4 overflow-auto flex items-center justify-center bg-slate-50">
+              {previewDoc.url.startsWith('data:application/pdf') ? (
+                <iframe
+                  src={previewDoc.url}
+                  title={previewDoc.title}
+                  className="w-full h-[60vh] rounded-lg border border-slate-200 bg-white"
+                />
+              ) : (
+                <img
+                  src={previewDoc.url}
+                  alt={previewDoc.title}
+                  className="max-h-[65vh] w-auto rounded-lg object-contain border border-slate-200"
+                />
+              )}
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

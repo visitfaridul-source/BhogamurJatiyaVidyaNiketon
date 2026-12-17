@@ -21,6 +21,8 @@ import {
   CheckCircle2,
   AlertCircle,
   GraduationCap,
+  FileText,
+  FolderOpen,
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { buildAdmissionRequestNoMap, compressImage } from '../../lib/utils';
@@ -98,7 +100,10 @@ export default function AdmissionData() {
   const [isEditing, setIsEditing] = useState(false);
   const [modalNotice, setModalNotice] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
   const [actionFeedback, setActionFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+  const [previewDoc, setPreviewDoc] = useState<{ title: string; url: string } | null>(null);
   const photoInputRef = useRef<HTMLInputElement | null>(null);
+  const dobDocInputRef = useRef<HTMLInputElement | null>(null);
+  const aadhaarDocInputRef = useRef<HTMLInputElement | null>(null);
 
   const requestNoMap = useMemo(
     () => buildAdmissionRequestNoMap(onlineAdmissions),
@@ -135,6 +140,8 @@ export default function AdmissionData() {
       motherName: admission.motherName || '',
       address: admission.address || '',
       aadhaar: admission.aadhaar || '',
+      dobDocumentUrl: admission.dobDocumentUrl || '',
+      aadhaarDocumentUrl: admission.aadhaarDocumentUrl || '',
       pen: admission.pen || '',
       apaar: admission.apaar || '',
       photoUrl: admission.photoUrl || '',
@@ -150,6 +157,7 @@ export default function AdmissionData() {
     setEditDraft(null);
     setIsEditing(false);
     setModalNotice(null);
+    setPreviewDoc(null);
   };
 
   const updateDraftField = <K extends keyof AdmissionDraft>(field: K, value: AdmissionDraft[K]) => {
@@ -175,6 +183,43 @@ export default function AdmissionData() {
     };
     reader.readAsDataURL(file);
     e.target.value = '';
+  };
+
+  const handleDocumentUpload = (
+    field: 'dobDocumentUrl' | 'aadhaarDocumentUrl',
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    if (file.type === 'application/pdf') {
+      if (file.size > 300 * 1024) {
+        setModalNotice({ type: 'error', message: 'PDF document must be under 300 KB.' });
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (typeof reader.result === 'string') {
+          updateDraftField(field, reader.result);
+        }
+      };
+      reader.readAsDataURL(file);
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = async () => {
+      try {
+        const result = typeof reader.result === 'string' ? reader.result : '';
+        if (!result) return;
+        const compressed = await compressImage(result, 800, 800, 0.65);
+        updateDraftField(field, compressed);
+      } catch {
+        setModalNotice({ type: 'error', message: 'Unable to process the selected document.' });
+      }
+    };
+    reader.readAsDataURL(file);
   };
 
   const handleExportExcel = () => {
@@ -203,6 +248,8 @@ export default function AdmissionData() {
 
   const buildUpdatedAdmission = (draft: AdmissionDraft, nextStatus?: OnlineAdmissionForm['status']): OnlineAdmissionForm => {
     const cleanPhoto = (draft.photoUrl || '').trim();
+    const cleanDobDoc = (draft.dobDocumentUrl || '').trim();
+    const cleanAadhaarDoc = (draft.aadhaarDocumentUrl || '').trim();
     const updated: OnlineAdmissionForm = {
       id: draft.id,
       ...(draft.requestNo ? { requestNo: draft.requestNo } : {}),
@@ -212,11 +259,13 @@ export default function AdmissionData() {
       gender: draft.gender || 'Male',
       class: (draft.class || '').trim(),
       dob: (draft.dob || '').trim(),
+      ...(cleanDobDoc ? { dobDocumentUrl: cleanDobDoc } : {}),
       parentName: (draft.parentName || '').trim(),
       motherName: (draft.motherName || '').trim(),
       phone: (draft.phone || '').trim(),
       address: (draft.address || '').trim(),
       aadhaar: (draft.aadhaar || '').trim(),
+      ...(cleanAadhaarDoc ? { aadhaarDocumentUrl: cleanAadhaarDoc } : {}),
       pen: (draft.pen || '').trim(),
       apaar: (draft.apaar || '').trim(),
       ...(cleanPhoto ? { photoUrl: cleanPhoto } : {}),
@@ -272,9 +321,11 @@ export default function AdmissionData() {
       status: 'Active',
       admissionDate: ensureDDMMYYYY(new Date()),
       dob: ensureDDMMYYYY(updatedAdmission.dob),
+      ...(updatedAdmission.dobDocumentUrl ? { dobDocumentUrl: updatedAdmission.dobDocumentUrl } : {}),
       motherName: updatedAdmission.motherName,
       address: updatedAdmission.address,
       aadhaar: updatedAdmission.aadhaar,
+      ...(updatedAdmission.aadhaarDocumentUrl ? { aadhaarDocumentUrl: updatedAdmission.aadhaarDocumentUrl } : {}),
       pen: updatedAdmission.pen,
       apaar: updatedAdmission.apaar,
       ...(updatedAdmission.photoUrl ? { photoUrl: updatedAdmission.photoUrl } : {}),
@@ -329,28 +380,47 @@ export default function AdmissionData() {
 
   return (
     <div className="space-y-6 animate-fade-in relative z-10">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-800 tracking-tight">Online Admissions Data</h1>
-          <p className="text-slate-500 text-sm mt-1">Review, edit, enroll, and export online admission requests.</p>
-        </div>
-        <div className="flex flex-wrap gap-3">
-          {onlineAdmissions.length > 0 && (
-            <button 
-              onClick={handleClearAll}
-              className="flex items-center gap-2 bg-rose-50 text-rose-600 hover:bg-rose-100 border border-rose-200 px-4 py-2 rounded-xl text-sm font-semibold transition-all shadow-sm cursor-pointer"
+      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-indigo-900 via-blue-800 to-teal-700 px-5 py-4 sm:px-6 sm:py-5 shadow-md shadow-indigo-950/15 border border-indigo-400/20">
+        {/* Subtle decorative multi-color atmospheric highlights */}
+        <div className="pointer-events-none absolute -top-12 -right-10 h-40 w-40 rounded-full bg-amber-400/20 blur-2xl" />
+        <div className="pointer-events-none absolute -bottom-14 left-1/3 h-36 w-48 rounded-full bg-cyan-400/20 blur-2xl" />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-gradient-to-r from-amber-300 via-cyan-300 to-emerald-300 opacity-80" />
+
+        <div className="relative z-10 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+          <div className="flex items-center gap-3.5 min-w-0">
+            <div className="hidden sm:flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/15 border border-white/25 text-amber-300 shadow-inner">
+              <GraduationCap className="w-6 h-6" />
+            </div>
+            <div className="min-w-0">
+              <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
+                Online Admissions Data
+              </h1>
+              <p className="text-indigo-100/90 text-xs sm:text-sm mt-0.5">
+                Review, approve, and export online admission requests.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            {onlineAdmissions.length > 0 && (
+              <button
+                type="button"
+                onClick={handleClearAll}
+                className="flex items-center gap-2 bg-rose-500/25 hover:bg-rose-500/40 text-rose-50 border border-rose-300/40 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-colors shadow-sm cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <Trash2 className="w-4 h-4 text-rose-200" />
+                Clear All Data
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={handleExportExcel}
+              className="flex items-center gap-2 bg-gradient-to-r from-emerald-400 to-teal-300 hover:from-emerald-300 hover:to-teal-200 text-slate-950 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-colors shadow-sm cursor-pointer whitespace-nowrap shrink-0"
             >
-              <Trash2 className="w-4 h-4" />
-              Clear All Data
+              <Download className="w-4 h-4" />
+              Download Excel
             </button>
-          )}
-          <button 
-            onClick={handleExportExcel}
-            className="flex items-center gap-2 bg-emerald-600 text-white px-4 py-2 rounded-xl text-sm font-semibold hover:bg-emerald-700 transition-colors shadow-sm cursor-pointer"
-          >
-            <Download className="w-4 h-4" />
-            Download Excel
-          </button>
+          </div>
         </div>
       </div>
 
@@ -470,24 +540,14 @@ export default function AdmissionData() {
                           <Eye className="w-4 h-4" />
                         </button>
                         {admission.status === 'Pending' ? (
-                          <>
-                            <button 
-                              type="button"
-                              onClick={() => openAdmissionModal(admission, true)}
-                              className="p-1.5 text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors border border-emerald-200 cursor-pointer"
-                              title="Review, Edit & Enroll"
-                            >
-                              <Check className="w-4 h-4" />
-                            </button>
-                            <button 
-                              type="button"
-                              onClick={() => handleRejectAdmission(admission.id)}
-                              className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg transition-colors border border-rose-200 cursor-pointer"
-                              title="Reject"
-                            >
-                              <X className="w-4 h-4" />
-                            </button>
-                          </>
+                          <button 
+                            type="button"
+                            onClick={() => openAdmissionModal(admission, true)}
+                            className="p-1.5 text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors border border-emerald-200 cursor-pointer"
+                            title="Review, Edit & Enroll"
+                          >
+                            <Check className="w-4 h-4" />
+                          </button>
                         ) : (
                           <span className="text-xs font-bold text-slate-400 mr-1.5">Processed</span>
                         )}
@@ -786,9 +846,51 @@ export default function AdmissionData() {
                 </div>
 
                 <div className="p-3.5 rounded-2xl bg-slate-50/70 border border-slate-200/70">
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-                    <Calendar className="w-3.5 h-3.5 text-emerald-500" /> Date of Birth
-                  </p>
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                      <Calendar className="w-3.5 h-3.5 text-emerald-500" /> Date of Birth
+                    </p>
+                    <div className="flex items-center gap-1.5">
+                      {activeRecord.dobDocumentUrl && (
+                        <button
+                          type="button"
+                          onClick={() => setPreviewDoc({ title: 'Date of Birth Document', url: activeRecord.dobDocumentUrl || '' })}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold hover:bg-emerald-100 cursor-pointer"
+                        >
+                          <FileText className="w-3 h-3" /> View Doc
+                        </button>
+                      )}
+                      {isEditing && (
+                        <>
+                          <input
+                            ref={dobDocInputRef}
+                            type="file"
+                            accept="image/*,application/pdf"
+                            onChange={(e) => handleDocumentUpload('dobDocumentUrl', e)}
+                            className="hidden"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => dobDocInputRef.current?.click()}
+                            title="Upload / Replace DOB Document"
+                            className="p-1 rounded-md bg-white border border-slate-200 text-indigo-600 hover:bg-indigo-50 cursor-pointer"
+                          >
+                            <FolderOpen className="w-3 h-3" />
+                          </button>
+                          {activeRecord.dobDocumentUrl && (
+                            <button
+                              type="button"
+                              onClick={() => updateDraftField('dobDocumentUrl', '')}
+                              title="Remove DOB Document"
+                              className="p-1 rounded-md bg-white border border-slate-200 text-rose-600 hover:bg-rose-50 cursor-pointer"
+                            >
+                              <Trash2 className="w-3 h-3" />
+                            </button>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  </div>
                   {isEditing ? (
                     <input
                       type="text"
@@ -837,9 +939,51 @@ export default function AdmissionData() {
                 </div>
 
                 <div className="p-3.5 rounded-2xl bg-slate-50/70 border border-slate-200/70">
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-                    <ShieldCheck className="w-3.5 h-3.5 text-amber-500" /> Aadhaar Number
-                  </p>
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                      <ShieldCheck className="w-3.5 h-3.5 text-amber-500" /> Aadhaar Number
+                    </p>
+                    <div className="flex items-center gap-1.5">
+                      {activeRecord.aadhaarDocumentUrl && (
+                        <button
+                          type="button"
+                          onClick={() => setPreviewDoc({ title: 'Aadhaar Document', url: activeRecord.aadhaarDocumentUrl || '' })}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold hover:bg-emerald-100 cursor-pointer"
+                        >
+                          <FileText className="w-3 h-3" /> View Doc
+                        </button>
+                      )}
+                      {isEditing && (
+                        <>
+                          <input
+                            ref={aadhaarDocInputRef}
+                            type="file"
+                            accept="image/*,application/pdf"
+                            onChange={(e) => handleDocumentUpload('aadhaarDocumentUrl', e)}
+                            className="hidden"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => aadhaarDocInputRef.current?.click()}
+                            title="Upload / Replace Aadhaar Document"
+                            className="p-1 rounded-md bg-white border border-slate-200 text-indigo-600 hover:bg-indigo-50 cursor-pointer"
+                          >
+                            <FolderOpen className="w-3 h-3" />
+                          </button>
+                          {activeRecord.aadhaarDocumentUrl && (
+                            <button
+                              type="button"
+                              onClick={() => updateDraftField('aadhaarDocumentUrl', '')}
+                              title="Remove Aadhaar Document"
+                              className="p-1 rounded-md bg-white border border-slate-200 text-rose-600 hover:bg-rose-50 cursor-pointer"
+                            >
+                              <Trash2 className="w-3 h-3" />
+                            </button>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  </div>
                   {isEditing ? (
                     <input
                       type="text"
@@ -927,6 +1071,46 @@ export default function AdmissionData() {
                   Close
                 </button>
               </div>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
+
+      {previewDoc && createPortal(
+        <div
+          className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-slate-900/70 backdrop-blur-xs"
+          onClick={() => setPreviewDoc(null)}
+        >
+          <div
+            className="bg-white rounded-2xl w-full max-w-lg max-h-[85vh] overflow-hidden shadow-2xl border border-slate-200 flex flex-col"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-4 py-3 bg-slate-900 text-white flex items-center justify-between gap-2">
+              <span className="text-sm font-bold">{previewDoc.title}</span>
+              <button
+                type="button"
+                onClick={() => setPreviewDoc(null)}
+                className="p-1.5 rounded-lg hover:bg-white/15 transition-colors cursor-pointer"
+                aria-label="Close document preview"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-4 overflow-auto flex items-center justify-center bg-slate-50">
+              {previewDoc.url.startsWith('data:application/pdf') ? (
+                <iframe
+                  src={previewDoc.url}
+                  title={previewDoc.title}
+                  className="w-full h-[60vh] rounded-lg border border-slate-200 bg-white"
+                />
+              ) : (
+                <img
+                  src={previewDoc.url}
+                  alt={previewDoc.title}
+                  className="max-h-[65vh] w-auto rounded-lg object-contain border border-slate-200"
+                />
+              )}
             </div>
           </div>
         </div>,
