@@ -19,7 +19,6 @@ import {
   Search,
   BookOpen,
   IdCard,
-  Camera,
   TrendingUp,
   ChevronDown,
   ChevronUp,
@@ -27,7 +26,6 @@ import {
   Home,
   Clock,
   ShieldCheck,
-  Library,
   CloudUpload,
   CloudOff,
   Database,
@@ -35,7 +33,9 @@ import {
   CheckCircle2,
   AlertTriangle,
   MessageSquare,
-  Trash2
+  Trash2,
+  PanelLeftClose,
+  PanelLeftOpen
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { motion, AnimatePresence } from 'motion/react';
@@ -44,7 +44,6 @@ const primaryNavItemsBeforeStaff = [
   { path: '/admin/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
   { path: '/admin/students', icon: GraduationCap, label: 'Students' },
   { path: '/admin/admission-data', icon: FileText, label: 'Admin Data' },
-  { path: '/admin/courses', icon: Library, label: 'Courses' },
   { path: '/admin/promotions', icon: TrendingUp, label: 'Promotions' },
 ];
 
@@ -52,7 +51,6 @@ const primaryNavItemsAfterStaff = [
   { path: '/admin/attendance', icon: CalendarCheck, label: 'Attendance' },
   { path: '/admin/whatsapp-messages', icon: MessageSquare, label: 'WhatsApp SMS' },
   { path: '/admin/results', icon: BookOpen, label: 'Results' },
-  { path: '/admin/face-recognition', icon: Camera, label: 'Face Scan' },
   { path: '/admin/fees', icon: Wallet, label: 'Fees' },
   { path: '/admin/id-cards', icon: IdCard, label: 'ID Cards' },
   { path: '/admin/sessions', icon: Clock, label: 'Sessions' },
@@ -75,11 +73,26 @@ export default function AdminLayout() {
   } = useSchool();
   
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [desktopSidebarVisible, setDesktopSidebarVisible] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('admin_sidebar_visible') !== 'false';
+    } catch {
+      return true;
+    }
+  });
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [syncDropdownOpen, setSyncDropdownOpen] = useState(false);
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
   const [actionSuccessMessage, setActionSuccessMessage] = useState<string | null>(null);
   const [actionErrorMessage, setActionErrorMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('admin_sidebar_visible', String(desktopSidebarVisible));
+    } catch {
+      // Ignore storage errors
+    }
+  }, [desktopSidebarVisible]);
   const navigate = useNavigate();
   const location = useLocation();
   const { settings } = useWebsite();
@@ -130,8 +143,9 @@ export default function AdminLayout() {
       <motion.aside
         initial={false}
         className={cn(
-          "fixed md:static inset-y-0 left-0 z-50 flex flex-col h-full bg-slate-900 text-slate-300 w-[280px] shrink-0 print:hidden",
+          "fixed inset-y-0 left-0 z-50 flex flex-col h-full bg-slate-900 text-slate-300 w-[280px] shrink-0 print:hidden",
           "transition-transform duration-300 ease-in-out md:transform-none md:translate-x-0 md:relative",
+          desktopSidebarVisible ? "md:static md:flex" : "md:hidden",
           !sidebarOpen && "-translate-x-full"
         )}
       >
@@ -152,14 +166,11 @@ export default function AdminLayout() {
         </div>
 
         <div className="flex-1 min-h-0 overflow-y-scroll sidebar-scrollbar py-6 px-4 flex flex-col gap-2">
-          {/* Top Navigation Items (Dashboard, Students, Admin Data, Courses, Promotions) */}
+          {/* Top Navigation Items (Dashboard, Students, Admin Data, Promotions) */}
           {primaryNavItemsBeforeStaff.filter(item => {
             if (user.role === 'Super Admin' || user.role === 'Admin') return true;
             if (user.role === 'Teacher') {
-              return ['Dashboard', 'Students', 'Courses'].includes(item.label);
-            }
-            if (user.role === 'Student' || user.role === 'Parent') {
-              return ['Courses'].includes(item.label);
+              return ['Dashboard', 'Students'].includes(item.label);
             }
             return false;
           }).map((item) => {
@@ -288,11 +299,11 @@ export default function AdminLayout() {
             </div>
           )}
 
-          {/* Remaining Navigation Items (Attendance, WhatsApp, Results, Face Scan, Fees, etc.) */}
+          {/* Remaining Navigation Items (Attendance, WhatsApp, Results, Fees, etc.) */}
           {primaryNavItemsAfterStaff.filter(item => {
             if (user.role === 'Super Admin' || user.role === 'Admin') return true;
             if (user.role === 'Teacher') {
-              return ['Attendance', 'Results', 'Face Scan', 'Sessions'].includes(item.label);
+              return ['Attendance', 'Results', 'Sessions'].includes(item.label);
             }
             if (user.role === 'Student' || user.role === 'Parent') {
               return ['Results'].includes(item.label);
@@ -483,12 +494,28 @@ export default function AdminLayout() {
       <div className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden print:block print:h-auto print:overflow-visible">
         {/* Topbar */}
         <header className="h-16 md:h-20 bg-white border-b border-slate-200 flex items-center justify-between px-4 md:px-8 shrink-0 sticky top-0 z-30 print:hidden">
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-3">
             <button 
-              className="md:hidden p-2 rounded-xl bg-white shadow-sm border border-slate-100 hover:bg-slate-50 transition-colors"
+              type="button"
+              className="md:hidden p-2 rounded-xl bg-white shadow-sm border border-slate-200 hover:bg-slate-50 transition-colors cursor-pointer"
               onClick={() => setSidebarOpen(true)}
+              title="Open Menu"
+              aria-label="Open Menu"
             >
               <Menu className="w-5 h-5 text-slate-600" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setDesktopSidebarVisible(v => !v)}
+              className="hidden md:inline-flex items-center justify-center p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-600 hover:text-slate-900 transition-colors cursor-pointer shrink-0"
+              title={desktopSidebarVisible ? 'Hide Sidebar' : 'Show Sidebar'}
+              aria-label={desktopSidebarVisible ? 'Hide Sidebar' : 'Show Sidebar'}
+            >
+              {desktopSidebarVisible ? (
+                <PanelLeftClose className="w-5 h-5" />
+              ) : (
+                <PanelLeftOpen className="w-5 h-5" />
+              )}
             </button>
             <div className="hidden md:flex items-center gap-2 px-4 py-2 bg-slate-100/80 border border-slate-200/60 rounded-2xl w-80 focus-within:bg-white focus-within:ring-2 focus-within:ring-blue-500/20 focus-within:border-blue-500 transition-all">
               <Search className="w-5 h-5 text-slate-400" />

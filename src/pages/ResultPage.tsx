@@ -173,71 +173,63 @@ export default function ResultPage() {
           }
         `}
       </style>
-      {/* Navigation (Hidden when printing) */}
-      <nav className="fixed top-2 inset-x-0 z-50 pointer-events-none px-4 sm:px-6 print:hidden">
-        <div className="max-w-7xl mx-auto flex flex-col items-center gap-4 w-full">
-          <div className="pointer-events-auto bg-slate-900/60 backdrop-blur-xl shadow-lg border border-slate-700/50 rounded-full px-4 sm:px-8 py-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 w-full max-w-full">
-            <button onClick={() => navigate('/')} className="flex items-center gap-2 text-xs sm:text-sm font-semibold text-white drop-shadow-md hover:text-blue-200 transition-colors px-2 py-1">
-              <ArrowLeft className="w-4 h-4" /> Back to Home
-            </button>
-            <div className="text-white text-sm font-bold tracking-tight">{settings.schoolName}</div>
-          </div>
+      {/* Compact Top Bar (Hidden when printing) */}
+      <header className="sticky top-0 z-40 bg-white border-b border-slate-200 px-4 sm:px-6 py-3 print:hidden">
+        <div className="max-w-4xl mx-auto flex items-center justify-between gap-4">
+          <button
+            type="button"
+            onClick={() => navigate('/')}
+            className="flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <ArrowLeft className="w-4 h-4" /> Back to Home
+          </button>
+          <span className="text-sm font-bold text-slate-900 tracking-tight truncate">
+            {settings.schoolName}
+          </span>
         </div>
-      </nav>
+      </header>
 
       {/* Main Content */}
-      <main className="flex-1 flex flex-col items-center p-4 sm:p-6 relative pt-24 pb-12 w-full print:p-0 print:m-0 print:block">
-        {/* Decorative Gradients (Hidden when printing) */}
-        <div className="absolute top-0 right-0 w-[800px] h-[800px] bg-blue-200/40 rounded-full blur-[120px] -translate-y-1/2 translate-x-1/3 pointer-events-none print:hidden" />
-        <div className="absolute bottom-0 left-0 w-[600px] h-[600px] bg-indigo-200/40 rounded-full blur-[100px] translate-y-1/3 -translate-x-1/3 pointer-events-none print:hidden" />
-
-        <div className="w-full max-w-4xl mx-auto z-10">
-          {/* Search Card (Hidden when a result is successfully found to show full screen marksheet, or keep it but minimal. Actually let's keep it visible so they can search another, but hidden on print) */}
-          <motion.div 
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="bg-white rounded-[2rem] shadow-xl p-6 sm:p-8 mb-8 border border-slate-100 print:hidden"
-          >
-            <div className="text-center mb-6">
-              <div className="w-16 h-16 bg-indigo-50 text-indigo-600 rounded-full flex items-center justify-center mx-auto mb-4">
-                <Award className="w-8 h-8" />
+      <main className="flex-1 flex flex-col items-center px-4 py-6 sm:py-8 w-full print:p-0 print:m-0 print:block">
+        <div className="w-full max-w-4xl mx-auto">
+          {/* Economical Search Panel */}
+          <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 mb-5 print:hidden">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4 pb-3 border-b border-slate-100">
+              <div>
+                <h1 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">{settings.resultPageTitle}</h1>
+                <p className="text-xs sm:text-sm text-slate-500">{settings.resultPageSubtitle}</p>
               </div>
-              <h1 className="text-2xl sm:text-3xl font-black text-slate-800 tracking-tight">{settings.resultPageTitle}</h1>
-              <p className="text-slate-500 mt-2">{settings.resultPageSubtitle}</p>
+              <Award className="w-6 h-6 text-indigo-600 shrink-0 hidden sm:block" />
             </div>
 
-            <form onSubmit={handleSearch} className="max-w-2xl mx-auto flex flex-col sm:flex-row gap-4">
-              <div className="flex-1">
-                <input
-                  type="text"
-                  placeholder="Admission Number (e.g. ADM2023001)"
-                  value={admNo}
-                  onChange={(e) => setAdmNo(e.target.value)}
-                  disabled={isLoading}
-                  className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white text-slate-800 font-medium disabled:opacity-60"
-                />
-              </div>
-              <div className="flex-1">
-                <input
-                  type="text"
-                  placeholder="Full Name (e.g. AARAV SHARMA)"
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  disabled={isLoading}
-                  className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white text-slate-800 font-medium disabled:opacity-60"
-                />
-              </div>
+            <form onSubmit={handleSearch} className="flex flex-col sm:flex-row gap-2.5">
+              <input
+                type="text"
+                placeholder="Admission Number (e.g. ADM2023001)"
+                value={admNo}
+                onChange={(e) => setAdmNo(e.target.value)}
+                disabled={isLoading}
+                className="flex-1 px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 focus:bg-white text-slate-800 font-medium disabled:opacity-60"
+              />
+              <input
+                type="text"
+                placeholder="Full Name (e.g. AARAV SHARMA)"
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+                disabled={isLoading}
+                className="flex-1 px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 focus:bg-white text-slate-800 font-medium disabled:opacity-60"
+              />
               <button 
                 type="submit"
                 disabled={isLoading}
-                className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 px-6 rounded-xl transition-all duration-300 shadow-md hover:shadow-lg flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
+                className="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2 px-5 rounded-lg text-sm transition-colors flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed whitespace-nowrap shrink-0 cursor-pointer"
               >
                 {isLoading ? (
-                  <Loader2 className="w-5 h-5 animate-spin" />
+                  <Loader2 className="w-4 h-4 animate-spin" />
                 ) : (
-                  <Search className="w-5 h-5" />
+                  <Search className="w-4 h-4" />
                 )}
-                {isLoading ? 'Searching...' : 'Find'}
+                <span>{isLoading ? 'Searching...' : 'Find Result'}</span>
               </button>
             </form>
 
@@ -247,189 +239,172 @@ export default function ResultPage() {
                   initial={{ opacity: 0, height: 0 }}
                   animate={{ opacity: 1, height: 'auto' }}
                   exit={{ opacity: 0, height: 0 }}
-                  className="max-w-2xl mx-auto mt-4"
+                  className="mt-3"
                 >
-                  <div className="p-4 bg-rose-50 text-rose-600 rounded-xl text-center text-sm font-medium border border-rose-100 flex items-center justify-center gap-2">
-                    <XCircle className="w-5 h-5" /> {error}
+                  <div className="px-3.5 py-2.5 bg-rose-50 text-rose-700 rounded-lg text-xs sm:text-sm font-medium border border-rose-200 flex items-center gap-2">
+                    <XCircle className="w-4 h-4 shrink-0" /> {error}
                   </div>
                 </motion.div>
               )}
             </AnimatePresence>
-          </motion.div>
+          </div>
 
-          {/* Marksheet Design */}
+          {/* Economical Print-Ready Marksheet */}
           <AnimatePresence>
             {searchedResult && (
               <motion.div
                 id="marksheet-content"
-                initial={{ opacity: 0, scale: 0.95 }}
-                animate={{ opacity: 1, scale: 1 }}
-                className="bg-white p-6 sm:p-10 shadow-lg rounded-xl border border-slate-300 relative overflow-hidden print:shadow-none print:border-none print:p-0"
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="bg-white p-5 sm:p-7 rounded-xl border border-slate-300 relative overflow-hidden print:shadow-none print:border-none print:p-0"
               >
                 {/* Background Watermark */}
                 <div className="absolute inset-0 flex items-center justify-center pointer-events-none opacity-[0.03]">
                   {settings.logoUrl ? (
-                    <img src={settings.logoUrl} alt="Watermark" className="w-96 h-96 object-contain grayscale" />
+                    <img src={settings.logoUrl} alt="Watermark" className="w-80 h-80 object-contain grayscale" />
                   ) : (
-                    <Award className="w-96 h-96 text-slate-900" />
+                    <Award className="w-80 h-80 text-slate-900" />
                   )}
                 </div>
 
                 {/* Print CTA */}
                 <div className="absolute top-4 right-4 print:hidden flex gap-2 z-10" id="print-action-btn">
-                  <button onClick={handlePrint} disabled={isPrinting} className="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white shadow-md hover:shadow-lg px-4 py-2 rounded-lg font-bold text-sm transition-all disabled:opacity-70">
-                     {isPrinting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />} 
+                  <button
+                    onClick={handlePrint}
+                    disabled={isPrinting}
+                    className="flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-white px-3.5 py-1.5 rounded-lg font-semibold text-xs transition-colors disabled:opacity-70 whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                     {isPrinting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />} 
                      {isPrinting ? 'Generating PDF...' : 'Download PDF / Print'}
                   </button>
                 </div>
 
-                {/* Header with BHOGAMUR JATIYA VIDYA NIKETON */}
-                <div className="text-center border-b border-indigo-250 pb-6 mb-6 relative z-10 pt-8 sm:pt-4">
-                  <div className="flex flex-col items-center justify-center gap-1">
+                {/* Compact Institutional Header */}
+                <div className="text-center border-b border-slate-200 pb-4 mb-4 relative z-10 pt-6 sm:pt-0">
+                  <div className="flex flex-col items-center justify-center">
                     {settings.logoUrl ? (
-                      <img src={settings.logoUrl} alt="Logo" className="h-20 sm:h-24 mx-auto mb-2 object-contain" />
+                      <img src={settings.logoUrl} alt="Logo" className="h-14 sm:h-16 mx-auto mb-1.5 object-contain" />
                     ) : (
-                      <div className="p-2.5 bg-indigo-50 border border-indigo-100 rounded-full text-indigo-700 mb-2">
-                        <Award className="w-8 h-8" />
-                      </div>
+                      <Award className="w-8 h-8 text-indigo-700 mb-1.5" />
                     )}
-                    <h1 className="text-2xl sm:text-3xl font-black text-slate-900 uppercase tracking-wider">BHOGAMUR JATIYA VIDYA NIKETON</h1>
-                    <p className="text-[10px] text-slate-500 font-bold uppercase tracking-widest leading-none">ESTD. 2004 • GORESWAR, ASSAM</p>
-                    <p className="text-xs text-slate-500 font-semibold mt-1">Under Shishu Shiksha Samiti, Assam (Affiliated to Vidya Bharati)</p>
+                    <h1 className="text-xl sm:text-2xl font-black text-slate-900 uppercase tracking-wide">BHOGAMUR JATIYA VIDYA NIKETON</h1>
+                    <p className="text-[11px] text-slate-500 font-semibold">ESTD. 2004 · GORESWAR, ASSAM · Under Shishu Shiksha Samiti, Assam</p>
+                    <p className="text-xs font-bold text-indigo-700 uppercase tracking-wider mt-2">
+                      {searchedResult.examName} — Statement of Marks
+                    </p>
                   </div>
-                  <div className="mt-4 flex flex-col items-center gap-1">
-                    <span className="text-xs font-black text-indigo-700 bg-indigo-50 border border-indigo-100 px-4 py-1 rounded-full uppercase tracking-widest">
-                      {searchedResult.examName}
+                </div>
+
+                {/* Compact Student Details Grid */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4 text-xs relative z-10 bg-slate-50 px-3.5 py-2.5 rounded-lg border border-slate-200">
+                  <div>
+                    <span className="text-slate-500 block text-[10px] uppercase tracking-wider">Student Name</span>
+                    <span className="font-bold text-slate-900 uppercase">{searchedResult.studentName}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-500 block text-[10px] uppercase tracking-wider">Admission No</span>
+                    <span className="font-bold text-slate-900 font-mono tabular-nums">{searchedResult.studentId}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-500 block text-[10px] uppercase tracking-wider">Class & Roll</span>
+                    <span className="font-bold text-slate-900 tabular-nums">
+                      {searchedResult.className} · Roll {formatSerialRoll(searchedResult.roll) || searchedResult.roll || '-'}
                     </span>
-                    <h2 className="text-base font-bold text-slate-800 tracking-tight uppercase">Statement of Academic Marks</h2>
+                  </div>
+                  <div>
+                    <span className="text-slate-500 block text-[10px] uppercase tracking-wider">Date of Issue</span>
+                    <span className="font-bold text-slate-900 tabular-nums">{new Date().toLocaleDateString('en-GB')}</span>
                   </div>
                 </div>
 
-                {/* Student Details Grid with Thin Borders */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6 text-sm relative z-10 bg-slate-50/50 p-4 rounded-xl border border-slate-200">
-                  <div className="space-y-2">
-                    <div className="flex items-center">
-                      <span className="font-semibold text-slate-500 w-32 text-xs uppercase tracking-wider">Student Name:</span>
-                      <span className="font-black text-slate-900 uppercase">{searchedResult.studentName}</span>
-                    </div>
-                    <div className="flex items-center">
-                      <span className="font-semibold text-slate-500 w-32 text-xs uppercase tracking-wider">Admission No:</span>
-                      <span className="font-bold text-slate-900 font-mono">{searchedResult.studentId}</span>
-                    </div>
-                  </div>
-                  <div className="space-y-2">
-                    <div className="flex items-center">
-                      <span className="font-semibold text-slate-500 w-32 text-xs uppercase tracking-wider">Class & Sec:</span>
-                      <span className="font-bold text-slate-900">{searchedResult.className}</span>
-                    </div>
-                    <div className="flex items-center">
-                      <span className="font-semibold text-slate-500 w-32 text-xs uppercase tracking-wider">Roll No:</span>
-                      <span className="font-bold text-slate-900">
-                        {formatSerialRoll(searchedResult.roll) || searchedResult.roll || '-'}
-                      </span>
-                    </div>
-                    <div className="flex items-center">
-                      <span className="font-semibold text-slate-500 w-32 text-xs uppercase tracking-wider">Date of Issue:</span>
-                      <span className="font-bold text-slate-900">{new Date().toLocaleDateString('en-GB')}</span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Marks Table with Clean Borders */}
-                <div className="mb-6 relative z-10">
-                  <table className="w-full text-left border-collapse border border-slate-300 rounded-lg overflow-hidden">
+                {/* Dense Tabular Marks Table */}
+                <div className="mb-4 relative z-10">
+                  <table className="w-full text-left border-collapse border border-slate-300 text-xs sm:text-sm">
                     <thead>
-                      <tr className="bg-slate-100 text-slate-800 uppercase text-xs font-bold tracking-wider">
-                        <th className="border border-slate-300 px-4 py-2.5">Subject Name</th>
-                        <th className="border border-slate-300 px-4 py-2.5 text-center w-24">Max Marks</th>
-                        <th className="border border-slate-300 px-4 py-2.5 text-center w-32">Marks Obtained</th>
+                      <tr className="bg-slate-100 text-slate-800 uppercase text-[11px] font-bold tracking-wider">
+                        <th className="border border-slate-300 px-3 py-2">Subject Name</th>
+                        <th className="border border-slate-300 px-3 py-2 text-right w-24">Max Marks</th>
+                        <th className="border border-slate-300 px-3 py-2 text-right w-28">Obtained</th>
                       </tr>
                     </thead>
-                    <tbody className="text-slate-800 text-sm font-medium">
+                    <tbody className="text-slate-800 font-medium tabular-nums">
                       {searchedResult.subjects.map((sub, idx) => (
-                        <tr key={idx} className="hover:bg-slate-50/40 transition-colors">
-                          <td className="border border-slate-300 px-4 py-2.5 font-bold text-slate-700">{sub.subject}</td>
-                          <td className="border border-slate-300 px-4 py-2.5 text-center text-slate-500">{sub.maxMarks}</td>
-                          <td className="border border-slate-300 px-4 py-2.5 text-center font-bold tracking-wider text-slate-900">{sub.obtainedMarks}</td>
+                        <tr key={idx} className="even:bg-slate-50/50">
+                          <td className="border border-slate-300 px-3 py-2 font-semibold text-slate-800">{sub.subject}</td>
+                          <td className="border border-slate-300 px-3 py-2 text-right text-slate-500 font-mono">{sub.maxMarks}</td>
+                          <td className="border border-slate-300 px-3 py-2 text-right font-bold text-slate-900 font-mono">{sub.obtainedMarks}</td>
                         </tr>
                       ))}
                     </tbody>
-                    <tfoot className="bg-indigo-50/30 text-indigo-900 font-black text-sm tracking-wide">
+                    <tfoot className="bg-slate-100 text-slate-900 font-bold tabular-nums">
                       <tr>
-                        <td className="border border-slate-300 px-4 py-3 text-right pr-6 uppercase tracking-widest">Total</td>
-                        <td className="border border-slate-300 px-4 py-3 text-center text-slate-700">{searchedResult.subjects.reduce((acc, curr) => acc + curr.maxMarks, 0)}</td>
-                        <td className="border border-slate-300 px-4 py-3 text-center text-indigo-950 font-black">{searchedResult.totalMarks}</td>
+                        <td className="border border-slate-300 px-3 py-2 text-right uppercase text-xs tracking-wider">Total</td>
+                        <td className="border border-slate-300 px-3 py-2 text-right font-mono">{searchedResult.subjects.reduce((acc, curr) => acc + curr.maxMarks, 0)}</td>
+                        <td className="border border-slate-300 px-3 py-2 text-right font-mono text-indigo-800">{searchedResult.totalMarks}</td>
                       </tr>
                     </tfoot>
                   </table>
                 </div>
 
-                {/* Final Result Summary with Thin Borders */}
-                <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 mb-8 relative z-10">
-                  <div className="bg-slate-50/50 border border-slate-200 p-3 rounded-xl text-center">
-                    <div className="text-[10px] font-bold text-slate-450 uppercase tracking-widest mb-1">Percentage</div>
-                    <div className="text-xl font-black text-slate-800">{searchedResult.percentage}%</div>
+                {/* Compact Summary Strip */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-5 relative z-10 tabular-nums">
+                  <div className="border border-slate-200 bg-slate-50 px-3 py-2 rounded-lg text-center">
+                    <div className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider">Percentage</div>
+                    <div className="text-base font-bold text-slate-900 font-mono">{searchedResult.percentage}%</div>
                   </div>
-                  <div className="bg-slate-50/50 border border-slate-200 p-3 rounded-xl text-center">
-                    <div className="text-[10px] font-bold text-slate-450 uppercase tracking-widest mb-1">Grade</div>
-                    <div className="text-xl font-black text-slate-800">{searchedResult.grade}</div>
+                  <div className="border border-slate-200 bg-slate-50 px-3 py-2 rounded-lg text-center">
+                    <div className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider">Grade</div>
+                    <div className="text-base font-bold text-slate-900 font-mono">{searchedResult.grade}</div>
                   </div>
-                  <div className="bg-slate-50/50 border border-slate-200 p-3 rounded-xl text-center">
-                    <div className="text-[10px] font-bold text-slate-450 uppercase tracking-widest mb-1">Class Rank</div>
-                    <div className="text-xl font-black text-slate-800">#{(searchedResult as any).rank}</div>
+                  <div className="border border-slate-200 bg-slate-50 px-3 py-2 rounded-lg text-center">
+                    <div className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider">Class Rank</div>
+                    <div className="text-base font-bold text-slate-900 font-mono">#{(searchedResult as any).rank}</div>
                   </div>
-                  <div className={cn("border p-3 rounded-xl text-center col-span-2 sm:col-span-2", searchedResult.status === 'Pass' ? 'bg-emerald-50/50 border-emerald-200' : 'bg-rose-50/50 border-rose-200')}>
-                    <div className={cn("text-[10px] font-bold uppercase tracking-widest mb-1", searchedResult.status === 'Pass' ? 'text-emerald-650' : 'text-rose-655')}>Final Status</div>
-                    <div className={cn("text-xl font-black flex items-center justify-center gap-1.5", searchedResult.status === 'Pass' ? 'text-emerald-750' : 'text-rose-750')}>
-                       {searchedResult.status === 'Pass' ? <CheckCircle2 className="w-5 h-5 text-emerald-600" /> : <XCircle className="w-5 h-5 text-rose-600" />}
+                  <div className={cn("border px-3 py-2 rounded-lg text-center", searchedResult.status === 'Pass' ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-rose-50 border-rose-200 text-rose-800')}>
+                    <div className="text-[10px] font-semibold uppercase tracking-wider">Result Status</div>
+                    <div className="text-base font-bold flex items-center justify-center gap-1">
+                       {searchedResult.status === 'Pass' ? <CheckCircle2 className="w-4 h-4" /> : <XCircle className="w-4 h-4" />}
                        {searchedResult.status.toUpperCase()}
                      </div>
                   </div>
                 </div>
 
-                {/* Remarks, QR Code & Signatures with Beautiful Layout & Elegant Thin Borders */}
-                <div className="grid grid-cols-1 md:grid-cols-12 gap-6 mt-8 pt-6 border-t border-slate-200 relative z-10">
-                  {/* Left Column: Remarks */}
-                  <div className="md:col-span-5 flex flex-col justify-between">
-                    <div>
-                      <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">Class Teacher Remarks</p>
-                      <p className="text-xs font-semibold text-slate-700 italic bg-slate-50/80 p-3 border border-slate-200 rounded-xl leading-relaxed">
-                        "{searchedResult.remarks || (searchedResult.status === 'Pass' ? 'Promoted to the next class with high merits.' : 'Needs continuous support and regular revisions.')}"
-                      </p>
-                    </div>
+                {/* Remarks, QR & Signatures */}
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-4 pt-4 border-t border-slate-200 relative z-10 items-end">
+                  <div className="md:col-span-5">
+                    <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Teacher Remarks</p>
+                    <p className="text-xs font-medium text-slate-700 bg-slate-50 px-3 py-2 border border-slate-200 rounded-lg leading-relaxed">
+                      {searchedResult.remarks || (searchedResult.status === 'Pass' ? 'Promoted to the next class with merit.' : 'Needs continuous support and regular revisions.')}
+                    </p>
                   </div>
 
-                  {/* Middle Column: Digital QR Code verification */}
-                  <div className="md:col-span-3 flex flex-col items-center justify-center p-3 border border-dashed border-slate-250 bg-slate-50/30 rounded-xl text-center">
+                  <div className="md:col-span-3 flex flex-col items-center justify-center text-center">
                     <img
-                      src={`https://api.qrserver.com/v1/create-qr-code/?size=100x100&color=1e293b&data=STUDENT:${searchedResult.studentId}|NAME:${encodeURIComponent(searchedResult.studentName)}|SCORE:${searchedResult.percentage}%|STATUS:${searchedResult.status}`}
+                      src={`https://api.qrserver.com/v1/create-qr-code/?size=80x80&color=1e293b&data=STUDENT:${searchedResult.studentId}|NAME:${encodeURIComponent(searchedResult.studentName)}|SCORE:${searchedResult.percentage}%|STATUS:${searchedResult.status}`}
                       alt="Verification Token"
-                      className="w-18 h-18 bg-white p-1 rounded border border-slate-200 shadow-xs"
+                      className="w-16 h-16 bg-white p-1 rounded border border-slate-200"
                       referrerPolicy="no-referrer"
                     />
-                    <span className="text-[8px] font-bold text-slate-500 uppercase tracking-widest mt-1.5">Digital Verification</span>
-                    <span className="text-[7px] font-mono text-slate-400 leading-none">{searchedResult.studentId}</span>
+                    <span className="text-[9px] font-mono text-slate-400 mt-1">{searchedResult.studentId}</span>
                   </div>
 
-                  {/* Right Column: Signatures */}
-                  <div className="md:col-span-4 flex flex-row justify-between sm:justify-end items-end gap-6 pt-4 md:pt-0">
-                    <div className="text-center pt-8 border-t border-slate-250 w-24 relative">
-                      <span className="text-[10px] sm:text-xs font-bold text-slate-500 uppercase tracking-wider">Teacher</span>
+                  <div className="md:col-span-4 flex justify-between sm:justify-end items-end gap-6 pt-6 md:pt-0">
+                    <div className="text-center pt-6 border-t border-slate-300 w-24">
+                      <span className="text-[11px] font-semibold text-slate-600 uppercase">Teacher</span>
                     </div>
-                    <div className="text-center pt-8 border-t border-slate-250 w-24 relative">
+                    <div className="text-center pt-6 border-t border-slate-300 w-24 relative">
                       {settings.principalSignatureUrl && (
                         <img 
                           src={settings.principalSignatureUrl} 
                           alt="Principal Signature" 
-                          className="absolute bottom-5 left-1/2 -translate-x-1/2 h-10 object-contain mix-blend-multiply" 
+                          className="absolute bottom-5 left-1/2 -translate-x-1/2 h-9 object-contain mix-blend-multiply" 
                           referrerPolicy="no-referrer"
                         />
                       )}
-                      <span className="text-[10px] sm:text-xs font-bold text-slate-500 uppercase tracking-wider">Principal</span>
+                      <span className="text-[11px] font-semibold text-slate-600 uppercase">Principal</span>
                     </div>
                   </div>
                 </div>
-
               </motion.div>
             )}
           </AnimatePresence>
