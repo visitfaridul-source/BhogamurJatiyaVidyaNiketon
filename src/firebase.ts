@@ -1,6 +1,6 @@
 import { initializeApp } from "firebase/app";
 import { getAuth, GoogleAuthProvider } from "firebase/auth";
-import { initializeFirestore, getFirestore, setLogLevel } from "firebase/firestore";
+import { initializeFirestore, getFirestore, setLogLevel, persistentLocalCache, persistentMultipleTabManager } from "firebase/firestore";
 import firebaseConfigData from "../firebase-applet-config.json";
 
 // Set silent log level to prevent internal offline/retry warnings from cluttering the console
@@ -24,11 +24,6 @@ export const firebaseConfig = {
 
 const app = initializeApp(firebaseConfig);
 
-// Initialize Firestore using experimentalForceLongPolling to ensure 100% stable connection in iframe/proxy environments
-const firestoreSettings = {
-  experimentalForceLongPolling: true,
-};
-
 const customDbId = firebaseConfig.firestoreDatabaseId && 
                   firebaseConfig.firestoreDatabaseId !== "(default)" && 
                   firebaseConfig.firestoreDatabaseId.trim() !== ""
@@ -37,14 +32,26 @@ const customDbId = firebaseConfig.firestoreDatabaseId &&
 
 let firestoreInstance;
 try {
+  const persistentSettings = {
+    localCache: persistentLocalCache({
+      tabManager: persistentMultipleTabManager(),
+    }),
+    experimentalAutoDetectLongPolling: true,
+  };
   firestoreInstance = customDbId
-    ? initializeFirestore(app, firestoreSettings, customDbId)
-    : initializeFirestore(app, firestoreSettings);
+    ? initializeFirestore(app, persistentSettings, customDbId)
+    : initializeFirestore(app, persistentSettings);
 } catch {
-  // If already initialized, fallback to getFirestore
-  firestoreInstance = customDbId
-    ? getFirestore(app, customDbId)
-    : getFirestore(app);
+  try {
+    const fallbackSettings = { experimentalForceLongPolling: true };
+    firestoreInstance = customDbId
+      ? initializeFirestore(app, fallbackSettings, customDbId)
+      : initializeFirestore(app, fallbackSettings);
+  } catch {
+    firestoreInstance = customDbId
+      ? getFirestore(app, customDbId)
+      : getFirestore(app);
+  }
 }
 
 export const db = firestoreInstance;

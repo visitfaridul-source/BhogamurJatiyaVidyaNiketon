@@ -217,20 +217,26 @@ export default function Students() {
     reader.readAsDataURL(file);
   };
 
-  // Automatically update old students with default address
+  // Automatically update old students with default address (deferred once per session to avoid blocking initial load)
+  const hasCheckedAddressBackfillRef = useRef(false);
   useEffect(() => {
-    let hasUpdates = false;
-    const updatedStudents = students.map(s => {
-      if (!s.address || s.address.trim() === '-' || s.address.trim() === '') {
-        hasUpdates = true;
-        return { ...s, address: 'NAGAON, ASSAM' };
+    if (hasCheckedAddressBackfillRef.current || students.length === 0) return;
+    const timer = setTimeout(() => {
+      if (hasCheckedAddressBackfillRef.current) return;
+      hasCheckedAddressBackfillRef.current = true;
+      let hasUpdates = false;
+      const updatedStudents = students.map(s => {
+        if (!s.address || s.address.trim() === '-' || s.address.trim() === '') {
+          hasUpdates = true;
+          return { ...s, address: 'NAGAON, ASSAM' };
+        }
+        return s;
+      });
+      if (hasUpdates) {
+        setStudents(updatedStudents);
       }
-      return s;
-    });
-
-    if (hasUpdates) {
-      setStudents(updatedStudents);
-    }
+    }, 2500);
+    return () => clearTimeout(timer);
   }, [students, setStudents]);
 
   // Camera capture states
@@ -666,15 +672,45 @@ export default function Students() {
     return Array.from(sections).sort();
   }, [students, selectedClassFilter]);
 
-  const filteredStudents = students
-    .filter(s => 
-      s.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
-      s.id.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (s.roll && s.roll.toLowerCase().includes(searchTerm.toLowerCase()))
-    )
-    .filter(s => (selectedClassFilter && selectedClassFilter !== 'All' && selectedClassFilter !== 'All Classes') ? (s.class || '').toLowerCase().replace(/\s+/g, '') === selectedClassFilter.toLowerCase().replace(/\s+/g, '') : true)
-    .filter(s => selectedSectionFilter ? (s.section || '').toUpperCase().trim() === selectedSectionFilter.toUpperCase().trim() : true)
-    .filter(s => selectedStatusFilter ? s.status === selectedStatusFilter : true);
+  const PAGE_SIZE = 50;
+  const [currentPage, setCurrentPage] = useState(1);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchTerm, selectedClassFilter, selectedSectionFilter, selectedStatusFilter]);
+
+  const filteredStudents = React.useMemo(() => {
+    const normSearch = searchTerm.toLowerCase();
+    const normClassFilter = selectedClassFilter.toLowerCase().replace(/\s+/g, '');
+    const normSectionFilter = selectedSectionFilter.toUpperCase().trim();
+
+    return students.filter(s => {
+      if (normSearch) {
+        const matchSearch =
+          s.name.toLowerCase().includes(normSearch) ||
+          s.id.toLowerCase().includes(normSearch) ||
+          (s.roll && s.roll.toLowerCase().includes(normSearch));
+        if (!matchSearch) return false;
+      }
+      if (selectedClassFilter && selectedClassFilter !== 'All' && selectedClassFilter !== 'All Classes') {
+        if ((s.class || '').toLowerCase().replace(/\s+/g, '') !== normClassFilter) return false;
+      }
+      if (normSectionFilter) {
+        if ((s.section || '').toUpperCase().trim() !== normSectionFilter) return false;
+      }
+      if (selectedStatusFilter && s.status !== selectedStatusFilter) {
+        return false;
+      }
+      return true;
+    });
+  }, [students, searchTerm, selectedClassFilter, selectedSectionFilter, selectedStatusFilter]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredStudents.length / PAGE_SIZE));
+  const safeCurrentPage = Math.min(currentPage, totalPages);
+  const paginatedStudents = React.useMemo(() => {
+    const start = (safeCurrentPage - 1) * PAGE_SIZE;
+    return filteredStudents.slice(start, start + PAGE_SIZE);
+  }, [filteredStudents, safeCurrentPage]);
 
   const handleAutoSequenceRolls = async () => {
     const scopeLabel = selectedClassFilter ? `${selectedClassFilter}${selectedSectionFilter ? ` (Section ${selectedSectionFilter})` : ''}` : 'All Classes';
@@ -876,7 +912,7 @@ export default function Students() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 bg-white">
-              {filteredStudents.map((student) => (
+              {paginatedStudents.map((student) => (
                 <tr key={student.id} className="hover:bg-slate-50 transition-colors group">
                   <td className="px-6 py-4">
                     <input 
@@ -892,9 +928,9 @@ export default function Students() {
                       onClick={() => setViewingStudentForPhoto(student)}
                     >
                        {(student as any).photoUrl ? (
-                          <img src={(student as any).photoUrl} alt={student.name} className="w-full h-full object-cover" />
+                          <img src={(student as any).photoUrl} alt={student.name} loading="lazy" decoding="async" className="w-full h-full object-cover" />
                        ) : (
-                          <img src={`https://api.dicebear.com/7.x/avataaars/svg?seed=${student.name}`} alt={student.name} className="w-full h-full object-cover bg-slate-50" />
+                          <img src={`https://api.dicebear.com/7.x/avataaars/svg?seed=${student.name}`} alt={student.name} loading="lazy" decoding="async" className="w-full h-full object-cover bg-slate-50" />
                        )}
                     </div>
                   </td>
@@ -956,12 +992,30 @@ export default function Students() {
           </table>
         </div>
         
-        <div className="p-5 border-t border-slate-100 flex items-center justify-between text-sm text-slate-500 bg-slate-50/50">
-          <p className="font-medium">Showing {filteredStudents.length} students {selectedClassFilter ? `in ${selectedClassFilter}` : ''}</p>
-          <div className="flex gap-2">
-            <button className="px-4 py-2 border border-slate-200 bg-white rounded-xl font-medium hover:bg-slate-50 disabled:opacity-50 transition-colors">Previous</button>
-            <button className="px-4 py-2 bg-blue-600 font-bold text-white rounded-xl shadow-sm">1</button>
-            <button className="px-4 py-2 border border-slate-200 bg-white rounded-xl font-medium hover:bg-slate-50 disabled:opacity-50 transition-colors">Next</button>
+        <div className="p-5 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-3 text-sm text-slate-500 bg-slate-50/50">
+          <p className="font-medium">
+            Showing {filteredStudents.length === 0 ? 0 : (safeCurrentPage - 1) * PAGE_SIZE + 1}–{Math.min(safeCurrentPage * PAGE_SIZE, filteredStudents.length)} of {filteredStudents.length} students {selectedClassFilter ? `in ${selectedClassFilter}` : ''}
+          </p>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={safeCurrentPage <= 1}
+              onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+              className="px-4 py-2 border border-slate-200 bg-white rounded-xl font-medium hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
+            >
+              Previous
+            </button>
+            <span className="px-4 py-2 bg-blue-600 font-bold text-white rounded-xl shadow-sm">
+              {safeCurrentPage} / {totalPages}
+            </span>
+            <button
+              type="button"
+              disabled={safeCurrentPage >= totalPages}
+              onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+              className="px-4 py-2 border border-slate-200 bg-white rounded-xl font-medium hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
+            >
+              Next
+            </button>
           </div>
         </div>
       </div>

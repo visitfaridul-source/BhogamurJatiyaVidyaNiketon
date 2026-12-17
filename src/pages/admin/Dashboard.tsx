@@ -133,58 +133,54 @@ export default function Dashboard() {
     }
   }, [sessions]);
 
-  // Derived session limits
+  // Derived session limits (memoized timestamps avoid reparsing per-student date strings on every render)
   const activeSession = sessions?.find(s => s.id === selectedSessionId) || defaultSession;
-  
-  const isDateInActiveSession = (dateStr: any) => {
-    if (!activeSession) return true;
-    const d = parseDateSafely(dateStr);
-    const start = parseDateSafely(activeSession.startDate);
-    const end = parseDateSafely(activeSession.endDate);
-    return d >= start && d <= end;
-  };
 
-  const isDateBeforeEndOfActiveSession = (dateStr: any) => {
-     if (!activeSession) return true;
-     const d = parseDateSafely(dateStr);
-     const end = parseDateSafely(activeSession.endDate);
-     return d <= end;
+  const activeSessionBounds = useMemo(() => {
+    if (!activeSession) return null;
+    return {
+      startMs: parseDateSafely(activeSession.startDate).getTime(),
+      endMs: parseDateSafely(activeSession.endDate).getTime(),
+    };
+  }, [activeSession]);
+
+  const isDateInActiveSession = (dateStr: any) => {
+    if (!activeSessionBounds) return true;
+    const ms = parseDateSafely(dateStr).getTime();
+    return ms >= activeSessionBounds.startMs && ms <= activeSessionBounds.endMs;
   };
 
   // Filter lists based on selected session
   const filteredStudents = useMemo(() => {
-    if (!activeSession) return students;
-    // For students, check admissionDate if it exists; assume they belong if admitted before end of session
+    if (!activeSessionBounds) return students;
     return students.filter(s => {
-      // If admission Date is not there, we assume they are active. OR we check created date if present. 
-      // Strictly speaking, if admitted strictly in this session or before
-      if (!s.admissionDate) return true; 
-      return isDateBeforeEndOfActiveSession(s.admissionDate);
+      if (!s.admissionDate) return true;
+      return parseDateSafely(s.admissionDate).getTime() <= activeSessionBounds.endMs;
     });
-  }, [students, activeSession]);
+  }, [students, activeSessionBounds]);
 
   const filteredTeachers = useMemo(() => {
-    if (!activeSession) return teachers;
+    if (!activeSessionBounds) return teachers;
     return teachers.filter(t => {
       if (!t.joinDate) return true;
-      return isDateBeforeEndOfActiveSession(t.joinDate);
+      return parseDateSafely(t.joinDate).getTime() <= activeSessionBounds.endMs;
     });
-  }, [teachers, activeSession]);
+  }, [teachers, activeSessionBounds]);
 
   const filteredTransactions = useMemo(() => {
-    if (!activeSession) return transactions;
+    if (!activeSessionBounds) return transactions;
     return transactions.filter(t => isDateInActiveSession(t.date));
-  }, [transactions, activeSession]);
+  }, [transactions, activeSessionBounds]);
 
   const filteredOnlineAdmissions = useMemo(() => {
-    if (!activeSession) return onlineAdmissions;
+    if (!activeSessionBounds) return onlineAdmissions;
     return onlineAdmissions.filter(a => isDateInActiveSession(a.submitDate || new Date()));
-  }, [onlineAdmissions, activeSession]);
+  }, [onlineAdmissions, activeSessionBounds]);
 
   const filteredEvents = useMemo(() => {
-    if (!activeSession) return events;
+    if (!activeSessionBounds) return events;
     return events.filter(e => isDateInActiveSession(e.date));
-  }, [events, activeSession]);
+  }, [events, activeSessionBounds]);
 
   // Selected Year for Chart Filter
   const [selectedChartPeriod, setSelectedChartPeriod] = useState<'This Year' | 'Last Year'>('This Year');
@@ -233,7 +229,7 @@ export default function Dashboard() {
         absent: absentCount
       };
     });
-  }, [students, teachers, attendanceMap]);
+  }, [attendanceMap]);
 
 
   const [newEventTitle, setNewEventTitle] = useState('');

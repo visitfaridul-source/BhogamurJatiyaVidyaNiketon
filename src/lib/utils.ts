@@ -187,8 +187,30 @@ export function safeSaveRosterCache<T extends Record<string, any>>(key: string, 
       return copy;
     });
     const compactSerialized = JSON.stringify(compact);
-    if (compactSerialized.length <= 800_000) {
+    if (compactSerialized.length <= 900_000) {
       localStorage.setItem(key, compactSerialized);
+      return;
+    }
+
+    // Ultra-compact essential roster fields so large rosters stay cached for instant boot
+    const minimal = items.map((item) => ({
+      id: item.id,
+      name: item.name,
+      class: item.class,
+      section: item.section,
+      roll: item.roll,
+      gender: item.gender,
+      parentName: item.parentName,
+      phone: item.phone,
+      status: item.status,
+      admissionDate: item.admissionDate,
+      dob: item.dob,
+      subject: item.subject,
+      joinDate: item.joinDate,
+    }));
+    const minimalSerialized = JSON.stringify(minimal);
+    if (minimalSerialized.length <= 900_000) {
+      localStorage.setItem(key, minimalSerialized);
     } else {
       localStorage.removeItem(key);
     }

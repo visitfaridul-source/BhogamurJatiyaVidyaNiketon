@@ -333,10 +333,10 @@ export function SchoolProvider({ children }: { children: ReactNode }) {
     return [];
   });
 
-  // Track Firestore actual database statistics
-  const [dbStats, setDbStats] = useState({
-    students: mockStudents.length,
-    teachers: mockTeachers.length,
+  // Track Firestore actual database statistics (initialized from local roster cache for instant display)
+  const [dbStats, setDbStats] = useState(() => ({
+    students: students.length,
+    teachers: teachers.length,
     onlineAdmissions: 0,
     results: 0,
     sessions: 0,
@@ -344,7 +344,7 @@ export function SchoolProvider({ children }: { children: ReactNode }) {
     attendance: 0,
     fees: 0,
     events: 0
-  });
+  }));
   const [isSyncing, setIsSyncing] = useState(false);
   const [isOnline, setIsOnline] = useState(window.navigator.onLine);
 
@@ -485,9 +485,14 @@ export function SchoolProvider({ children }: { children: ReactNode }) {
       });
     }
 
-    // 3. Online Admissions - only if Admin user
-    if (isAdminUser) {
-      unsubAdmissions = onSnapshot(collection(db, 'onlineAdmissions'), (snapshot) => {
+    // 2. Secondary heavy collections are deferred briefly so Students & Teachers load first without contention
+    let isDisposed = false;
+    const secondaryTimer = setTimeout(() => {
+      if (isDisposed) return;
+
+      // 3. Online Admissions - only if Admin user
+      if (isAdminUser) {
+        unsubAdmissions = onSnapshot(collection(db, 'onlineAdmissions'), (snapshot) => {
         const data: OnlineAdmissionForm[] = [];
         snapshot.forEach(doc => {
           data.push({ id: doc.id, ...doc.data() } as OnlineAdmissionForm);
@@ -561,93 +566,96 @@ export function SchoolProvider({ children }: { children: ReactNode }) {
       setCoursesState([]);
     });
 
-    // 7. Attendance - only if logged in (sensitive, large collection)
-    if (user) {
-      unsubAttendance = onSnapshot(collection(db, 'attendance'), (snapshot) => {
-        const data: Record<string, any> = {};
-        snapshot.forEach(doc => {
-          const item = doc.data();
-          const docId = item.id || doc.id.split('_')[1] || doc.id;
-          const key = `${item.date}:${docId}`;
-          data[key] = {
-            status: item.status,
-            remarks: item.remarks || '',
-            inTime: item.inTime || '',
-            outTime: item.outTime || '',
-            earlyOutReason: item.earlyOutReason || ''
-          };
-        });
-        setDbStats(prev => ({ ...prev, attendance: snapshot.size }));
-        if (snapshot.size === 0) {
+      // 7. Attendance - only if logged in (sensitive, large collection)
+      if (user) {
+        unsubAttendance = onSnapshot(collection(db, 'attendance'), (snapshot) => {
+          const data: Record<string, any> = {};
+          snapshot.forEach(doc => {
+            const item = doc.data();
+            const docId = item.id || doc.id.split('_')[1] || doc.id;
+            const key = `${item.date}:${docId}`;
+            data[key] = {
+              status: item.status,
+              remarks: item.remarks || '',
+              inTime: item.inTime || '',
+              outTime: item.outTime || '',
+              earlyOutReason: item.earlyOutReason || ''
+            };
+          });
+          setDbStats(prev => ({ ...prev, attendance: snapshot.size }));
+          if (snapshot.size === 0) {
+            setAttendanceMapState({});
+          } else {
+            setAttendanceMapState(data);
+          }
+        }, () => {
           setAttendanceMapState({});
-        } else {
-          setAttendanceMapState(data);
-        }
-      }, () => {
+        });
+      } else {
         setAttendanceMapState({});
-      });
-    } else {
-      setAttendanceMapState({});
-    }
+      }
 
-    // 8. Fees & Transactions - only if logged in (sensitive, large collection)
-    if (user) {
-      unsubFees = onSnapshot(collection(db, 'fees'), (snapshot) => {
-        const data: any[] = [];
-        snapshot.forEach(doc => {
-          data.push({ id: doc.id, ...doc.data() });
-        });
-        setDbStats(prev => ({ ...prev, fees: snapshot.size }));
-        if (snapshot.size === 0) {
+      // 8. Fees & Transactions - only if logged in (sensitive, large collection)
+      if (user) {
+        unsubFees = onSnapshot(collection(db, 'fees'), (snapshot) => {
+          const data: any[] = [];
+          snapshot.forEach(doc => {
+            data.push({ id: doc.id, ...doc.data() });
+          });
+          setDbStats(prev => ({ ...prev, fees: snapshot.size }));
+          if (snapshot.size === 0) {
+            setFeesTransactionsState([]);
+          } else {
+            setFeesTransactionsState(data);
+          }
+        }, () => {
           setFeesTransactionsState([]);
-        } else {
-          setFeesTransactionsState(data);
-        }
-      }, () => {
+        });
+      } else {
         setFeesTransactionsState([]);
-      });
-    } else {
-      setFeesTransactionsState([]);
-    }
+      }
 
-    // 9. School Events - only if logged in (only shown inside admin dashboard)
-    if (user) {
-      unsubEvents = onSnapshot(collection(db, 'events'), (snapshot) => {
-        const data: any[] = [];
-        snapshot.forEach(doc => {
-          data.push({ id: doc.id, ...doc.data() });
-        });
-        setDbStats(prev => ({ ...prev, events: snapshot.size }));
-        if (snapshot.size === 0) {
+      // 9. School Events - only if logged in (only shown inside admin dashboard)
+      if (user) {
+        unsubEvents = onSnapshot(collection(db, 'events'), (snapshot) => {
+          const data: any[] = [];
+          snapshot.forEach(doc => {
+            data.push({ id: doc.id, ...doc.data() });
+          });
+          setDbStats(prev => ({ ...prev, events: snapshot.size }));
+          if (snapshot.size === 0) {
+            setSchoolEventsState([]);
+          } else {
+            setSchoolEventsState(data);
+          }
+        }, () => {
           setSchoolEventsState([]);
-        } else {
-          setSchoolEventsState(data);
-        }
-      }, () => {
-        setSchoolEventsState([]);
-      });
-    } else {
-      setSchoolEventsState([]);
-    }
-
-    // 10. Trash / Recycle Bin - only if logged in
-    if (user) {
-      unsubTrash = onSnapshot(collection(db, 'trash'), (snapshot) => {
-        const data: TrashItem[] = [];
-        snapshot.forEach(docSnap => {
-          data.push({ id: docSnap.id, ...(docSnap.data() as any) } as TrashItem);
         });
-        data.sort((a, b) => (b.deletedAt || '').localeCompare(a.deletedAt || ''));
-        setTrashItemsState(data);
-        safeSaveRosterCache('school_trash_v1', data);
-      }, () => {
-        // Silently retain cached trash items on offline/permission errors
-      });
-    } else {
-      setTrashItemsState([]);
-    }
+      } else {
+        setSchoolEventsState([]);
+      }
+
+      // 10. Trash / Recycle Bin - only if logged in
+      if (user) {
+        unsubTrash = onSnapshot(collection(db, 'trash'), (snapshot) => {
+          const data: TrashItem[] = [];
+          snapshot.forEach(docSnap => {
+            data.push({ id: docSnap.id, ...(docSnap.data() as any) } as TrashItem);
+          });
+          data.sort((a, b) => (b.deletedAt || '').localeCompare(a.deletedAt || ''));
+          setTrashItemsState(data);
+          safeSaveRosterCache('school_trash_v1', data);
+        }, () => {
+          // Silently retain cached trash items on offline/permission errors
+        });
+      } else {
+        setTrashItemsState([]);
+      }
+    }, 200);
 
     return () => {
+      isDisposed = true;
+      clearTimeout(secondaryTimer);
       unsubStudents();
       unsubTeachers();
       unsubAdmissions();
@@ -672,45 +680,74 @@ export function SchoolProvider({ children }: { children: ReactNode }) {
   }, [isAdminUser]);
 
   // Auto-sync results roll numbers with students admission register (clean 1, 2, 3... series)
+  // Debounced and indexed via Maps so initial Students load is never blocked by O(R * S) scans
   useEffect(() => {
     if (!user || students.length === 0 || results.length === 0) return;
 
-    let hasMismatch = false;
-    const synchronizedResults = results.map(r => {
-      const match = findMatchingStudent(students, r.studentId, r.studentName, r.className);
-      if (match) {
-        const studentAdmRoll = formatSerialRoll(match.roll);
-        const currentResultRoll = formatSerialRoll(r.roll);
-        if (studentAdmRoll) {
-          if (currentResultRoll !== studentAdmRoll) {
-            hasMismatch = true;
-            try {
-              setDoc(doc(db, 'results', r.id), { ...sanitizeFirestoreData(r), roll: studentAdmRoll }, { merge: true }).catch(() => {});
-            } catch (e) {
-              // silent catch
+    const timer = setTimeout(() => {
+      const byId = new Map<string, Student>();
+      const byName = new Map<string, Student[]>();
+      for (const s of students) {
+        const idKey = (s.id || '').trim().toLowerCase();
+        if (idKey && !byId.has(idKey)) byId.set(idKey, s);
+        const nameKey = (s.name || '').trim().toLowerCase();
+        if (nameKey) {
+          const list = byName.get(nameKey);
+          if (list) list.push(s);
+          else byName.set(nameKey, [s]);
+        }
+      }
+
+      let hasMismatch = false;
+      const pendingWrites: Promise<void>[] = [];
+
+      const synchronizedResults = results.map(r => {
+        const normId = (r.studentId || '').trim().toLowerCase();
+        const normName = (r.studentName || '').trim().toLowerCase();
+        const normClassBase = (r.className || '').trim().toLowerCase().split('-')[0].trim();
+
+        let match: Student | undefined = normId ? byId.get(normId) : undefined;
+        if (!match && normName) {
+          const candidates = byName.get(normName);
+          if (candidates && candidates.length > 0) {
+            if (normClassBase) {
+              match = candidates.find(s => (s.class || '').trim().toLowerCase().includes(normClassBase));
             }
-            return { ...r, roll: studentAdmRoll };
+            if (!match) match = candidates[0];
           }
-        } else {
-          // Student is in admission register, but has NO roll defined in register.
-          // Unless explicitly manually set, clear any auto-assigned roll from result!
-          if (!r.isManualRoll && r.roll && r.roll !== '' && r.roll !== '-') {
-            hasMismatch = true;
-            try {
-              setDoc(doc(db, 'results', r.id), { ...sanitizeFirestoreData(r), roll: '' }, { merge: true }).catch(() => {});
-            } catch (e) {
-              // silent catch
+        }
+
+        if (match) {
+          const studentAdmRoll = formatSerialRoll(match.roll);
+          const currentResultRoll = formatSerialRoll(r.roll);
+          if (studentAdmRoll) {
+            if (currentResultRoll !== studentAdmRoll) {
+              hasMismatch = true;
+              pendingWrites.push(
+                setDoc(doc(db, 'results', r.id), { ...sanitizeFirestoreData(r), roll: studentAdmRoll }, { merge: true }).catch(() => {})
+              );
+              return { ...r, roll: studentAdmRoll };
             }
+          } else if (!r.isManualRoll && r.roll && r.roll !== '' && r.roll !== '-') {
+            hasMismatch = true;
+            pendingWrites.push(
+              setDoc(doc(db, 'results', r.id), { ...sanitizeFirestoreData(r), roll: '' }, { merge: true }).catch(() => {})
+            );
             return { ...r, roll: '' };
           }
         }
-      }
-      return r;
-    });
+        return r;
+      });
 
-    if (hasMismatch) {
-      setResultsState(synchronizedResults);
-    }
+      if (pendingWrites.length > 0) {
+        Promise.all(pendingWrites).catch(() => {});
+      }
+      if (hasMismatch) {
+        setResultsState(synchronizedResults);
+      }
+    }, 1000);
+
+    return () => clearTimeout(timer);
   }, [students, results, user]);
 
   // Syncing customized setState actions back to Firestore securely
@@ -720,68 +757,78 @@ export function SchoolProvider({ children }: { children: ReactNode }) {
       const rawNext = typeof value === 'function' ? (value as any)(current) : value;
       const next: Student[] = sanitizeFirestoreData(rawNext);
 
-      // Optimistic visual update
+      // Optimistic visual update & cache update
       setStudentsState(next);
+      safeSaveRosterCache('school_students_v1', next);
 
-      const currentIds = new Set(current.map(s => s.id));
+      const currentMap = new Map(current.map(s => [s.id, s]));
       const nextIds = new Set(next.map(s => s.id));
 
-      // 1. Delete removed (auto-archive to Trash first)
-      for (const s of current) {
-        if (!nextIds.has(s.id)) {
-          await moveToTrash({
-            entityType: 'student',
-            originalId: s.id,
-            title: s.name || s.id,
-            subtitle: `${s.class || ''}${s.section ? ` - ${s.section}` : ''}${s.roll ? ` · Roll ${s.roll}` : ''}`.trim() || 'Student Record',
-            payload: s
-          });
-          try {
-            await deleteDoc(doc(db, 'students', s.id));
-          } catch (err) {
-            handleFirestoreError(err, OperationType.DELETE, `students/${s.id}`);
-          }
-        }
+      // 1. Delete removed (auto-archive to Trash first) in parallel batches
+      const removed = current.filter(s => !nextIds.has(s.id));
+      for (let i = 0; i < removed.length; i += 15) {
+        const batch = removed.slice(i, i + 15);
+        await Promise.all(
+          batch.map(async (s) => {
+            await moveToTrash({
+              entityType: 'student',
+              originalId: s.id,
+              title: s.name || s.id,
+              subtitle: `${s.class || ''}${s.section ? ` - ${s.section}` : ''}${s.roll ? ` · Roll ${s.roll}` : ''}`.trim() || 'Student Record',
+              payload: s
+            });
+            try {
+              await deleteDoc(doc(db, 'students', s.id));
+            } catch (err) {
+              handleFirestoreError(err, OperationType.DELETE, `students/${s.id}`);
+            }
+          })
+        );
       }
 
-      // 2. Create / Update altered
-      for (const s of next) {
-        const existing = current.find(item => item.id === s.id);
-        if (!existing || JSON.stringify(existing) !== JSON.stringify(s)) {
-          try {
-            await setDoc(doc(db, 'students', s.id), sanitizeFirestoreData(s));
-            
-            // Automatically register face if they have an uploaded photo or avatar
-            const hasPhoto = s.photoUrl || (s.avatar && !s.avatar.includes("dicebear.com"));
-            if (hasPhoto) {
-              await setDoc(doc(db, "registeredFaces", s.id), {
-                id: s.id,
-                registered: true,
-                registeredAt: new Date().toISOString(),
-                autoRegistered: true,
-                source: "Student Photo Registration"
-              });
-            }
+      // 2. Create / Update altered in parallel batches
+      const changed = next.filter(s => {
+        const existing = currentMap.get(s.id);
+        return !existing || JSON.stringify(existing) !== JSON.stringify(s);
+      });
 
-            // If student's roll was updated or assigned, synchronize results for this student
-            const studentSerialRoll = formatSerialRoll(s.roll);
-            if (studentSerialRoll) {
-              const matchingResults = results.filter(r => 
-                (r.studentId && r.studentId.trim().toLowerCase() === s.id.trim().toLowerCase()) ||
-                (r.studentName && r.studentName.trim().toLowerCase() === s.name.trim().toLowerCase() && (r.className || '').toLowerCase().includes(s.class.toLowerCase()))
-              );
-              for (const mr of matchingResults) {
-                if (formatSerialRoll(mr.roll) !== studentSerialRoll) {
-                  try {
-                    await setDoc(doc(db, 'results', mr.id), { ...sanitizeFirestoreData(mr), roll: studentSerialRoll }, { merge: true });
-                  } catch (err) {}
-                }
+      for (let i = 0; i < changed.length; i += 15) {
+        const batch = changed.slice(i, i + 15);
+        await Promise.all(
+          batch.map(async (s) => {
+            try {
+              await setDoc(doc(db, 'students', s.id), sanitizeFirestoreData(s));
+
+              const hasPhoto = s.photoUrl || (s.avatar && !s.avatar.includes("dicebear.com"));
+              if (hasPhoto) {
+                await setDoc(doc(db, "registeredFaces", s.id), {
+                  id: s.id,
+                  registered: true,
+                  registeredAt: new Date().toISOString(),
+                  autoRegistered: true,
+                  source: "Student Photo Registration"
+                });
               }
+
+              const studentSerialRoll = formatSerialRoll(s.roll);
+              if (studentSerialRoll) {
+                const matchingResults = results.filter(r =>
+                  (r.studentId && r.studentId.trim().toLowerCase() === s.id.trim().toLowerCase()) ||
+                  (r.studentName && r.studentName.trim().toLowerCase() === s.name.trim().toLowerCase() && (r.className || '').toLowerCase().includes(s.class.toLowerCase()))
+                );
+                await Promise.all(
+                  matchingResults
+                    .filter(mr => formatSerialRoll(mr.roll) !== studentSerialRoll)
+                    .map(mr =>
+                      setDoc(doc(db, 'results', mr.id), { ...sanitizeFirestoreData(mr), roll: studentSerialRoll }, { merge: true }).catch(() => {})
+                    )
+                );
+              }
+            } catch (err) {
+              handleFirestoreError(err, OperationType.WRITE, `students/${s.id}`);
             }
-          } catch (err) {
-            handleFirestoreError(err, OperationType.WRITE, `students/${s.id}`);
-          }
-        }
+          })
+        );
       }
     } catch (e) {
       console.error("Error updating students on Firestore: ", e);
