@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useSchool } from '../context/SchoolContext';
 import { useWebsite } from '../context/WebsiteContext';
 import PhotoEditor from '../components/PhotoEditor';
+import SmartDocumentScanner from '../components/SmartDocumentScanner';
 import { optimizeDocumentSource } from '../lib/utils';
 import {
   ArrowLeft,
@@ -164,8 +165,6 @@ export default function OnlineAdmission() {
   const [activeDocCameraTarget, setActiveDocCameraTarget] = useState<
     'dob' | 'aadhaar' | 'admitCard' | 'passCertificate' | null
   >(null);
-  const [docCameraFacingMode, setDocCameraFacingMode] = useState<'environment' | 'user'>('environment');
-  const [docCameraError, setDocCameraError] = useState<string | null>(null);
   const [previewDoc, setPreviewDoc] = useState<{ title: string; url: string } | null>(null);
 
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -175,8 +174,6 @@ export default function OnlineAdmission() {
   const aadhaarDocInputRef = useRef<HTMLInputElement>(null);
   const admitCardInputRef = useRef<HTMLInputElement>(null);
   const passCertInputRef = useRef<HTMLInputElement>(null);
-  const docVideoRef = useRef<HTMLVideoElement>(null);
-  const docStreamRef = useRef<MediaStream | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -407,75 +404,21 @@ export default function OnlineAdmission() {
   }, [isCameraActive, facingMode]);
 
   useEffect(() => {
-    if (activeDocCameraTarget && docVideoRef.current && docStreamRef.current) {
-      docVideoRef.current.srcObject = docStreamRef.current;
-    }
-  }, [activeDocCameraTarget, docCameraFacingMode]);
-
-  useEffect(() => {
     return () => {
       if (mediaStreamRef.current) {
         mediaStreamRef.current.getTracks().forEach((track) => track.stop());
-      }
-      if (docStreamRef.current) {
-        docStreamRef.current.getTracks().forEach((track) => track.stop());
       }
     };
   }, []);
 
   const stopDocCamera = () => {
-    if (docStreamRef.current) {
-      docStreamRef.current.getTracks().forEach((track) => track.stop());
-      docStreamRef.current = null;
-    }
-    if (docVideoRef.current) {
-      docVideoRef.current.srcObject = null;
-    }
     setActiveDocCameraTarget(null);
   };
 
-  const openDocCamera = async (
-    target: 'dob' | 'aadhaar' | 'admitCard' | 'passCertificate',
-    mode: 'environment' | 'user' = docCameraFacingMode
-  ) => {
-    setDocCameraError(null);
+  const openDocCamera = (target: 'dob' | 'aadhaar' | 'admitCard' | 'passCertificate') => {
     setDocUploadError(null);
     stopCamera();
-
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      setDocCameraError('Camera is not supported in this browser. Please browse a file instead.');
-      return;
-    }
-
-    try {
-      if (docStreamRef.current) {
-        docStreamRef.current.getTracks().forEach((track) => track.stop());
-      }
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: {
-          facingMode: mode,
-          width: { ideal: 1920 },
-          height: { ideal: 1440 },
-        },
-        audio: false,
-      });
-      docStreamRef.current = stream;
-      setActiveDocCameraTarget(target);
-      if (docVideoRef.current) {
-        docVideoRef.current.srcObject = stream;
-      }
-    } catch (err) {
-      console.error('Document camera access error:', err);
-      stopDocCamera();
-      setDocCameraError('Camera permission denied or unavailable. Please upload via Browse icon.');
-    }
-  };
-
-  const toggleDocCamera = () => {
-    if (!activeDocCameraTarget) return;
-    const nextMode = docCameraFacingMode === 'environment' ? 'user' : 'environment';
-    setDocCameraFacingMode(nextMode);
-    openDocCamera(activeDocCameraTarget, nextMode);
+    setActiveDocCameraTarget(target);
   };
 
   const setDocumentByTarget = (
@@ -488,15 +431,6 @@ export default function OnlineAdmission() {
     else setPassCertificateUrl(val);
   };
 
-  const captureDocCamera = () => {
-    if (!docVideoRef.current || !activeDocCameraTarget) return;
-    const dataUrl = optimizeDocumentSource(docVideoRef.current, 1280, 195_000);
-    if (dataUrl) {
-      setDocumentByTarget(activeDocCameraTarget, dataUrl);
-      stopDocCamera();
-    }
-  };
-
   const handleDocFileUpload = (
     target: 'dob' | 'aadhaar' | 'admitCard' | 'passCertificate',
     e: React.ChangeEvent<HTMLInputElement>
@@ -506,7 +440,6 @@ export default function OnlineAdmission() {
     if (!file) return;
 
     setDocUploadError(null);
-    setDocCameraError(null);
 
     if (file.type === 'application/pdf') {
       if (file.size > 220 * 1024) {
@@ -1849,9 +1782,9 @@ export default function OnlineAdmission() {
                   />
                 </div>
               </div>
-              {(docUploadError || docCameraError) && (
+              {docUploadError && (
                 <p className="text-xs text-rose-600 font-medium">
-                  {docUploadError || docCameraError}
+                  {docUploadError}
                 </p>
               )}
             </div>
@@ -1885,72 +1818,22 @@ export default function OnlineAdmission() {
       )}
 
       {activeDocCameraTarget && (
-        <div
-          className="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-4"
-          onClick={stopDocCamera}
-        >
-          <div
-            className="bg-white rounded-2xl w-full max-w-md overflow-hidden shadow-xl border border-slate-200"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="px-4 py-3 bg-slate-900 text-white flex items-center justify-between gap-2">
-              <span className="text-sm font-bold">
-                {activeDocCameraTarget === 'dob'
-                  ? 'Capture Birth Proof (D.O.B Document)'
-                  : activeDocCameraTarget === 'admitCard'
-                    ? 'Capture Admit Card'
-                    : activeDocCameraTarget === 'passCertificate'
-                      ? 'Capture Pass Certificate'
-                      : 'Capture Aadhaar Document'}
-              </span>
-              <button
-                type="button"
-                onClick={stopDocCamera}
-                className="p-1.5 rounded-lg hover:bg-white/15 transition-colors cursor-pointer"
-                aria-label="Close camera"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <div className="p-4 space-y-3">
-              <div className="relative aspect-[4/3] w-full rounded-xl bg-slate-950 overflow-hidden">
-                <video
-                  ref={docVideoRef}
-                  autoPlay
-                  playsInline
-                  muted
-                  className={`w-full h-full object-cover ${
-                    docCameraFacingMode === 'user' ? 'scale-x-[-1]' : ''
-                  }`}
-                />
-                <button
-                  type="button"
-                  onClick={toggleDocCamera}
-                  className="absolute top-2.5 right-2.5 p-2 rounded-full bg-slate-900/75 text-white hover:bg-slate-900 transition-colors cursor-pointer"
-                  title="Switch Camera"
-                >
-                  <RefreshCcw className="w-4 h-4" />
-                </button>
-              </div>
-              <div className="flex items-center justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={stopDocCamera}
-                  className="px-4 py-2 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  onClick={captureDocCamera}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer"
-                >
-                  <Camera className="w-3.5 h-3.5" /> Capture Document
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
+        <SmartDocumentScanner
+          title={
+            activeDocCameraTarget === 'dob'
+              ? 'Scan Birth Proof (D.O.B Document)'
+              : activeDocCameraTarget === 'admitCard'
+                ? 'Scan Admit Card'
+                : activeDocCameraTarget === 'passCertificate'
+                  ? 'Scan Pass Certificate'
+                  : 'Scan Aadhaar Document'
+          }
+          onClose={stopDocCamera}
+          onCapture={(scannedDataUrl) => {
+            setDocumentByTarget(activeDocCameraTarget, scannedDataUrl);
+            stopDocCamera();
+          }}
+        />
       )}
 
       {previewDoc && (

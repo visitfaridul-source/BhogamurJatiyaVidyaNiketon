@@ -4,9 +4,10 @@ import { Search, Plus, Filter, MoreVertical, Edit, Trash2, Download, Upload, IdC
 import { QRCodeSVG } from 'qrcode.react';
 import * as XLSX from 'xlsx';
 import PhotoEditor from '../../components/PhotoEditor';
+import SmartDocumentScanner from '../../components/SmartDocumentScanner';
 import { useSchool } from '../../context/SchoolContext';
 import { useConfirm } from '../../context/ConfirmationContext';
-import { formatSerialRoll, optimizeDocumentSource, optimizeDocumentDataUrl } from '../../lib/utils';
+import { formatSerialRoll, optimizeDocumentDataUrl } from '../../lib/utils';
 
 const ensureDDMMYYYY = (dateVal: string | Date | undefined | null) => {
   if (!dateVal) return '-';
@@ -102,14 +103,11 @@ export default function Students() {
   const [activeDocCameraTarget, setActiveDocCameraTarget] = useState<
     'dob' | 'aadhaar' | 'admitCard' | 'passCertificate' | null
   >(null);
-  const [docCameraFacingMode, setDocCameraFacingMode] = useState<'environment' | 'user'>('environment');
   const [previewDoc, setPreviewDoc] = useState<{ title: string; url: string } | null>(null);
   const dobDocInputRef = useRef<HTMLInputElement>(null);
   const aadhaarDocInputRef = useRef<HTMLInputElement>(null);
   const admitCardInputRef = useRef<HTMLInputElement>(null);
   const passCertInputRef = useRef<HTMLInputElement>(null);
-  const docVideoRef = useRef<HTMLVideoElement>(null);
-  const docStreamRef = useRef<MediaStream | null>(null);
 
   useEffect(() => {
     setStudentModalClass(editingStudent?.class || '');
@@ -120,30 +118,9 @@ export default function Students() {
     setDocUploadNotice(null);
   }, [editingStudent, isAddStudentModalOpen]);
 
-  useEffect(() => {
-    if (activeDocCameraTarget && docVideoRef.current && docStreamRef.current) {
-      docVideoRef.current.srcObject = docStreamRef.current;
-    }
-  }, [activeDocCameraTarget, docCameraFacingMode]);
-
   const stopDocCamera = () => {
-    if (docStreamRef.current) {
-      docStreamRef.current.getTracks().forEach((track) => track.stop());
-      docStreamRef.current = null;
-    }
-    if (docVideoRef.current) {
-      docVideoRef.current.srcObject = null;
-    }
     setActiveDocCameraTarget(null);
   };
-
-  useEffect(() => {
-    return () => {
-      if (docStreamRef.current) {
-        docStreamRef.current.getTracks().forEach((track) => track.stop());
-      }
-    };
-  }, []);
 
   const setStudentDocByTarget = (
     target: 'dob' | 'aadhaar' | 'admitCard' | 'passCertificate',
@@ -155,45 +132,9 @@ export default function Students() {
     else setPassCertificateUrl(val);
   };
 
-  const openDocCamera = async (
-    target: 'dob' | 'aadhaar' | 'admitCard' | 'passCertificate',
-    mode: 'environment' | 'user' = docCameraFacingMode
-  ) => {
+  const openDocCamera = (target: 'dob' | 'aadhaar' | 'admitCard' | 'passCertificate') => {
     setDocUploadNotice(null);
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      setDocUploadNotice('Camera is not supported in this browser. Please browse a file instead.');
-      return;
-    }
-    try {
-      if (docStreamRef.current) {
-        docStreamRef.current.getTracks().forEach((t) => t.stop());
-      }
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: {
-          facingMode: mode,
-          width: { ideal: 1920 },
-          height: { ideal: 1440 },
-        },
-        audio: false,
-      });
-      docStreamRef.current = stream;
-      setActiveDocCameraTarget(target);
-      if (docVideoRef.current) {
-        docVideoRef.current.srcObject = stream;
-      }
-    } catch {
-      stopDocCamera();
-      setDocUploadNotice('Camera permission denied or unavailable.');
-    }
-  };
-
-  const captureDocFromCamera = () => {
-    if (!docVideoRef.current || !activeDocCameraTarget) return;
-    const dataUrl = optimizeDocumentSource(docVideoRef.current, 1280, 195_000);
-    if (dataUrl) {
-      setStudentDocByTarget(activeDocCameraTarget, dataUrl);
-      stopDocCamera();
-    }
+    setActiveDocCameraTarget(target);
   };
 
   const handleStudentDocFileSelect = (
@@ -1695,61 +1636,23 @@ export default function Students() {
         </div>
       , document.body)}
 
-      {activeDocCameraTarget && createPortal(
-        <div
-          className="fixed inset-0 z-[115] bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-4"
-          onClick={stopDocCamera}
-        >
-          <div
-            className="bg-white rounded-2xl w-full max-w-md overflow-hidden shadow-2xl border border-slate-200"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="px-4 py-3 bg-slate-900 text-white flex items-center justify-between gap-2">
-              <span className="text-sm font-bold">
-                {activeDocCameraTarget === 'dob'
-                  ? 'Capture Birth Proof (D.O.B)'
-                  : activeDocCameraTarget === 'admitCard'
-                    ? 'Capture Admit Card'
-                    : activeDocCameraTarget === 'passCertificate'
-                      ? 'Capture Pass Certificate'
-                      : 'Capture Aadhaar Document'}
-              </span>
-              <button type="button" onClick={stopDocCamera} className="p-1.5 rounded-lg hover:bg-white/15 cursor-pointer">
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <div className="p-4 space-y-3">
-              <div className="relative aspect-[4/3] w-full rounded-xl bg-slate-950 overflow-hidden">
-                <video
-                  ref={docVideoRef}
-                  autoPlay
-                  playsInline
-                  muted
-                  className={`w-full h-full object-cover ${docCameraFacingMode === 'user' ? 'scale-x-[-1]' : ''}`}
-                />
-                <button
-                  type="button"
-                  onClick={() => {
-                    const nextMode = docCameraFacingMode === 'environment' ? 'user' : 'environment';
-                    setDocCameraFacingMode(nextMode);
-                    openDocCamera(activeDocCameraTarget, nextMode);
-                  }}
-                  className="absolute top-2.5 right-2.5 p-2 rounded-full bg-slate-900/75 text-white hover:bg-slate-900 cursor-pointer"
-                  title="Switch Camera"
-                >
-                  <RefreshCcw className="w-4 h-4" />
-                </button>
-              </div>
-              <div className="flex justify-end gap-2">
-                <button type="button" onClick={stopDocCamera} className="px-4 py-2 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer">Cancel</button>
-                <button type="button" onClick={captureDocFromCamera} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer">
-                  <Camera className="w-3.5 h-3.5" /> Capture
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>,
-        document.body
+      {activeDocCameraTarget && (
+        <SmartDocumentScanner
+          title={
+            activeDocCameraTarget === 'dob'
+              ? 'Scan Birth Proof (D.O.B)'
+              : activeDocCameraTarget === 'admitCard'
+                ? 'Scan Admit Card'
+                : activeDocCameraTarget === 'passCertificate'
+                  ? 'Scan Pass Certificate'
+                  : 'Scan Aadhaar Document'
+          }
+          onClose={stopDocCamera}
+          onCapture={(scannedDataUrl) => {
+            setStudentDocByTarget(activeDocCameraTarget, scannedDataUrl);
+            stopDocCamera();
+          }}
+        />
       )}
 
       {previewDoc && createPortal(
