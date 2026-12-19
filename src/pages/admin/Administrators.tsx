@@ -505,14 +505,9 @@ export default function Administrators() {
               <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-cyan-500 via-indigo-500 to-violet-600 flex items-center justify-center text-white shadow-xs shrink-0">
                 <Building2 className="w-4 h-4" />
               </div>
-              <div className="min-w-0">
-                <h1 className="text-sm sm:text-base font-extrabold tracking-tight truncate leading-none">
-                  Administrators
-                </h1>
-                <p className="text-[10px] text-indigo-200/80 truncate mt-0.5 leading-none">
-                  Executive Leadership Council
-                </p>
-              </div>
+              <h1 className="text-sm sm:text-base font-extrabold tracking-tight truncate leading-none">
+                Administrators
+              </h1>
             </div>
 
             {/* Mobile-only compact action buttons */}
@@ -1037,7 +1032,7 @@ export default function Administrators() {
           </h3>
           <p className="text-xs text-slate-500 mt-0.5 max-w-sm mx-auto">
             {adminList.length === 0
-              ? 'Click "Add Admin" to register Principal, Vice Principal & school authorities.'
+              ? 'Click "Add Admin" to get started.'
               : 'Clear search or switch filters to view all administrators.'}
           </p>
           {adminList.length === 0 ? (
@@ -1078,14 +1073,9 @@ export default function Administrators() {
                 <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-cyan-500 via-indigo-500 to-violet-600 text-white flex items-center justify-center shadow-xs shrink-0">
                   <ShieldCheck className="w-4 h-4" />
                 </div>
-                <div className="min-w-0">
-                  <h3 className="text-sm font-extrabold truncate leading-tight">
-                    {editingAdmin ? 'Edit Administrator' : 'Add Administrator'}
-                  </h3>
-                  <p className="text-[10px] text-indigo-200/80 truncate">
-                    Principal, Vice Principal &amp; Authorized Authorities
-                  </p>
-                </div>
+                <h3 className="text-sm font-extrabold truncate leading-tight">
+                  {editingAdmin ? 'Edit Administrator' : 'Add Administrator'}
+                </h3>
               </div>
               <button
                 type="button"
