@@ -3,7 +3,7 @@ import { useSchool, StudentResult, SubjectMark } from '../../context/SchoolConte
 import { useAuth } from '../../context/AuthContext';
 import { useConfirm } from '../../context/ConfirmationContext';
 import { useWebsite } from '../../context/WebsiteContext';
-import { Search, Plus, Edit2, Trash2, CheckCircle2, XCircle, FileSpreadsheet, ChevronDown, Download, Award, BookOpen, Printer, Sparkles, TrendingUp, ExternalLink, Lock, Unlock, ShieldAlert, ListOrdered } from 'lucide-react';
+import { Search, Plus, Edit2, Trash2, CheckCircle2, XCircle, FileSpreadsheet, ChevronDown, Download, Award, BookOpen, Printer, Sparkles, TrendingUp, ExternalLink, Lock, Unlock, ShieldAlert, ListOrdered, RotateCcw, X } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn, formatSerialRoll, findMatchingStudent, resolveResultRoll } from '../../lib/utils';
 import html2pdf from 'html2pdf.js';
@@ -1275,93 +1275,170 @@ export default function ResultsManagement() {
     }
   };
 
+  const passCount = filteredResults.filter(r => r.status === 'Pass').length;
+  const failCount = filteredResults.length - passCount;
+  const avgPctDisplay = currentExamStats
+    ? currentExamStats.avgPct
+    : filteredResults.length > 0
+      ? (filteredResults.reduce((acc, r) => acc + (Number(r.percentage) || 0), 0) / filteredResults.length).toFixed(1)
+      : '0.0';
+  const passPctDisplay = currentExamStats
+    ? currentExamStats.passPct
+    : filteredResults.length > 0
+      ? Math.round((passCount / filteredResults.length) * 100)
+      : 0;
+  const hasActiveFilters = searchTerm.trim() !== '' || selectedExamFilter !== 'ALL';
+
+  const getExamBadgeStyle = (examName: string) => {
+    if (examName === 'Unit Test 1') return 'bg-sky-50/70 text-sky-800';
+    if (examName === 'Unit Test 2') return 'bg-violet-50/70 text-violet-800';
+    if (examName === 'Half Yearly Examination') return 'bg-amber-50/70 text-amber-800';
+    if (examName === 'Annual Examination') return 'bg-emerald-50/70 text-emerald-800';
+    return 'bg-slate-50 text-slate-700';
+  };
+
+  const getGradeStyle = (grade: string) => {
+    if (grade === 'A+' || grade === 'A') return 'bg-emerald-50/80 text-emerald-800';
+    if (grade === 'B+' || grade === 'B') return 'bg-sky-50/80 text-sky-800';
+    if (grade === 'C' || grade === 'D') return 'bg-amber-50/80 text-amber-800';
+    return 'bg-rose-50/80 text-rose-700';
+  };
+
   return (
-    <div className="space-y-3">
-      {/* Compact Top Action Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 bg-white border border-slate-200 rounded-xl px-4 py-2.5">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <button
-            onClick={() => window.open('/#/result', '_blank')}
-            className="flex items-center gap-1.5 bg-white hover:bg-slate-100 text-slate-700 px-2.5 py-1.5 rounded-lg transition-colors font-semibold text-xs border border-slate-200 whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <ExternalLink className="w-3.5 h-3.5" />
-            <span>Public Portal</span>
-          </button>
+    <div className="space-y-2">
+      {/* Band 1: Unified Dark Gradient Command Header + Inline KPIs + Vibrant Actions */}
+      <div className="rounded-xl bg-gradient-to-r from-slate-950 via-indigo-950 to-purple-950 shadow-md overflow-hidden border border-indigo-900/60">
+        <div className="h-[2px] w-full bg-gradient-to-r from-cyan-400 via-fuchsia-500 to-amber-400" />
+        <div className="px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+          {/* Title */}
+          <div className="flex items-center gap-2 shrink-0">
+            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-cyan-400 via-indigo-500 to-fuchsia-500 flex items-center justify-center shadow-sm shrink-0">
+              <Award className="w-4 h-4 text-white" />
+            </div>
+            <h1 className="text-sm font-black text-white tracking-tight leading-none whitespace-nowrap">
+              Results
+            </h1>
+          </div>
 
-          {user?.role === 'Super Admin' && (
-            <>
-              <button
-                onClick={() => setShowRestrictionModal(true)}
-                className="flex items-center gap-1.5 bg-rose-50 border border-rose-200 text-rose-700 hover:bg-rose-100 px-2.5 py-1.5 rounded-lg transition-colors font-semibold text-xs whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <Lock className="w-3.5 h-3.5" />
-                <span>Lock Classes</span>
-              </button>
-              <button
-                onClick={() => setShowBulkDownloadModal(true)}
-                className="flex items-center gap-1.5 bg-indigo-50 border border-indigo-200 text-indigo-700 hover:bg-indigo-100 px-2.5 py-1.5 rounded-lg transition-colors font-semibold text-xs whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <Download className="w-3.5 h-3.5" />
-                <span>Bulk PDF</span>
-              </button>
-            </>
-          )}
+          {/* Inline Clickable Colorized KPI Tiles */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setSelectedExamFilter('ALL')}
+              className={cn(
+                "px-2 py-1 rounded-lg border text-left transition-all cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-1.5",
+                selectedExamFilter === 'ALL'
+                  ? "bg-gradient-to-r from-indigo-500/40 to-cyan-500/35 border-cyan-400/70"
+                  : "bg-white/10 border-white/15 hover:bg-white/15"
+              )}
+            >
+              <span className="text-[10px] font-bold uppercase tracking-wider text-cyan-200">Total</span>
+              <span className="text-xs font-black text-white font-mono tabular-nums">{examCounts.ALL}</span>
+            </button>
+            <div className="px-2 py-1 rounded-lg bg-sky-500/20 border border-sky-400/40 whitespace-nowrap shrink-0 flex items-center gap-1.5">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-sky-200">Shown</span>
+              <span className="text-xs font-black text-white font-mono tabular-nums">{filteredResults.length}</span>
+            </div>
+            <div className="px-2 py-1 rounded-lg bg-emerald-500/20 border border-emerald-400/45 whitespace-nowrap shrink-0 flex items-center gap-1.5">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-200">Pass</span>
+              <span className="text-xs font-black text-emerald-100 font-mono tabular-nums">{passCount}</span>
+            </div>
+            <div className="px-2 py-1 rounded-lg bg-rose-500/20 border border-rose-400/45 whitespace-nowrap shrink-0 flex items-center gap-1.5">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-rose-200">Fail</span>
+              <span className="text-xs font-black text-rose-100 font-mono tabular-nums">{failCount}</span>
+            </div>
+            <div className="px-2 py-1 rounded-lg bg-amber-500/20 border border-amber-400/45 whitespace-nowrap shrink-0 flex items-center gap-1.5">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-amber-200">Avg</span>
+              <span className="text-xs font-black text-amber-100 font-mono tabular-nums">{avgPctDisplay}%</span>
+            </div>
+          </div>
 
-          {!isStudentOrParent && (
-            <>
-              <button
-                onClick={syncAllRollNumbersWithStudents}
-                className="flex items-center gap-1.5 bg-amber-50 text-amber-800 border border-amber-200 px-2.5 py-1.5 rounded-lg hover:bg-amber-100 transition-colors font-semibold text-xs whitespace-nowrap shrink-0 cursor-pointer"
-                title="Sync result records with student entry roll numbers (1, 2, 3... series)"
-              >
-                <ListOrdered className="w-3.5 h-3.5 text-amber-700" />
-                <span>Sync Rolls</span>
-              </button>
-              <button
-                onClick={() => setShowConsolidatedStudio(true)}
-                className="flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded-lg transition-colors font-semibold text-xs whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <Award className="w-3.5 h-3.5" />
-                <span>4-Exam Studio</span>
-              </button>
-              <button
-                onClick={() => setShowExportExcelModal(true)}
-                className="flex items-center gap-1.5 bg-emerald-50 text-emerald-800 border border-emerald-200 px-2.5 py-1.5 rounded-lg hover:bg-emerald-100 transition-colors font-semibold text-xs whitespace-nowrap shrink-0 cursor-pointer"
-                title="Export class-wise result sheet in Excel format (.xlsx)"
-              >
-                <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-700" />
-                <span>Export Excel</span>
-              </button>
-              <button
-                onClick={() => setShowBulkModal(true)}
-                className="flex items-center gap-1.5 bg-emerald-600 text-white px-3 py-1.5 rounded-lg hover:bg-emerald-700 transition-colors font-semibold text-xs whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <FileSpreadsheet className="w-3.5 h-3.5" />
-                <span>Bulk Import</span>
-              </button>
-              <button
-                onClick={() => handleOpenModal()}
-                className="flex items-center gap-1.5 bg-slate-900 text-white px-3 py-1.5 rounded-lg hover:bg-slate-800 transition-colors font-semibold text-xs whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>New Result</span>
-              </button>
-            </>
-          )}
+          {/* Vibrant Action Buttons */}
+          <div className="flex flex-wrap items-center gap-1">
+            <button
+              onClick={() => window.open('/#/result', '_blank')}
+              className="h-7 flex items-center gap-1 bg-white/10 hover:bg-white/20 text-cyan-100 px-2 rounded-lg transition-all font-bold text-[11px] border border-cyan-300/35 whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <ExternalLink className="w-3 h-3" />
+              <span>Portal</span>
+            </button>
+
+            {user?.role === 'Super Admin' && (
+              <>
+                <button
+                  onClick={() => setShowRestrictionModal(true)}
+                  className="h-7 flex items-center gap-1 bg-gradient-to-r from-rose-600 to-pink-600 hover:from-rose-500 hover:to-pink-500 text-white px-2 rounded-lg transition-all font-bold text-[11px] shadow-sm whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <Lock className="w-3 h-3" />
+                  <span>Lock</span>
+                </button>
+                <button
+                  onClick={() => setShowBulkDownloadModal(true)}
+                  className="h-7 flex items-center gap-1 bg-gradient-to-r from-violet-600 to-purple-600 hover:from-violet-500 hover:to-purple-500 text-white px-2 rounded-lg transition-all font-bold text-[11px] shadow-sm whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <Download className="w-3 h-3" />
+                  <span>Bulk PDF</span>
+                </button>
+              </>
+            )}
+
+            {!isStudentOrParent && (
+              <>
+                <button
+                  onClick={syncAllRollNumbersWithStudents}
+                  className="h-7 flex items-center gap-1 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-white px-2 rounded-lg transition-all font-bold text-[11px] shadow-sm whitespace-nowrap shrink-0 cursor-pointer"
+                  title="Sync result records with student entry roll numbers (1, 2, 3... series)"
+                >
+                  <ListOrdered className="w-3 h-3" />
+                  <span>Sync Rolls</span>
+                </button>
+                <button
+                  onClick={() => setShowConsolidatedStudio(true)}
+                  className="h-7 flex items-center gap-1 bg-gradient-to-r from-fuchsia-600 to-indigo-600 hover:from-fuchsia-500 hover:to-indigo-500 text-white px-2 rounded-lg transition-all font-bold text-[11px] shadow-sm whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <Award className="w-3 h-3" />
+                  <span>4-Exam</span>
+                </button>
+                <button
+                  onClick={() => setShowExportExcelModal(true)}
+                  className="h-7 flex items-center gap-1 bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-500 hover:to-emerald-500 text-white px-2 rounded-lg transition-all font-bold text-[11px] shadow-sm whitespace-nowrap shrink-0 cursor-pointer"
+                  title="Export class-wise result sheet in Excel format (.xlsx)"
+                >
+                  <FileSpreadsheet className="w-3 h-3" />
+                  <span>Excel</span>
+                </button>
+                <button
+                  onClick={() => setShowBulkModal(true)}
+                  className="h-7 flex items-center gap-1 bg-gradient-to-r from-emerald-600 to-green-600 hover:from-emerald-500 hover:to-green-500 text-white px-2 rounded-lg transition-all font-bold text-[11px] shadow-sm whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <FileSpreadsheet className="w-3 h-3" />
+                  <span>Import</span>
+                </button>
+                <button
+                  onClick={() => handleOpenModal()}
+                  className="h-7 flex items-center gap-1 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white px-2.5 rounded-lg transition-all font-bold text-[11px] shadow-sm whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add Result</span>
+                </button>
+              </>
+            )}
+          </div>
         </div>
       </div>
 
-      {/* Unified Economical Workspace Card: Exam Tabs + Filter Toolbar + Dense Grid */}
-      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden flex flex-col h-[calc(100vh-148px)]">
-        {/* Row 1: Exam Tabs & Inline Summary */}
-        <div className="px-3 py-2 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70">
-          <div className="flex items-center gap-1 overflow-x-auto scrollbar-none p-0.5 bg-slate-200/60 rounded-lg">
+      {/* Band 2 + Dense Excel-Style Results Workspace */}
+      <div className="bg-white rounded-xl border border-indigo-200/80 shadow-sm overflow-hidden flex flex-col h-[calc(100vh-132px)]">
+        {/* Single-Row Unified Colorized Toolbar */}
+        <div className="px-2 py-1.5 border-b border-indigo-200/80 flex flex-wrap items-center justify-between gap-1.5 bg-gradient-to-r from-slate-50 via-indigo-50/50 to-cyan-50/50 z-20">
+          {/* Exam Tabs */}
+          <div className="flex items-center gap-1 overflow-x-auto scrollbar-none">
             {[
-              { id: 'ALL', label: 'All Exams', badge: examCounts.ALL },
-              { id: 'Unit Test 1', label: 'Unit 1', badge: examCounts.ut1 },
-              { id: 'Unit Test 2', label: 'Unit 2', badge: examCounts.ut2 },
-              { id: 'Half Yearly Examination', label: 'Half Yearly', badge: examCounts.hy },
-              { id: 'Annual Examination', label: 'Annual', badge: examCounts.annual },
+              { id: 'ALL', label: 'All Exams', badge: examCounts.ALL, active: 'bg-gradient-to-r from-indigo-600 to-blue-600 text-white border-indigo-600', idle: 'bg-white text-indigo-700 border-indigo-200 hover:bg-indigo-50' },
+              { id: 'Unit Test 1', label: 'Unit 1', badge: examCounts.ut1, active: 'bg-gradient-to-r from-sky-600 to-cyan-600 text-white border-sky-600', idle: 'bg-white text-sky-700 border-sky-200 hover:bg-sky-50' },
+              { id: 'Unit Test 2', label: 'Unit 2', badge: examCounts.ut2, active: 'bg-gradient-to-r from-violet-600 to-purple-600 text-white border-violet-600', idle: 'bg-white text-violet-700 border-violet-200 hover:bg-violet-50' },
+              { id: 'Half Yearly Examination', label: 'Half Yearly', badge: examCounts.hy, active: 'bg-gradient-to-r from-amber-500 to-orange-500 text-white border-amber-500', idle: 'bg-white text-amber-800 border-amber-200 hover:bg-amber-50' },
+              { id: 'Annual Examination', label: 'Annual', badge: examCounts.annual, active: 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white border-emerald-600', idle: 'bg-white text-emerald-700 border-emerald-200 hover:bg-emerald-50' },
             ].map(tab => {
               const isActive = selectedExamFilter === tab.id;
               return (
@@ -1374,16 +1451,14 @@ export default function ResultsManagement() {
                     }
                   }}
                   className={cn(
-                    "flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0",
-                    isActive
-                      ? "bg-white text-slate-900 shadow-2xs"
-                      : "text-slate-600 hover:text-slate-900"
+                    "h-7 flex items-center gap-1.5 px-2.5 rounded-lg text-[11px] font-bold border transition-all cursor-pointer whitespace-nowrap shrink-0",
+                    isActive ? `${tab.active} shadow-sm` : tab.idle
                   )}
                 >
                   <span>{tab.label}</span>
                   <span className={cn(
-                    "text-[11px] font-mono tabular-nums",
-                    isActive ? "text-indigo-600 font-bold" : "text-slate-400"
+                    "text-[10px] font-mono tabular-nums",
+                    isActive ? "text-white/90" : "opacity-75"
                   )}>
                     {tab.badge}
                   </span>
@@ -1392,236 +1467,252 @@ export default function ResultsManagement() {
             })}
           </div>
 
-          {selectedExamFilter !== 'ALL' && currentExamStats && (
-            <div className="flex items-center gap-2 text-xs text-slate-600 tabular-nums px-1">
-              <span className="font-semibold text-slate-800">{selectedClassFilter || 'All'}</span>
-              <span aria-hidden="true">·</span>
-              <span>Evaluated: <strong className="text-slate-900">{currentExamStats.total}</strong></span>
-              <span aria-hidden="true">·</span>
-              <span>Avg: <strong className="text-indigo-700">{currentExamStats.avgPct}%</strong></span>
-              <span aria-hidden="true">·</span>
-              <span>Pass: <strong className="text-emerald-700">{currentExamStats.passPct}%</strong></span>
+          {/* Compact Search + Class Select + Reset + Quick Export */}
+          <div className="flex flex-wrap items-center gap-1.5 flex-1 sm:flex-initial justify-end">
+            <div className="relative w-full sm:w-52">
+              <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-indigo-400" />
+              <input
+                type="text"
+                placeholder="Search name, ID, roll..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="w-full h-7 pl-7 pr-6 bg-white border border-indigo-200 rounded-lg text-[11px] font-medium focus:outline-none focus:border-indigo-500 transition-colors"
+              />
+              {searchTerm && (
+                <button
+                  type="button"
+                  onClick={() => setSearchTerm('')}
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-rose-600 cursor-pointer"
+                  aria-label="Clear search"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              )}
             </div>
-          )}
-        </div>
-
-        {/* Row 2: Compact Search & Filter Bar */}
-        <div className="px-3 py-2 border-b border-slate-200 flex flex-col sm:flex-row gap-2 justify-between items-center bg-white z-20">
-          <div className="relative w-full sm:max-w-xs">
-            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-            <input
-              type="text"
-              placeholder="Search name, ID, roll or exam..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-8 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:outline-none focus:border-indigo-500 transition-colors"
-            />
-          </div>
-          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
             <select
               value={selectedClassFilter}
               onChange={(e) => {
                 setSelectedClassFilter(e.target.value);
                 setExportExcelClass(e.target.value);
               }}
-              className="px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:outline-none focus:border-indigo-500 transition-colors cursor-pointer font-semibold text-slate-700"
+              className="h-7 px-2 bg-white border border-indigo-200 rounded-lg text-[11px] focus:outline-none focus:border-indigo-500 transition-colors cursor-pointer font-bold text-indigo-800"
             >
               {uniqueClasses.map(className => (
                 <option key={className} value={className}>{className}</option>
               ))}
             </select>
-            <select
-              value={selectedExamFilter}
-              onChange={(e) => {
-                setSelectedExamFilter(e.target.value);
-                if (e.target.value !== 'ALL') {
-                  setExportExcelExam(e.target.value);
-                }
-              }}
-              className="px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:outline-none focus:border-indigo-500 transition-colors cursor-pointer font-semibold text-slate-700"
-            >
-              <option value="ALL">All Examinations</option>
-              <option value="Unit Test 1">Unit Test 1 (Unit 1)</option>
-              <option value="Unit Test 2">Unit Test 2 (Unit 2)</option>
-              <option value="Half Yearly Examination">Half Yearly Examination</option>
-              <option value="Annual Examination">Annual Examination (Annually)</option>
-            </select>
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchTerm('');
+                  setSelectedExamFilter('ALL');
+                }}
+                className="h-7 px-2 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-[11px] font-bold flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <RotateCcw className="w-3 h-3" />
+                <span>Reset</span>
+              </button>
+            )}
             <button
               onClick={() => {
                 const targetExam = selectedExamFilter !== 'ALL' ? selectedExamFilter : 'ALL';
                 handleExportClassExcel(selectedClassFilter, targetExam, 'ALL');
               }}
               disabled={isExportingExcel}
-              className="flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors shrink-0 whitespace-nowrap cursor-pointer"
+              className="h-7 flex items-center gap-1 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-50 text-white px-2.5 rounded-lg text-[11px] font-bold transition-all shrink-0 whitespace-nowrap cursor-pointer shadow-sm"
               title={`Quick export ${selectedClassFilter} ${selectedExamFilter !== 'ALL' ? selectedExamFilter : ''} result sheet to Excel`}
             >
-              <Download className="w-3.5 h-3.5" />
+              <Download className="w-3 h-3" />
               <span>Export {selectedClassFilter}</span>
             </button>
           </div>
         </div>
 
-        {/* High-Density Tabular Results List */}
+        {/* High-Density Excel/Word-Style Full-Grid Results Table */}
         <div className="overflow-auto flex-1">
-          <table className="w-full text-left text-xs text-slate-600 relative border-collapse">
-            <thead className="bg-slate-100 text-slate-700 font-bold border-b border-slate-200 sticky top-0 z-10">
+          <table className="w-full text-left text-[11px] text-slate-700 relative border-collapse border border-slate-300 [&_th]:border [&_th]:border-slate-300/60 [&_td]:border [&_td]:border-slate-300">
+            <thead className="bg-gradient-to-r from-indigo-900 via-blue-900 to-cyan-800 text-white font-bold sticky top-0 z-10 uppercase tracking-wider text-[10px]">
               <tr>
-                <th className="px-4 py-2.5 w-20">Roll</th>
-                <th className="px-4 py-2.5">Student</th>
-                <th className="px-4 py-2.5">Class</th>
-                <th className="px-4 py-2.5">Exam</th>
-                <th className="px-4 py-2.5 text-right">Score</th>
-                <th className="px-4 py-2.5 text-center">Grade</th>
-                <th className="px-4 py-2.5 text-center">Status</th>
-                <th className="px-4 py-2.5 text-right">Actions</th>
+                <th className="px-2 py-1.5 w-14 text-center">Roll</th>
+                <th className="px-2.5 py-1.5">Student</th>
+                <th className="px-2 py-1.5 w-24 text-center">Class</th>
+                <th className="px-2.5 py-1.5">Examination</th>
+                <th className="px-2.5 py-1.5 text-right w-28">Score</th>
+                <th className="px-2 py-1.5 text-center w-16">Grade</th>
+                <th className="px-2 py-1.5 text-center w-20">Status</th>
+                <th className="px-2 py-1.5 text-center w-24">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody>
               {filteredResults.map((result, idx) => {
                 const matchedStudent = findMatchingStudent(students, result.studentId, result.studentName, result.className);
                 const displayRoll = resolveResultRoll(matchedStudent, result);
                 return (
                 <tr key={result.id} className={cn(
-                  "transition-colors hover:bg-indigo-50/40",
-                  idx % 2 === 0 ? "bg-white" : "bg-slate-50/40"
+                  "transition-colors hover:bg-indigo-50/75",
+                  idx % 2 === 0 ? "bg-white" : "bg-slate-50/70"
                 )}>
-                  <td className="px-4 py-2 whitespace-nowrap font-mono font-bold text-slate-800 tabular-nums">
+                  <td className="px-2 py-1 text-center whitespace-nowrap font-mono font-bold text-indigo-800 bg-indigo-50/40 tabular-nums">
                     {displayRoll || '-'}
                   </td>
-                  <td className="px-4 py-2">
-                    <div className="font-semibold text-slate-900 leading-tight">{result.studentName}</div>
-                    <div className="text-[11px] font-mono text-slate-400 tabular-nums">{result.studentId}</div>
+                  <td className="px-2.5 py-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-slate-900 leading-tight truncate">{result.studentName}</span>
+                      <span className="text-[10px] font-mono text-slate-400 tabular-nums shrink-0">{result.studentId}</span>
+                    </div>
                   </td>
-                  <td className="px-4 py-2 whitespace-nowrap text-slate-700">{result.className}</td>
-                  <td className="px-4 py-2 whitespace-nowrap text-slate-600">{result.examName}</td>
-                  <td className="px-4 py-2 text-right whitespace-nowrap tabular-nums">
-                    <span className="font-bold text-slate-900 font-mono">{result.percentage}%</span>
-                    <span className="text-[11px] text-slate-400 ml-1.5">({result.totalMarks})</span>
+                  <td className="px-2 py-1 text-center whitespace-nowrap font-bold text-teal-800 bg-teal-50/35">
+                    {result.className}
                   </td>
-                  <td className="px-4 py-2 text-center font-bold text-indigo-700 font-mono">
+                  <td className={cn("px-2.5 py-1 whitespace-nowrap font-semibold", getExamBadgeStyle(result.examName))}>
+                    {result.examName}
+                  </td>
+                  <td className="px-2.5 py-1 text-right whitespace-nowrap tabular-nums">
+                    <span className="font-black text-slate-900 font-mono">{result.percentage}%</span>
+                    <span className="text-[10px] text-slate-500 ml-1">({result.totalMarks})</span>
+                  </td>
+                  <td className={cn("px-2 py-1 text-center font-black font-mono", getGradeStyle(result.grade))}>
                     {result.grade}
                   </td>
-                  <td className="px-4 py-2 text-center whitespace-nowrap">
+                  <td className={cn(
+                    "px-2 py-1 text-center whitespace-nowrap font-bold",
+                    result.status === 'Pass' ? "bg-emerald-50/80 text-emerald-700" : "bg-rose-50/80 text-rose-700"
+                  )}>
                     {result.status === 'Pass' ? (
-                      <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold">
-                        <CheckCircle2 className="w-3.5 h-3.5" /> Pass
+                      <span className="inline-flex items-center gap-1">
+                        <CheckCircle2 className="w-3 h-3" /> Pass
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1 text-rose-700 font-semibold">
-                        <XCircle className="w-3.5 h-3.5" /> Fail
+                      <span className="inline-flex items-center gap-1">
+                        <XCircle className="w-3 h-3" /> Fail
                       </span>
                     )}
                   </td>
-                  <td className="px-4 py-2 text-right whitespace-nowrap">
-                    <button
-                      onClick={() => {
-                        const printWindow = window.open('', '_blank');
-                        if (printWindow) {
-                          printWindow.document.write(`
-                            <html>
-                              <head>
-                                <title>Exam Result - ${result.studentName}</title>
-                              </head>
-                              <body>
-                                <div style="padding: 40px; font-family: sans-serif; max-width: 800px; margin: 0 auto;">
-                                  <h1 style="text-align: center; color: #1e293b; margin-bottom: 5px;">Student Exam Result</h1>
-                                  <h3 style="text-align: center; color: #475569; margin-top: 0; margin-bottom: 30px;">${result.examName}</h3>
-                                  
-                                  <table style="width: 100%; margin-bottom: 20px; border-collapse: collapse;">
-                                    <tr>
-                                      <td style="padding: 10px; border: 1px solid #cbd5e1; font-weight: bold; background: #f8fafc;">Student Name</td>
-                                      <td style="padding: 10px; border: 1px solid #cbd5e1;">${result.studentName}</td>
-                                      <td style="padding: 10px; border: 1px solid #cbd5e1; font-weight: bold; background: #f8fafc;">Admission No</td>
-                                      <td style="padding: 10px; border: 1px solid #cbd5e1;">${result.studentId}</td>
-                                    </tr>
-                                    <tr>
-                                      <td style="padding: 10px; border: 1px solid #cbd5e1; font-weight: bold; background: #f8fafc;">Class</td>
-                                      <td style="padding: 10px; border: 1px solid #cbd5e1;">${result.className}</td>
-                                      <td style="padding: 10px; border: 1px solid #cbd5e1; font-weight: bold; background: #f8fafc;">Roll No</td>
-                                      <td style="padding: 10px; border: 1px solid #cbd5e1;">${displayRoll}</td>
-                                    </tr>
-                                  </table>
-
-                                  <h4 style="margin-bottom: 10px; color: #1e293b;">Subject Marks</h4>
-                                  <table style="width: 100%; border-collapse: collapse; margin-bottom: 20px;">
-                                    <thead>
-                                      <tr style="background: #f1f5f9;">
-                                        <th style="padding: 10px; border: 1px solid #cbd5e1; text-align: left;">Subject</th>
-                                        <th style="padding: 10px; border: 1px solid #cbd5e1; text-align: center;">Max Marks</th>
-                                        <th style="padding: 10px; border: 1px solid #cbd5e1; text-align: center;">Obtained Marks</th>
+                  <td className="px-1.5 py-1 text-center whitespace-nowrap">
+                    <div className="inline-flex items-center gap-1">
+                      <button
+                        onClick={() => {
+                          const printWindow = window.open('', '_blank');
+                          if (printWindow) {
+                            printWindow.document.write(`
+                              <html>
+                                <head>
+                                  <title>Exam Result - ${result.studentName}</title>
+                                </head>
+                                <body>
+                                  <div style="padding: 40px; font-family: sans-serif; max-width: 800px; margin: 0 auto;">
+                                    <h1 style="text-align: center; color: #1e293b; margin-bottom: 5px;">Student Exam Result</h1>
+                                    <h3 style="text-align: center; color: #475569; margin-top: 0; margin-bottom: 30px;">${result.examName}</h3>
+                                    
+                                    <table style="width: 100%; margin-bottom: 20px; border-collapse: collapse;">
+                                      <tr>
+                                        <td style="padding: 10px; border: 1px solid #cbd5e1; font-weight: bold; background: #f8fafc;">Student Name</td>
+                                        <td style="padding: 10px; border: 1px solid #cbd5e1;">${result.studentName}</td>
+                                        <td style="padding: 10px; border: 1px solid #cbd5e1; font-weight: bold; background: #f8fafc;">Admission No</td>
+                                        <td style="padding: 10px; border: 1px solid #cbd5e1;">${result.studentId}</td>
                                       </tr>
-                                    </thead>
-                                    <tbody>
-                                      ${result.subjects.map((s: any) => `
-                                        <tr>
-                                          <td style="padding: 10px; border: 1px solid #cbd5e1;">${s.subject}</td>
-                                          <td style="padding: 10px; border: 1px solid #cbd5e1; text-align: center;">${s.maxMarks}</td>
-                                          <td style="padding: 10px; border: 1px solid #cbd5e1; text-align: center;">${s.obtainedMarks}</td>
-                                        </tr>
-                                      `).join('')}
-                                    </tbody>
-                                  </table>
+                                      <tr>
+                                        <td style="padding: 10px; border: 1px solid #cbd5e1; font-weight: bold; background: #f8fafc;">Class</td>
+                                        <td style="padding: 10px; border: 1px solid #cbd5e1;">${result.className}</td>
+                                        <td style="padding: 10px; border: 1px solid #cbd5e1; font-weight: bold; background: #f8fafc;">Roll No</td>
+                                        <td style="padding: 10px; border: 1px solid #cbd5e1;">${displayRoll}</td>
+                                      </tr>
+                                    </table>
 
-                                  <table style="width: 100%; border-collapse: collapse;">
-                                    <tr>
-                                      <td style="padding: 10px; border: 1px solid #cbd5e1; font-weight: bold; background: #f8fafc;">Total Marks</td>
-                                      <td style="padding: 10px; border: 1px solid #cbd5e1;">${result.totalMarks}</td>
-                                      <td style="padding: 10px; border: 1px solid #cbd5e1; font-weight: bold; background: #f8fafc;">Percentage</td>
-                                      <td style="padding: 10px; border: 1px solid #cbd5e1;">${result.percentage}%</td>
-                                    </tr>
-                                    <tr>
-                                      <td style="padding: 10px; border: 1px solid #cbd5e1; font-weight: bold; background: #f8fafc;">Grade</td>
-                                      <td style="padding: 10px; border: 1px solid #cbd5e1; color: ${result.status === 'Pass' ? '#16a34a' : '#dc2626'}">${result.grade}</td>
-                                      <td style="padding: 10px; border: 1px solid #cbd5e1; font-weight: bold; background: #f8fafc;">Status</td>
-                                      <td style="padding: 10px; border: 1px solid #cbd5e1; font-weight: bold; color: ${result.status === 'Pass' ? '#16a34a' : '#dc2626'}">${result.status}</td>
-                                    </tr>
-                                  </table>
-                                  ${result.remarks ? `<p style="margin-top: 20px; padding: 15px; background: #f8fafc; border-left: 4px solid #94a3b8;"><strong>Remarks:</strong> ${result.remarks}</p>` : ''}
-                                </div>
-                              </body>
-                            </html>
-                          `);
-                          printWindow.document.close();
-                          printWindow.focus();
-                          printWindow.print();
-                        }
-                      }}
-                      className="text-emerald-600 hover:text-emerald-800 p-1.5 rounded-md hover:bg-emerald-50 transition-colors cursor-pointer"
-                      title="Print / Download Result"
-                    >
-                      <Download className="w-3.5 h-3.5" />
-                    </button>
-                    {!isStudentOrParent && (
-                      <>
-                        <button
-                          onClick={() => handleOpenModal(result)}
-                          className="text-indigo-600 hover:text-indigo-800 p-1.5 rounded-md hover:bg-indigo-50 transition-colors cursor-pointer"
-                          title="Edit Result"
-                        >
-                          <Edit2 className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          onClick={() => handleDelete(result.id)}
-                          className="text-rose-600 hover:text-rose-800 p-1.5 rounded-md hover:bg-rose-50 transition-colors cursor-pointer"
-                          title="Delete Result"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </>
-                    )}
+                                    <h4 style="margin-bottom: 10px; color: #1e293b;">Subject Marks</h4>
+                                    <table style="width: 100%; border-collapse: collapse; margin-bottom: 20px;">
+                                      <thead>
+                                        <tr style="background: #f1f5f9;">
+                                          <th style="padding: 10px; border: 1px solid #cbd5e1; text-align: left;">Subject</th>
+                                          <th style="padding: 10px; border: 1px solid #cbd5e1; text-align: center;">Max Marks</th>
+                                          <th style="padding: 10px; border: 1px solid #cbd5e1; text-align: center;">Obtained Marks</th>
+                                        </tr>
+                                      </thead>
+                                      <tbody>
+                                        ${result.subjects.map((s: any) => `
+                                          <tr>
+                                            <td style="padding: 10px; border: 1px solid #cbd5e1;">${s.subject}</td>
+                                            <td style="padding: 10px; border: 1px solid #cbd5e1; text-align: center;">${s.maxMarks}</td>
+                                            <td style="padding: 10px; border: 1px solid #cbd5e1; text-align: center;">${s.obtainedMarks}</td>
+                                          </tr>
+                                        `).join('')}
+                                      </tbody>
+                                    </table>
+
+                                    <table style="width: 100%; border-collapse: collapse;">
+                                      <tr>
+                                        <td style="padding: 10px; border: 1px solid #cbd5e1; font-weight: bold; background: #f8fafc;">Total Marks</td>
+                                        <td style="padding: 10px; border: 1px solid #cbd5e1;">${result.totalMarks}</td>
+                                        <td style="padding: 10px; border: 1px solid #cbd5e1; font-weight: bold; background: #f8fafc;">Percentage</td>
+                                        <td style="padding: 10px; border: 1px solid #cbd5e1;">${result.percentage}%</td>
+                                      </tr>
+                                      <tr>
+                                        <td style="padding: 10px; border: 1px solid #cbd5e1; font-weight: bold; background: #f8fafc;">Grade</td>
+                                        <td style="padding: 10px; border: 1px solid #cbd5e1; color: ${result.status === 'Pass' ? '#16a34a' : '#dc2626'}">${result.grade}</td>
+                                        <td style="padding: 10px; border: 1px solid #cbd5e1; font-weight: bold; background: #f8fafc;">Status</td>
+                                        <td style="padding: 10px; border: 1px solid #cbd5e1; font-weight: bold; color: ${result.status === 'Pass' ? '#16a34a' : '#dc2626'}">${result.status}</td>
+                                      </tr>
+                                    </table>
+                                    ${result.remarks ? `<p style="margin-top: 20px; padding: 15px; background: #f8fafc; border-left: 4px solid #94a3b8;"><strong>Remarks:</strong> ${result.remarks}</p>` : ''}
+                                  </div>
+                                </body>
+                              </html>
+                            `);
+                            printWindow.document.close();
+                            printWindow.focus();
+                            printWindow.print();
+                          }
+                        }}
+                        className="w-6 h-6 inline-flex items-center justify-center bg-gradient-to-br from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white rounded-md transition-all cursor-pointer shadow-xs"
+                        title="Print / Download Result"
+                      >
+                        <Download className="w-3 h-3" />
+                      </button>
+                      {!isStudentOrParent && (
+                        <>
+                          <button
+                            onClick={() => handleOpenModal(result)}
+                            className="w-6 h-6 inline-flex items-center justify-center bg-gradient-to-br from-indigo-500 to-blue-600 hover:from-indigo-400 hover:to-blue-500 text-white rounded-md transition-all cursor-pointer shadow-xs"
+                            title="Edit Result"
+                          >
+                            <Edit2 className="w-3 h-3" />
+                          </button>
+                          <button
+                            onClick={() => handleDelete(result.id)}
+                            className="w-6 h-6 inline-flex items-center justify-center bg-gradient-to-br from-rose-500 to-pink-600 hover:from-rose-400 hover:to-pink-500 text-white rounded-md transition-all cursor-pointer shadow-xs"
+                            title="Delete Result"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </button>
+                        </>
+                      )}
+                    </div>
                   </td>
                 </tr>
                 );
               })}
               {filteredResults.length === 0 && (
                 <tr>
-                  <td colSpan={8} className="px-4 py-8 text-center text-slate-500">
-                    No results found
+                  <td colSpan={8} className="px-4 py-10 text-center text-slate-500 bg-slate-50/40 font-medium">
+                    No results found for the selected filter.
                   </td>
                 </tr>
               )}
             </tbody>
           </table>
+        </div>
+
+        {/* Compact Summary Footer */}
+        <div className="px-3 py-1.5 bg-gradient-to-r from-slate-50 via-indigo-50/40 to-cyan-50/40 border-t border-indigo-200/80 flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold text-slate-600 tabular-nums">
+          <span>
+            Showing <strong className="text-slate-900">{filteredResults.length}</strong> of <strong className="text-indigo-700">{examCounts.ALL}</strong> records
+            {selectedClassFilter ? ` · ${selectedClassFilter}` : ''}
+          </span>
+          <div className="flex items-center gap-3">
+            <span className="text-emerald-700">Pass Rate: <strong>{passPctDisplay}%</strong></span>
+            <span className="text-indigo-700">Average: <strong>{avgPctDisplay}%</strong></span>
+          </div>
         </div>
       </div>
 

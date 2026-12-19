@@ -11,7 +11,10 @@ import {
   PackageOpen,
   Briefcase,
   ShieldCheck,
-  GraduationCap
+  GraduationCap,
+  CreditCard,
+  RotateCcw,
+  X
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import * as htmlToImage from "html-to-image";
@@ -372,180 +375,205 @@ export default function IdCardGenerator() {
   return (
     <div className="space-y-6 animate-fade-in print:bg-white print:m-0 print:p-0">
       {/* --- Screen UI (Hidden during print) --- */}
-      <div className="print:hidden space-y-6">
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-          <div>
-            <h1 className="text-2xl font-bold text-slate-800 tracking-tight">
-              ID Card Studio
-            </h1>
-            <p className="text-slate-500 text-sm mt-1">
-              Design, generate and print premium student PVC cards.
-            </p>
+      <div className="print:hidden space-y-2">
+        {/* Band 1: Unified Dark Gradient Command Header + Workflow Tabs + Print Action */}
+        <div className="rounded-xl bg-gradient-to-r from-slate-950 via-indigo-950 to-purple-950 shadow-md overflow-hidden border border-indigo-900/60">
+          <div className="h-[2px] w-full bg-gradient-to-r from-cyan-400 via-fuchsia-500 to-amber-400" />
+          <div className="px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 shrink-0">
+              <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-cyan-400 via-blue-500 to-indigo-600 flex items-center justify-center shadow-sm shrink-0">
+                <CreditCard className="w-4 h-4 text-white" />
+              </div>
+              <h1 className="text-sm font-black text-white tracking-tight leading-none whitespace-nowrap">
+                ID Card Studio
+              </h1>
+            </div>
+
+            {/* Inline Colorized 3-Step Workflow Tabs */}
+            <div className="flex items-center gap-1 overflow-x-auto scrollbar-none">
+              <button
+                onClick={() => setActiveTab("select")}
+                className={cn(
+                  "h-7 px-2.5 rounded-lg text-[11px] font-bold border transition-all cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-1.5",
+                  activeTab === "select"
+                    ? "bg-gradient-to-r from-cyan-500 to-blue-600 text-white border-cyan-400/80 shadow-sm"
+                    : "bg-white/10 text-indigo-100 border-white/15 hover:bg-white/15"
+                )}
+              >
+                <Users className="w-3 h-3" />
+                <span>1. Select</span>
+              </button>
+              <button
+                disabled={selectedIds.size === 0}
+                onClick={() => setActiveTab("preview")}
+                className={cn(
+                  "h-7 px-2.5 rounded-lg text-[11px] font-bold border transition-all cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed",
+                  activeTab === "preview"
+                    ? "bg-gradient-to-r from-fuchsia-600 to-purple-600 text-white border-fuchsia-400/80 shadow-sm"
+                    : "bg-white/10 text-indigo-100 border-white/15 hover:bg-white/15"
+                )}
+              >
+                <Palette className="w-3 h-3" />
+                <span>2. Preview</span>
+              </button>
+              <button
+                disabled={selectedIds.size === 0}
+                onClick={() => setActiveTab("batch")}
+                className={cn(
+                  "h-7 px-2.5 rounded-lg text-[11px] font-bold border transition-all cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed",
+                  activeTab === "batch"
+                    ? "bg-gradient-to-r from-emerald-500 to-teal-600 text-white border-emerald-400/80 shadow-sm"
+                    : "bg-white/10 text-indigo-100 border-white/15 hover:bg-white/15"
+                )}
+              >
+                <PackageOpen className="w-3 h-3" />
+                <span>3. Batch</span>
+              </button>
+            </div>
+
+            {/* Selection Counter & Print Button */}
+            <div className="flex items-center gap-1.5 shrink-0">
+              <div className="px-2 py-1 rounded-lg bg-white/10 border border-white/15 whitespace-nowrap shrink-0 flex items-center gap-1.5">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-cyan-200">Selected</span>
+                <span className="text-xs font-black text-white font-mono tabular-nums">{selectedIds.size}</span>
+              </div>
+              {selectedIds.size > 0 && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedIds(new Set())}
+                    className="h-7 px-2 rounded-lg bg-rose-500/25 hover:bg-rose-500/40 border border-rose-400/50 text-rose-100 text-[11px] font-bold cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    Clear
+                  </button>
+                  <button
+                    onClick={handlePrintBatch}
+                    className="h-7 flex items-center gap-1 bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-white px-2.5 rounded-lg text-[11px] font-bold transition-all shadow-sm whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    <Printer className="w-3.5 h-3.5" />
+                    <span>Print ({selectedIds.size})</span>
+                  </button>
+                </>
+              )}
+            </div>
           </div>
-          {selectedIds.size > 0 && (
-            <div className="flex gap-3">
-              <button
-                onClick={handlePrintBatch}
-                className="flex items-center gap-2 bg-indigo-600 text-white px-4 py-2 rounded-xl text-sm font-semibold hover:bg-indigo-700 transition-colors shadow-sm shadow-indigo-600/20"
-              >
-                <Printer className="w-4 h-4" />
-                Print Selected ({selectedIds.size})
-              </button>
-            </div>
-          )}
         </div>
 
-        {/* Tab Navigation */}
-        <div className="flex gap-2 border-b border-slate-200">
-          <button
-            onClick={() => setActiveTab("select")}
-            className={cn(
-              "px-4 py-3 text-sm font-semibold border-b-2 transition-colors",
-              activeTab === "select"
-                ? "border-indigo-600 text-indigo-600"
-                : "border-transparent text-slate-500 hover:text-slate-800",
-            )}
-          >
-            1. Select Members
-          </button>
-          <button
-            disabled={selectedIds.size === 0}
-            onClick={() => setActiveTab("preview")}
-            className={cn(
-              "px-4 py-3 text-sm font-semibold border-b-2 transition-colors disabled:opacity-40 disabled:cursor-not-allowed",
-              activeTab === "preview"
-                ? "border-indigo-600 text-indigo-600"
-                : "border-transparent text-slate-500 hover:text-slate-800",
-            )}
-          >
-            2. Design & Preview
-          </button>
-          <button
-            disabled={selectedIds.size === 0}
-            onClick={() => setActiveTab("batch")}
-            className={cn(
-              "px-4 py-3 text-sm font-semibold border-b-2 transition-colors disabled:opacity-40 disabled:cursor-not-allowed",
-              activeTab === "batch"
-                ? "border-indigo-600 text-indigo-600"
-                : "border-transparent text-slate-500 hover:text-slate-800",
-            )}
-          >
-            3. Batch Output
-          </button>
-        </div>
-
-        {/* Tab Contents */}
+        {/* Tab 1: Select Members (Economical Colorized Toolbar + Excel-Style Table) */}
         {activeTab === "select" && (
-          <div className="bg-white rounded-[2rem] p-6 border border-slate-200 shadow-sm overflow-hidden">
-            <div className="flex flex-wrap gap-2 mb-6 p-1.5 bg-slate-100/90 rounded-2xl w-fit border border-slate-200/70 shadow-xs">
-              <button
-                type="button"
-                onClick={() => setTargetGroup("students")}
-                className={cn(
-                  "flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-bold rounded-xl transition-all cursor-pointer",
-                  targetGroup === "students"
-                    ? "bg-white shadow-sm text-indigo-700"
-                    : "text-slate-600 hover:text-slate-900",
-                )}
-              >
-                <Users className="w-4 h-4 text-indigo-500" />
-                <span>Students</span>
-                <span className="text-[10px] bg-slate-200/60 px-1.5 py-0.5 rounded-full font-mono font-bold">
-                  {contextStudents.length}
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setTargetGroup("teachers")}
-                className={cn(
-                  "flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-bold rounded-xl transition-all cursor-pointer",
-                  targetGroup === "teachers"
-                    ? "bg-white shadow-sm text-blue-700"
-                    : "text-slate-600 hover:text-slate-900",
-                )}
-              >
-                <GraduationCap className="w-4 h-4 text-blue-500" />
-                <span>Teachers</span>
-                <span className="text-[10px] bg-slate-200/60 px-1.5 py-0.5 rounded-full font-mono font-bold">
-                  {contextTeachers.length}
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setTargetGroup("other-staff")}
-                className={cn(
-                  "flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-bold rounded-xl transition-all cursor-pointer",
-                  targetGroup === "other-staff" || targetGroup === "staff"
-                    ? "bg-white shadow-sm text-amber-700"
-                    : "text-slate-600 hover:text-slate-900",
-                )}
-              >
-                <Briefcase className="w-4 h-4 text-amber-500" />
-                <span>Other Staff</span>
-                <span className="text-[10px] bg-slate-200/60 px-1.5 py-0.5 rounded-full font-mono font-bold">
-                  {otherStaffList.length}
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setTargetGroup("administrators")}
-                className={cn(
-                  "flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-bold rounded-xl transition-all cursor-pointer",
-                  targetGroup === "administrators"
-                    ? "bg-white shadow-sm text-purple-700"
-                    : "text-slate-600 hover:text-slate-900",
-                )}
-              >
-                <ShieldCheck className="w-4 h-4 text-purple-500" />
-                <span>Administrator</span>
-                <span className="text-[10px] bg-slate-200/60 px-1.5 py-0.5 rounded-full font-mono font-bold">
-                  {adminList.length}
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setTargetGroup("all-staff")}
-                className={cn(
-                  "flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-bold rounded-xl transition-all cursor-pointer",
-                  targetGroup === "all-staff"
-                    ? "bg-white shadow-sm text-emerald-700"
-                    : "text-slate-600 hover:text-slate-900",
-                )}
-              >
-                <Users className="w-4 h-4 text-emerald-500" />
-                <span>All Staff ({contextTeachers.length + otherStaffList.length + adminList.length})</span>
-              </button>
-            </div>
-
-            <div className="flex flex-col sm:flex-row gap-4 mb-6">
-              <div className="relative flex-1">
-                <Search className="w-5 h-5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                <input
-                  type="text"
-                  placeholder={
-                    targetGroup === "students" 
-                      ? "Search students by name, roll, class..." 
-                      : targetGroup === "teachers" 
-                      ? "Search teachers by name or subject..."
-                      : targetGroup === "other-staff" || targetGroup === "staff"
-                      ? "Search other staff by name, designation, department..."
-                      : targetGroup === "administrators"
-                      ? "Search administrators by name, designation..."
-                      : "Search all staff by name, designation, department..."
-                  }
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all text-sm font-medium"
-                />
+          <div className="bg-white rounded-xl border border-indigo-200/80 shadow-sm overflow-hidden flex flex-col h-[calc(100vh-132px)]">
+            {/* Band 2: Single-Row Unified Colorized Toolbar */}
+            <div className="px-2 py-1.5 border-b border-indigo-200/80 flex flex-wrap items-center justify-between gap-1.5 bg-gradient-to-r from-slate-50 via-indigo-50/50 to-cyan-50/50">
+              {/* Target Groups */}
+              <div className="flex items-center gap-1 overflow-x-auto scrollbar-none">
+                <button
+                  type="button"
+                  onClick={() => setTargetGroup("students")}
+                  className={cn(
+                    "h-7 flex items-center gap-1 px-2 text-[11px] font-bold rounded-lg border transition-all cursor-pointer whitespace-nowrap shrink-0",
+                    targetGroup === "students"
+                      ? "bg-gradient-to-r from-indigo-600 to-blue-600 text-white border-indigo-600 shadow-sm"
+                      : "bg-white text-indigo-700 border-indigo-200 hover:bg-indigo-50"
+                  )}
+                >
+                  <Users className="w-3 h-3" />
+                  <span>Students</span>
+                  <span className="text-[10px] font-mono tabular-nums opacity-85">{contextStudents.length}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTargetGroup("teachers")}
+                  className={cn(
+                    "h-7 flex items-center gap-1 px-2 text-[11px] font-bold rounded-lg border transition-all cursor-pointer whitespace-nowrap shrink-0",
+                    targetGroup === "teachers"
+                      ? "bg-gradient-to-r from-sky-600 to-blue-600 text-white border-sky-600 shadow-sm"
+                      : "bg-white text-sky-700 border-sky-200 hover:bg-sky-50"
+                  )}
+                >
+                  <GraduationCap className="w-3 h-3" />
+                  <span>Teachers</span>
+                  <span className="text-[10px] font-mono tabular-nums opacity-85">{contextTeachers.length}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTargetGroup("other-staff")}
+                  className={cn(
+                    "h-7 flex items-center gap-1 px-2 text-[11px] font-bold rounded-lg border transition-all cursor-pointer whitespace-nowrap shrink-0",
+                    targetGroup === "other-staff" || targetGroup === "staff"
+                      ? "bg-gradient-to-r from-amber-500 to-orange-500 text-white border-amber-500 shadow-sm"
+                      : "bg-white text-amber-800 border-amber-200 hover:bg-amber-50"
+                  )}
+                >
+                  <Briefcase className="w-3 h-3" />
+                  <span>Other Staff</span>
+                  <span className="text-[10px] font-mono tabular-nums opacity-85">{otherStaffList.length}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTargetGroup("administrators")}
+                  className={cn(
+                    "h-7 flex items-center gap-1 px-2 text-[11px] font-bold rounded-lg border transition-all cursor-pointer whitespace-nowrap shrink-0",
+                    targetGroup === "administrators"
+                      ? "bg-gradient-to-r from-purple-600 to-fuchsia-600 text-white border-purple-600 shadow-sm"
+                      : "bg-white text-purple-700 border-purple-200 hover:bg-purple-50"
+                  )}
+                >
+                  <ShieldCheck className="w-3 h-3" />
+                  <span>Admin</span>
+                  <span className="text-[10px] font-mono tabular-nums opacity-85">{adminList.length}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTargetGroup("all-staff")}
+                  className={cn(
+                    "h-7 flex items-center gap-1 px-2 text-[11px] font-bold rounded-lg border transition-all cursor-pointer whitespace-nowrap shrink-0",
+                    targetGroup === "all-staff"
+                      ? "bg-gradient-to-r from-emerald-600 to-teal-600 text-white border-emerald-600 shadow-sm"
+                      : "bg-white text-emerald-700 border-emerald-200 hover:bg-emerald-50"
+                  )}
+                >
+                  <Users className="w-3 h-3" />
+                  <span>All Staff</span>
+                  <span className="text-[10px] font-mono tabular-nums opacity-85">
+                    {contextTeachers.length + otherStaffList.length + adminList.length}
+                  </span>
+                </button>
               </div>
 
-              {targetGroup === "students" && (
-                <div className="flex items-center gap-2">
-                  <Filter className="w-5 h-5 text-slate-400" />
+              {/* Search & Group Filter */}
+              <div className="flex flex-wrap items-center gap-1.5 flex-1 sm:flex-initial justify-end">
+                <div className="relative w-full sm:w-52">
+                  <Search className="w-3.5 h-3.5 absolute left-2 top-1/2 -translate-y-1/2 text-indigo-400" />
+                  <input
+                    type="text"
+                    placeholder={
+                      targetGroup === "students"
+                        ? "Search name, roll, class..."
+                        : targetGroup === "teachers"
+                        ? "Search name or subject..."
+                        : "Search name, role, dept..."
+                    }
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    className="w-full h-7 pl-7 pr-6 bg-white border border-indigo-200 rounded-lg focus:border-indigo-500 outline-none transition-colors text-[11px] font-medium"
+                  />
+                  {searchTerm && (
+                    <button
+                      type="button"
+                      onClick={() => setSearchTerm("")}
+                      className="absolute right-1.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-rose-600 cursor-pointer"
+                      aria-label="Clear search"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  )}
+                </div>
+
+                {targetGroup === "students" && (
                   <select
                     value={classFilter}
                     onChange={(e) => setClassFilter(e.target.value)}
-                    className="bg-white border border-slate-200 rounded-xl px-4 py-2.5 text-sm font-semibold focus:ring-2 focus:ring-indigo-500/20 outline-none"
+                    className="h-7 bg-white border border-indigo-200 rounded-lg px-2 text-[11px] font-bold text-indigo-800 focus:border-indigo-500 outline-none cursor-pointer"
                   >
                     <option value="">All Classes</option>
                     {classes.map((c) => (
@@ -554,43 +582,56 @@ export default function IdCardGenerator() {
                       </option>
                     ))}
                   </select>
-                </div>
-              )}
+                )}
 
-              {(targetGroup === "other-staff" || targetGroup === "staff") && (
-                <div className="flex items-center gap-2">
-                  <Filter className="w-5 h-5 text-slate-400" />
+                {(targetGroup === "other-staff" || targetGroup === "staff") && (
                   <select
                     value={roleOrDeptFilter}
                     onChange={(e) => setRoleOrDeptFilter(e.target.value)}
-                    className="bg-white border border-slate-200 rounded-xl px-4 py-2.5 text-sm font-semibold focus:ring-2 focus:ring-amber-500/20 outline-none"
+                    className="h-7 bg-white border border-amber-200 rounded-lg px-2 text-[11px] font-bold text-amber-800 focus:border-amber-500 outline-none cursor-pointer"
                   >
-                    <option value="All">All Departments & Roles</option>
+                    <option value="All">All Depts &amp; Roles</option>
                     <option value="Security">Security</option>
-                    <option value="Accounts & Finance">Accounts & Finance</option>
+                    <option value="Accounts & Finance">Accounts &amp; Finance</option>
                     <option value="Admin Office">Admin Office</option>
                     <option value="Facilities">Facilities</option>
-                    <option value="IT & Maintenance">IT & Maintenance</option>
+                    <option value="IT & Maintenance">IT &amp; Maintenance</option>
                     <option value="Security Guard">Security Guard</option>
                     <option value="Accountant">Accountant</option>
                     <option value="Head Clerk">Head Clerk</option>
                     <option value="Receptionist">Receptionist</option>
                     <option value="Caretaker">Caretaker</option>
                     <option value="Sweeper / Cleaning Staff">Sweeper / Cleaning</option>
-                    <option value="Lab & IT Technician">Lab & IT Technician</option>
+                    <option value="Lab & IT Technician">Lab &amp; IT Technician</option>
                   </select>
-                </div>
-              )}
+                )}
+
+                {(searchTerm || (targetGroup === "students" && classFilter !== "") || ((targetGroup === "other-staff" || targetGroup === "staff") && roleOrDeptFilter !== "All")) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearchTerm("");
+                      if (targetGroup === "students") setClassFilter("");
+                      if (targetGroup === "other-staff" || targetGroup === "staff") setRoleOrDeptFilter("All");
+                    }}
+                    className="h-7 px-2 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-[11px] font-bold flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    <RotateCcw className="w-3 h-3" />
+                    <span>Reset</span>
+                  </button>
+                )}
+              </div>
             </div>
 
-            <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="bg-slate-50/80 border-b border-slate-100">
-                    <th className="py-3 px-4 w-12 text-center">
+            {/* Excel-Style Full-Grid Member Table */}
+            <div className="overflow-auto flex-1">
+              <table className="w-full text-left text-[11px] border-collapse border border-slate-300 [&_th]:border [&_th]:border-slate-300/60 [&_td]:border [&_td]:border-slate-300">
+                <thead className="bg-gradient-to-r from-indigo-900 via-blue-900 to-cyan-800 text-white sticky top-0 z-10">
+                  <tr>
+                    <th className="py-1.5 px-2 w-10 text-center">
                       <input
                         type="checkbox"
-                        className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500/20"
+                        className="rounded border-white/40 text-cyan-500 focus:ring-0 cursor-pointer"
                         checked={
                           allFilteredMembers.length > 0 &&
                           allFilteredMembers.every((s) => selectedIds.has(s.id))
@@ -598,294 +639,331 @@ export default function IdCardGenerator() {
                         onChange={handleSelectAll}
                       />
                     </th>
-                    <th className="py-3 px-4 text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                      Name
+                    <th className="py-1.5 px-2.5 text-[10px] font-bold uppercase tracking-wider">
+                      Member
                     </th>
-                    <th className="py-3 px-4 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                    <th className="py-1.5 px-2.5 text-[10px] font-bold uppercase tracking-wider w-32">
                       ID Number
                     </th>
                     {targetGroup === "students" && (
-                      <th className="py-3 px-4 text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                        Class/Sec
+                      <th className="py-1.5 px-2.5 text-[10px] font-bold uppercase tracking-wider w-32">
+                        Class / Sec
                       </th>
                     )}
                     {targetGroup === "teachers" && (
-                      <th className="py-3 px-4 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                      <th className="py-1.5 px-2.5 text-[10px] font-bold uppercase tracking-wider">
                         Subject
                       </th>
                     )}
                     {(targetGroup === "other-staff" || targetGroup === "staff" || targetGroup === "administrators") && (
-                      <th className="py-3 px-4 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                      <th className="py-1.5 px-2.5 text-[10px] font-bold uppercase tracking-wider">
                         Designation
                       </th>
                     )}
                     {targetGroup === "all-staff" && (
-                      <th className="py-3 px-4 text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                        Staff Category & Designation
+                      <th className="py-1.5 px-2.5 text-[10px] font-bold uppercase tracking-wider">
+                        Category &amp; Designation
                       </th>
                     )}
-                    <th className="py-3 px-4 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                    <th className="py-1.5 px-2 text-[10px] font-bold uppercase tracking-wider text-center w-24">
                       Status
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody>
                   {allFilteredMembers.length === 0 ? (
                     <tr>
                       <td
                         colSpan={5}
-                        className="py-8 text-center text-slate-500"
+                        className="py-10 text-center text-slate-500 bg-slate-50/40 font-medium"
                       >
                         No members found matching your criteria.
                       </td>
                     </tr>
                   ) : (
-                    allFilteredMembers.map((member) => (
-                      <tr
-                        key={member.id}
-                        className={cn(
-                          "hover:bg-slate-50/50 transition-colors",
-                          selectedIds.has(member.id) ? "bg-indigo-50/30" : "",
-                        )}
-                      >
-                        <td className="py-3 px-4 text-center">
-                          <input
-                            type="checkbox"
-                            className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500/20"
-                            checked={selectedIds.has(member.id)}
-                            onChange={() => handleSelectOne(member.id)}
-                          />
-                        </td>
-                        <td className="py-3 px-4">
-                          <div className="flex items-center gap-3">
-                            <img
-                              src={
-                                member.photoUrl ||
-                                member.photo ||
-                                `https://api.dicebear.com/7.x/avataaars/svg?seed=${member.name}`
-                              }
-                              alt={member.name}
-                              className="w-8 h-8 rounded-full border border-slate-200 object-cover"
+                    allFilteredMembers.map((member, idx) => {
+                      const isSelected = selectedIds.has(member.id);
+                      const isActive = member.status === "Active" || !member.status;
+                      return (
+                        <tr
+                          key={member.id}
+                          onClick={() => handleSelectOne(member.id)}
+                          className={cn(
+                            "transition-colors cursor-pointer",
+                            isSelected
+                              ? "bg-indigo-100/65 hover:bg-indigo-100/90"
+                              : idx % 2 === 0
+                                ? "bg-white hover:bg-indigo-50/60"
+                                : "bg-slate-50/70 hover:bg-indigo-50/60"
+                          )}
+                        >
+                          <td className="py-1 px-2 text-center" onClick={(e) => e.stopPropagation()}>
+                            <input
+                              type="checkbox"
+                              className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500/20 cursor-pointer"
+                              checked={isSelected}
+                              onChange={() => handleSelectOne(member.id)}
                             />
-                            <span className="font-semibold text-sm text-slate-700">
-                              {member.name}
-                            </span>
-                          </div>
-                        </td>
-                        <td className="py-3 px-4 text-sm text-slate-600 font-mono font-bold">
-                          {member.id}
-                        </td>
-                        {targetGroup === "students" && (
-                          <td className="py-3 px-4 text-sm text-slate-600">
-                            {member.class} - {member.section}
                           </td>
-                        )}
-                        {targetGroup === "teachers" && (
-                          <td className="py-3 px-4 text-sm text-slate-700 font-semibold">
-                            {member.subject}
-                          </td>
-                        )}
-                        {(targetGroup === "other-staff" || targetGroup === "staff" || targetGroup === "administrators") && (
-                          <td className="py-3 px-4 text-sm text-slate-800 font-bold">
-                            {member.designation || member.role}
-                          </td>
-                        )}
-                        {targetGroup === "all-staff" && (
-                          <td className="py-3 px-4 text-sm">
+                          <td className="py-1 px-2.5">
                             <div className="flex items-center gap-2">
-                              <span className={cn(
-                                "text-[10px] font-black uppercase px-2 py-0.5 rounded-md shrink-0",
-                                member.type === "teacher" 
-                                  ? "bg-blue-100 text-blue-800" 
-                                  : member.type === "administrator" 
-                                  ? "bg-purple-100 text-purple-800" 
-                                  : "bg-amber-100 text-amber-800"
-                              )}>
-                                {member.type === "teacher" ? "Teacher" : member.type === "administrator" ? "Admin" : "Other Staff"}
-                              </span>
-                              <span className="font-bold text-slate-800">
-                                {member.designation || member.subject || member.role}
+                              <img
+                                src={
+                                  member.photoUrl ||
+                                  member.photo ||
+                                  `https://api.dicebear.com/7.x/avataaars/svg?seed=${member.name}`
+                                }
+                                alt={member.name}
+                                referrerPolicy="no-referrer"
+                                className="w-6 h-6 rounded-md border border-slate-300 object-cover shrink-0"
+                              />
+                              <span className="font-bold text-slate-900 truncate">
+                                {member.name}
                               </span>
                             </div>
                           </td>
-                        )}
-
-                        <td className="py-3 px-4">
-                          <span
+                          <td className="py-1 px-2.5 text-indigo-800 font-mono font-bold tabular-nums bg-indigo-50/35">
+                            {member.id}
+                          </td>
+                          {targetGroup === "students" && (
+                            <td className="py-1 px-2.5 font-semibold text-teal-800 bg-teal-50/35 whitespace-nowrap">
+                              {member.class}{member.section ? ` - ${member.section}` : ''}
+                            </td>
+                          )}
+                          {targetGroup === "teachers" && (
+                            <td className="py-1 px-2.5 text-blue-800 font-semibold bg-blue-50/35">
+                              {member.subject || '-'}
+                            </td>
+                          )}
+                          {(targetGroup === "other-staff" || targetGroup === "staff" || targetGroup === "administrators") && (
+                            <td className="py-1 px-2.5 text-slate-800 font-semibold">
+                              {member.designation || member.role || '-'}
+                            </td>
+                          )}
+                          {targetGroup === "all-staff" && (
+                            <td className="py-1 px-2.5">
+                              <div className="flex items-center gap-2">
+                                <span
+                                  className={cn(
+                                    "text-[10px] font-black uppercase px-1.5 py-0.5 rounded shrink-0",
+                                    member.type === "teacher"
+                                      ? "bg-blue-100 text-blue-800"
+                                      : member.type === "administrator"
+                                        ? "bg-purple-100 text-purple-800"
+                                        : "bg-amber-100 text-amber-800"
+                                  )}
+                                >
+                                  {member.type === "teacher" ? "Teacher" : member.type === "administrator" ? "Admin" : "Other Staff"}
+                                </span>
+                                <span className="font-semibold text-slate-800 truncate">
+                                  {member.designation || member.subject || member.role}
+                                </span>
+                              </div>
+                            </td>
+                          )}
+                          <td
                             className={cn(
-                              "px-2.5 py-1 text-xs font-semibold rounded-md",
-                              member.status === "Active" || !member.status
-                                ? "bg-emerald-100 text-emerald-700"
-                                : "bg-rose-100 text-rose-700",
+                              "py-1 px-2 text-center font-bold whitespace-nowrap",
+                              isActive
+                                ? "bg-emerald-50/85 text-emerald-700"
+                                : "bg-rose-50/85 text-rose-700"
                             )}
                           >
                             {member.status || "Active"}
-                          </span>
-                        </td>
-                      </tr>
-                    ))
+                          </td>
+                        </tr>
+                      );
+                    })
                   )}
                 </tbody>
               </table>
             </div>
 
-            <div className="mt-4 flex justify-between items-center text-sm text-slate-500">
-              <p>Showing {allFilteredMembers.length} members</p>
-              <p className="font-semibold text-indigo-600">
-                {selectedIds.size} selected for printing
-              </p>
+            {/* Compact Summary Footer */}
+            <div className="px-3 py-1.5 bg-gradient-to-r from-slate-50 via-indigo-50/40 to-cyan-50/40 border-t border-indigo-200/80 flex flex-wrap justify-between items-center gap-2 text-[11px] font-semibold text-slate-600 tabular-nums">
+              <span>Showing <strong className="text-slate-900">{allFilteredMembers.length}</strong> members</span>
+              <div className="flex items-center gap-2">
+                <span className="text-indigo-700">
+                  <strong>{selectedIds.size}</strong> selected for printing
+                </span>
+                {selectedIds.size > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("preview")}
+                    className="h-6 px-2.5 rounded-md bg-gradient-to-r from-fuchsia-600 to-purple-600 hover:from-fuchsia-500 hover:to-purple-500 text-white text-[10px] font-bold cursor-pointer whitespace-nowrap"
+                  >
+                    Next: Preview
+                  </button>
+                )}
+              </div>
             </div>
           </div>
         )}
 
+        {/* Tab 2: Design & Preview */}
         {activeTab === "preview" && selectedStudents.length > 0 && (
-          <div className="grid lg:grid-cols-4 gap-6">
-            {/* Sidebar Controls */}
-            <div className="lg:col-span-1 space-y-6">
-              <div className="bg-white rounded-3xl p-5 border border-slate-200 shadow-sm overflow-hidden">
-                <h3 className="font-bold text-slate-800 mb-4 flex items-center gap-2">
-                  <Palette className="w-4 h-4 text-indigo-600" /> Select Theme
-                </h3>
-                <div className="space-y-3">
+          <div className="grid lg:grid-cols-12 gap-3">
+            {/* Compact Sidebar Controls */}
+            <div className="lg:col-span-3 space-y-2.5">
+              <div className="bg-white rounded-xl border border-indigo-200/80 shadow-sm overflow-hidden">
+                <div className="px-3 py-2 bg-gradient-to-r from-indigo-900 via-blue-900 to-cyan-800 text-white flex items-center gap-1.5">
+                  <Palette className="w-3.5 h-3.5 text-cyan-300" />
+                  <h3 className="font-bold text-xs uppercase tracking-wider">Card Theme</h3>
+                </div>
+                <div className="p-2.5 grid grid-cols-2 lg:grid-cols-1 gap-1.5">
                   {templates.map((t) => (
                     <button
                       key={t.id}
                       onClick={() => setTheme(t.id)}
                       className={cn(
-                        "w-full flex items-center gap-3 p-3 rounded-xl border text-sm font-semibold transition-all",
+                        "w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg border text-xs font-bold transition-all cursor-pointer",
                         theme === t.id
-                          ? "border-indigo-600 bg-indigo-50 text-indigo-900 shadow-sm"
-                          : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50",
+                          ? "border-indigo-500 bg-gradient-to-r from-indigo-50 to-cyan-50 text-indigo-900 shadow-xs"
+                          : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
                       )}
                     >
-                      <div
-                        className={cn(
-                          "w-5 h-5 rounded-full shadow-inner",
-                          t.color,
-                        )}
-                      ></div>
-                      {t.name}
+                      <div className={cn("w-4 h-4 rounded-md shadow-inner shrink-0", t.color)} />
+                      <span className="truncate">{t.name}</span>
+                      {theme === t.id && <CheckCircle2 className="w-3.5 h-3.5 text-indigo-600 ml-auto shrink-0" />}
                     </button>
                   ))}
                 </div>
               </div>
 
-              <div className="bg-white rounded-3xl p-5 border border-slate-200 shadow-sm overflow-hidden">
-                <h3 className="font-bold text-slate-800 mb-4 flex items-center gap-2">
-                  <LayoutGrid className="w-4 h-4 text-indigo-600" /> Face
-                  Preview
-                </h3>
-                <div className="flex bg-slate-100 p-1 rounded-xl">
-                  <button
-                    onClick={() => setPreviewSide("front")}
-                    className={cn(
-                      "flex-1 py-1.5 text-sm font-semibold rounded-lg transition-colors",
-                      previewSide === "front"
-                        ? "bg-white shadow-sm text-slate-800"
-                        : "text-slate-500",
-                    )}
-                  >
-                    Front
-                  </button>
-                  <button
-                    onClick={() => setPreviewSide("back")}
-                    className={cn(
-                      "flex-1 py-1.5 text-sm font-semibold rounded-lg transition-colors",
-                      previewSide === "back"
-                        ? "bg-white shadow-sm text-slate-800"
-                        : "text-slate-500",
-                    )}
-                  >
-                    Back
-                  </button>
+              <div className="bg-white rounded-xl border border-indigo-200/80 shadow-sm overflow-hidden">
+                <div className="px-3 py-2 bg-gradient-to-r from-purple-900 via-fuchsia-900 to-indigo-900 text-white flex items-center gap-1.5">
+                  <LayoutGrid className="w-3.5 h-3.5 text-fuchsia-300" />
+                  <h3 className="font-bold text-xs uppercase tracking-wider">Face Preview</h3>
+                </div>
+                <div className="p-2.5">
+                  <div className="grid grid-cols-2 gap-1 bg-indigo-50 p-1 rounded-lg border border-indigo-100">
+                    <button
+                      onClick={() => setPreviewSide("front")}
+                      className={cn(
+                        "h-8 text-xs font-bold rounded-md transition-all cursor-pointer",
+                        previewSide === "front"
+                          ? "bg-gradient-to-r from-indigo-600 to-blue-600 text-white shadow-xs"
+                          : "text-indigo-700 hover:bg-white/70"
+                      )}
+                    >
+                      Front
+                    </button>
+                    <button
+                      onClick={() => setPreviewSide("back")}
+                      className={cn(
+                        "h-8 text-xs font-bold rounded-md transition-all cursor-pointer",
+                        previewSide === "back"
+                          ? "bg-gradient-to-r from-fuchsia-600 to-purple-600 text-white shadow-xs"
+                          : "text-purple-700 hover:bg-white/70"
+                      )}
+                    >
+                      Back
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
 
-            {/* Preview Area */}
-            <div className="lg:col-span-3 bg-slate-50 rounded-[2rem] p-8 border border-slate-200 shadow-inner flex flex-col items-center justify-center min-h-[500px]">
-              <div className="mb-6 text-center">
-                <h2 className="text-xl font-bold text-slate-800">
-                  Live Card Layout
-                </h2>
-                <p className="text-sm text-slate-500">
-                  Previewing 1 of {selectedStudents.length} selected cards
-                </p>
-              </div>
-
-              <div className="shadow-2xl rounded-[10px] overflow-hidden transform hover:scale-105 transition-transform duration-300">
-                <div id={`card-front-${selectedStudents[0].id}`}>
-                  <IdCardTemplate
-                    member={selectedStudents[0]}
-                    theme={theme}
-                    side={previewSide}
-                  />
+            {/* Preview Stage */}
+            <div className="lg:col-span-9 bg-gradient-to-br from-slate-100 via-indigo-50/40 to-cyan-50/40 rounded-xl border border-indigo-200/80 shadow-sm overflow-hidden flex flex-col">
+              <div className="px-3 py-2 bg-white/85 border-b border-indigo-200/70 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-xs font-black text-slate-900">
+                    Live Card Preview · <span className="text-indigo-700">{selectedStudents[0].name}</span>
+                  </h2>
+                  <p className="text-[10px] text-slate-500 font-semibold tabular-nums">
+                    Showing 1 of {selectedStudents.length} selected ({previewSide.toUpperCase()})
+                  </p>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    onClick={() => downloadSinglePDF(selectedStudents[0].id)}
+                    disabled={isGenerating}
+                    className="h-7 flex items-center gap-1 bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 hover:to-blue-500 px-3 rounded-lg text-[11px] font-bold text-white disabled:opacity-50 transition-all shadow-sm cursor-pointer whitespace-nowrap"
+                  >
+                    <FileDown className="w-3.5 h-3.5" />
+                    <span>{isGenerating ? "Generating..." : "Download PDF"}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("batch")}
+                    className="h-7 flex items-center gap-1 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 px-3 rounded-lg text-[11px] font-bold text-white transition-all shadow-sm cursor-pointer whitespace-nowrap"
+                  >
+                    <PackageOpen className="w-3.5 h-3.5" />
+                    <span>Batch Output</span>
+                  </button>
                 </div>
               </div>
 
-              <div className="mt-8 flex gap-4">
-                <button
-                  onClick={() => downloadSinglePDF(selectedStudents[0].id)}
-                  disabled={isGenerating}
-                  className="flex items-center gap-2 bg-white border border-slate-200 shadow-sm px-6 py-2.5 rounded-xl font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 transition-colors"
-                >
-                  <FileDown className="w-4 h-4" />{" "}
-                  {isGenerating ? "Generating..." : "Download This PDF"}
-                </button>
+              <div className="p-6 flex-1 flex items-center justify-center min-h-[420px]">
+                <div className="shadow-2xl rounded-[10px] overflow-hidden ring-4 ring-white/90">
+                  <div id={`card-front-${selectedStudents[0].id}`}>
+                    <IdCardTemplate
+                      member={selectedStudents[0]}
+                      theme={theme}
+                      side={previewSide}
+                    />
+                  </div>
+                </div>
               </div>
             </div>
           </div>
         )}
 
+        {/* Tab 3: Batch Output */}
         {activeTab === "batch" && selectedStudents.length > 0 && (
-          <div className="bg-white rounded-[2rem] border border-slate-200 shadow-sm overflow-hidden">
-            <div className="p-6 border-b border-slate-200 bg-slate-50/50">
-              <h3 className="font-bold text-lg text-slate-800">
-                Batch Processing Ready
-              </h3>
-              <p className="text-sm text-slate-600">
-                {selectedStudents.length} records selected for printing.
-              </p>
-            </div>
-            <div className="p-6 grid sm:grid-cols-2 gap-6">
-              <div className="border border-slate-200 rounded-2xl p-6 bg-white flex flex-col items-center text-center hover:border-indigo-300 hover:shadow-sm transition-all group">
-                <div className="w-16 h-16 bg-blue-50 text-blue-600 rounded-full flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
-                  <Printer className="w-8 h-8" />
-                </div>
-                <h4 className="font-bold text-slate-800 mb-2">
-                  Print A4 Layouts
-                </h4>
-                <p className="text-sm text-slate-500 mb-6">
-                  Generates an A4 portrait grid with 9 cards per page (3x3),
-                  properly aligned for double sided printing.
+          <div className="bg-white rounded-xl border border-indigo-200/80 shadow-sm overflow-hidden">
+            <div className="px-4 py-2.5 bg-gradient-to-r from-indigo-900 via-blue-900 to-cyan-800 text-white flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="font-black text-sm">Batch Processing Ready</h3>
+                <p className="text-[11px] text-cyan-200 tabular-nums">
+                  {selectedStudents.length} card(s) queued · 9 cards per A4 page (3×3 double-sided grid)
                 </p>
-                <button
-                  onClick={handlePrintBatch}
-                  className="mt-auto px-6 py-2.5 bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-700 transition w-full"
-                >
-                  Print Layout
-                </button>
               </div>
-              <div className="border border-slate-200 rounded-2xl p-6 bg-white flex flex-col items-center text-center hover:border-indigo-300 hover:shadow-sm transition-all group">
-                <div className="w-16 h-16 bg-emerald-50 text-emerald-600 rounded-full flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
-                  <PackageOpen className="w-8 h-8" />
+              <button
+                type="button"
+                onClick={() => setActiveTab("select")}
+                className="h-7 px-2.5 rounded-lg bg-white/15 hover:bg-white/25 border border-white/20 text-white text-[11px] font-bold cursor-pointer whitespace-nowrap"
+              >
+                Edit Selection
+              </button>
+            </div>
+            <div className="p-4 grid sm:grid-cols-2 gap-3">
+              <div className="border border-blue-200 rounded-xl p-4 bg-gradient-to-br from-blue-50/70 via-white to-indigo-50/60 flex items-start gap-3.5 hover:border-blue-400 transition-all">
+                <div className="w-11 h-11 bg-gradient-to-br from-blue-600 to-indigo-600 text-white rounded-xl flex items-center justify-center shrink-0 shadow-sm">
+                  <Printer className="w-5 h-5" />
                 </div>
-                <h4 className="font-bold text-slate-800 mb-2">
-                  Download Bulk PDF
-                </h4>
-                <p className="text-sm text-slate-500 mb-6">
-                  Generates an A4 portrait PDF file containing 9 cards per page
-                  (front and back), ready for direct printing.
-                </p>
-                <button
-                  onClick={downloadBulkA4PDF}
-                  disabled={isBulkDownloading}
-                  className="mt-auto px-6 py-2.5 bg-emerald-600 text-white rounded-xl font-bold hover:bg-emerald-700 transition w-full disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  {isBulkDownloading
-                    ? "Generating PDF..."
-                    : "Download Bulk PDF"}
-                </button>
+                <div className="flex-1 min-w-0">
+                  <h4 className="font-black text-sm text-slate-900">Print A4 Layouts</h4>
+                  <p className="text-xs text-slate-600 mt-0.5 mb-3">
+                    Direct A4 portrait print with 3×3 aligned front &amp; back sheets.
+                  </p>
+                  <button
+                    onClick={handlePrintBatch}
+                    className="h-8 px-4 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white rounded-lg text-xs font-bold transition-all w-full shadow-sm cursor-pointer"
+                  >
+                    Print Layout ({selectedStudents.length})
+                  </button>
+                </div>
+              </div>
+
+              <div className="border border-emerald-200 rounded-xl p-4 bg-gradient-to-br from-emerald-50/70 via-white to-teal-50/60 flex items-start gap-3.5 hover:border-emerald-400 transition-all">
+                <div className="w-11 h-11 bg-gradient-to-br from-emerald-600 to-teal-600 text-white rounded-xl flex items-center justify-center shrink-0 shadow-sm">
+                  <PackageOpen className="w-5 h-5" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <h4 className="font-black text-sm text-slate-900">Download Bulk PDF</h4>
+                  <p className="text-xs text-slate-600 mt-0.5 mb-3">
+                    Export a ready-to-print A4 portrait PDF with front &amp; back pages.
+                  </p>
+                  <button
+                    onClick={downloadBulkA4PDF}
+                    disabled={isBulkDownloading}
+                    className="h-8 px-4 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white rounded-lg text-xs font-bold transition-all w-full shadow-sm disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                  >
+                    {isBulkDownloading ? "Generating PDF..." : `Download Bulk PDF (${selectedStudents.length})`}
+                  </button>
+                </div>
               </div>
             </div>
           </div>

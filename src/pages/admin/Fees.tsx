@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { Search, Wallet, DollarSign, ArrowUpRight, ArrowDownRight, FileText, Download, Filter, Printer, X, CheckCircle, CreditCard, Landmark, Banknote, ScanFace, Edit2, Trash2, Save } from 'lucide-react';
+import { Search, Wallet, DollarSign, FileText, Printer, X, CheckCircle, Landmark, Banknote, ScanFace, Edit2, Trash2, RotateCcw, AlertCircle } from 'lucide-react';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { useSchool } from '@/context/SchoolContext';
@@ -12,6 +12,7 @@ export default function Fees() {
   const { settings } = useWebsite();
   const { confirm } = useConfirm();
   const [searchTerm, setSearchTerm] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'Paid' | 'Pending' | 'Overdue'>('ALL');
   const [isCollectModalOpen, setIsCollectModalOpen] = useState(false);
   const { students, feesTransactions: transactions, saveFeeTransaction, deleteFeeTransaction } = useSchool();
   
@@ -63,9 +64,31 @@ export default function Fees() {
     return transactions.length;
   }, [transactions]);
 
-  const defaultersCount = useMemo(() => {
-    return transactions.filter(tx => tx.status === 'Overdue' || tx.status === 'Pending').length;
-  }, [transactions]);
+  const paidCount = useMemo(() => transactions.filter(tx => tx.status === 'Paid').length, [transactions]);
+  const pendingCount = useMemo(() => transactions.filter(tx => tx.status === 'Pending').length, [transactions]);
+  const overdueCount = useMemo(() => transactions.filter(tx => tx.status === 'Overdue').length, [transactions]);
+  const defaultersCount = pendingCount + overdueCount;
+  const collectionPct = Math.min(Math.round((totalCollectedSum / 5000000) * 100), 100);
+
+  const filteredTransactions = useMemo(() => {
+    const q = searchTerm.trim().toLowerCase();
+    return transactions.filter((tx) => {
+      if (statusFilter !== 'ALL' && tx.status !== statusFilter) return false;
+      if (!q) return true;
+      return (
+        String(tx.id || '').toLowerCase().includes(q) ||
+        String(tx.student || '').toLowerCase().includes(q) ||
+        String(tx.class || '').toLowerCase().includes(q) ||
+        String(tx.type || '').toLowerCase().includes(q) ||
+        String(tx.mode || '').toLowerCase().includes(q)
+      );
+    });
+  }, [transactions, searchTerm, statusFilter]);
+
+  const filteredTotalSum = useMemo(
+    () => filteredTransactions.reduce((sum, tx) => sum + (Number(tx.amount) || 0), 0),
+    [filteredTransactions]
+  );
   
   // Collect Payment Form State
   const [selectedStudentId, setSelectedStudentId] = useState('');
@@ -124,6 +147,8 @@ export default function Fees() {
   const [challansGenerated, setChallansGenerated] = useState(false);
   const [generatedChallans, setGeneratedChallans] = useState<any[]>([]);
 
+  const [challanError, setChallanError] = useState('');
+
   // Print Receipt Form State
   const [isReceiptModalOpen, setIsReceiptModalOpen] = useState(false);
   const [selectedReceiptTx, setSelectedReceiptTx] = useState<any>(null);
@@ -141,7 +166,8 @@ export default function Fees() {
   const uniqueClasses = ['Nursery', 'LKG', 'UKG', 'Class 1', 'Class 2', 'Class 3', 'Class 4', 'Class 5', 'Class 6', 'Class 7', 'Class 8', 'Class 9', 'Class 10', 'Class 11', 'Class 12'];
 
   const handleGenerateChallan = () => {
-    let targetStudents = [];
+    setChallanError('');
+    let targetStudents: any[] = [];
     if (challanType === 'individual' && challanSelectedStudentId) {
       const s = students.find((s) => s.id === challanSelectedStudentId);
       if (s) targetStudents.push(s);
@@ -153,7 +179,7 @@ export default function Fees() {
       setGeneratedChallans(targetStudents);
       setChallansGenerated(true);
     } else {
-      alert("No students found for the selection.");
+      setChallanError('No students found for the selected criteria.');
     }
   };
 
@@ -167,6 +193,7 @@ export default function Fees() {
     setGeneratedChallans([]);
     setChallanSelectedStudentId('');
     setChallanSelectedClass('');
+    setChallanError('');
   };
 
   return (
@@ -273,224 +300,320 @@ export default function Fees() {
       )}
 
       {/* Main UI (Hidden on Print) */}
-      <div className="print:hidden space-y-6">
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-          <div>
-            <h1 className="text-2xl font-bold text-slate-800 tracking-tight">Fees & Billing</h1>
-            <p className="text-slate-500 text-sm mt-1">Manage term fee collections, outstanding dues, and print receipts.</p>
-          </div>
-          <div className="flex gap-3">
-            <button 
-              onClick={() => setIsChallanModalOpen(true)}
-              className="flex items-center gap-2 bg-white border border-slate-200 text-slate-700 px-4 py-2 rounded-xl text-sm font-semibold hover:bg-slate-50 transition-colors shadow-sm">
-              <FileText className="w-4 h-4" />
-              Generate Fee Challan
-            </button>
-            <button 
-              onClick={() => setIsCollectModalOpen(true)}
-              className="flex items-center gap-2 bg-indigo-600 text-white px-4 py-2 rounded-xl text-sm font-semibold hover:bg-indigo-700 transition-colors shadow-sm shadow-indigo-600/20"
-            >
-              <DollarSign className="w-4 h-4" />
-              Collect Payment
-            </button>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-           <div className="bg-gradient-to-br from-blue-600 to-indigo-700 p-6 rounded-[2rem] text-white border-none md:col-span-2 shadow-sm relative overflow-hidden">
-             <div className="absolute top-0 right-0 w-64 h-64 bg-white/10 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2"></div>
-             <div className="flex flex-col justify-between h-full relative z-10">
-               <div className="flex justify-between items-start mb-6">
-                 <div>
-                   <p className="text-sm font-medium text-blue-100 flex items-center gap-2 mb-1"><Wallet className="w-4 h-4"/> Academic Year 2023-24 Collection</p>
-                   <h3 className="text-4xl font-bold tracking-tight">{formatCurrency(totalCollectedSum)}</h3>
-                 </div>
-                 <div className="text-right">
-                   <p className="text-sm text-blue-200 mb-1 font-medium">Target</p>
-                   <p className="text-lg font-bold">{formatCurrency(5000000)}</p>
-                 </div>
-               </div>
-               
-               <div>
-                  <div className="w-full bg-black/20 rounded-full h-2 mb-2 overflow-hidden">
-                    <div className="bg-emerald-400 h-2 rounded-full shadow-[0_0_10px_rgba(52,211,153,0.5)]" style={{ width: `${Math.min(Math.round((totalCollectedSum / 5000000) * 100), 100)}%` }}></div>
-                  </div>
-                  <div className="flex justify-between text-xs text-blue-100 font-bold">
-                    <span>{Math.min(Math.round((totalCollectedSum / 5000000) * 100), 100)}% Collected</span>
-                    <span>{Math.max(100 - Math.min(Math.round((totalCollectedSum / 5000000) * 100), 100), 0)}% Pending</span>
-                  </div>
-               </div>
-             </div>
-           </div>
-
-           <div className="bg-white rounded-[2rem] p-6 border border-slate-200 shadow-sm relative overflow-hidden group hover:border-rose-300 hover:shadow-md transition-all">
-             <div className="absolute -right-4 -top-4 w-24 h-24 bg-rose-50 rounded-full blur-2xl group-hover:bg-rose-100 transition-colors"></div>
-             <div className="relative z-10">
-               <div className="flex items-center gap-3 mb-4">
-                 <div className="w-10 h-10 bg-rose-50 rounded-xl flex items-center justify-center text-rose-600 border border-rose-100">
-                   <ArrowDownRight className="w-5 h-5" />
-                 </div>
-                 <p className="font-bold text-slate-800">Pending Dues</p>
-               </div>
-               <h3 className="text-3xl font-bold text-slate-900 mb-2">{formatCurrency(totalPendingSum)}</h3>
-               <div className="flex items-center gap-2 text-xs font-bold text-rose-600 bg-rose-50 border border-rose-100 px-2 py-1 rounded-md w-fit">
-                 {defaultersCount} Students Defaulters
-               </div>
-             </div>
-           </div>
-
-           <div className="bg-white rounded-[2rem] p-6 border border-slate-200 shadow-sm relative overflow-hidden group hover:border-indigo-300 hover:shadow-md transition-all">
-             <div className="absolute -right-4 -top-4 w-24 h-24 bg-indigo-50 rounded-full blur-2xl group-hover:bg-indigo-100 transition-colors"></div>
-             <div className="relative z-10">
-               <div className="flex items-center gap-3 mb-4">
-                 <div className="w-10 h-10 bg-indigo-50 rounded-xl flex items-center justify-center text-indigo-600 border border-indigo-100">
-                   <FileText className="w-5 h-5" />
-                 </div>
-                 <p className="font-bold text-slate-800">Receipts</p>
-               </div>
-               <h3 className="text-3xl font-bold text-slate-900 mb-2">{totalReceiptsCount.toLocaleString()}</h3>
-               <div className="flex items-center gap-2 text-xs font-bold text-indigo-600 bg-indigo-50 border border-indigo-100 px-2 py-1 rounded-md w-fit">
-                 Generated this year
-               </div>
-             </div>
-           </div>
-        </div>
-
-        {/* Transactions Table */}
-        <div className="bg-white rounded-[2rem] border border-slate-200 shadow-sm overflow-hidden">
-          <div className="p-5 border-b border-slate-200 flex flex-col sm:flex-row justify-between gap-4 bg-slate-50/50">
-            <div className="relative w-full flex-1 max-w-md">
-              <Search className="w-5 h-5 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-              <input 
-                type="text" 
-                placeholder="Search by student name or receipt no..." 
-                className="w-full pl-11 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all shadow-sm"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-              />
+      <div className="print:hidden space-y-2">
+        {/* Band 1: Unified Dark Gradient Command Header + Inline Clickable KPIs + Vibrant Actions */}
+        <div className="rounded-xl bg-gradient-to-r from-slate-950 via-indigo-950 to-purple-950 shadow-md overflow-hidden border border-indigo-900/60">
+          <div className="h-[2px] w-full bg-gradient-to-r from-cyan-400 via-fuchsia-500 to-amber-400" />
+          <div className="px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 shrink-0">
+              <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-emerald-400 via-teal-500 to-cyan-500 flex items-center justify-center shadow-sm shrink-0">
+                <Wallet className="w-4 h-4 text-white" />
+              </div>
+              <h1 className="text-sm font-black text-white tracking-tight leading-none whitespace-nowrap">
+                Fees &amp; Billing
+              </h1>
             </div>
-            <div className="flex gap-3">
-              <select className="bg-white border border-slate-200 text-slate-700 font-medium text-sm rounded-xl px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 shadow-sm">
-                <option value="">Status: All Types</option>
-                <option value="Paid">Cleared / Paid</option>
-                <option value="Pending">Pending</option>
-                <option value="Overdue">Defaulters / Overdue</option>
-              </select>
-              <button className="p-2 border border-slate-200 rounded-xl bg-white text-slate-700 hover:bg-slate-50 font-bold text-sm flex items-center gap-2 px-4 shadow-sm transition-colors">
-                <Filter className="w-4 h-4" /> Filter
+
+            {/* Inline Clickable Colorized KPI Tiles */}
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setStatusFilter(statusFilter === 'Paid' ? 'ALL' : 'Paid')}
+                className={cn(
+                  "px-2.5 py-1 rounded-lg border transition-all cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-2",
+                  statusFilter === 'Paid'
+                    ? "bg-emerald-500/35 border-emerald-300/80"
+                    : "bg-emerald-500/18 border-emerald-400/35 hover:bg-emerald-500/25"
+                )}
+              >
+                <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-200">Collected</span>
+                <span className="text-xs font-black text-white font-mono tabular-nums">{formatCurrency(totalCollectedSum)}</span>
+                <span className="hidden sm:flex items-center gap-1">
+                  <span className="w-12 h-1.5 rounded-full bg-black/30 overflow-hidden">
+                    <span className="block h-full rounded-full bg-gradient-to-r from-emerald-300 to-cyan-300" style={{ width: `${collectionPct}%` }} />
+                  </span>
+                  <span className="text-[10px] font-bold text-emerald-200 tabular-nums">{collectionPct}%</span>
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setStatusFilter(statusFilter === 'Pending' ? 'ALL' : 'Pending')}
+                className={cn(
+                  "px-2 py-1 rounded-lg border transition-all cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-1.5",
+                  statusFilter === 'Pending'
+                    ? "bg-amber-500/40 border-amber-300/80"
+                    : "bg-amber-500/18 border-amber-400/35 hover:bg-amber-500/25"
+                )}
+              >
+                <span className="text-[10px] font-bold uppercase tracking-wider text-amber-200">Dues</span>
+                <span className="text-xs font-black text-white font-mono tabular-nums">{formatCurrency(totalPendingSum)}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setStatusFilter(statusFilter === 'Overdue' ? 'ALL' : 'Overdue')}
+                className={cn(
+                  "px-2 py-1 rounded-lg border transition-all cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-1.5",
+                  statusFilter === 'Overdue'
+                    ? "bg-rose-500/40 border-rose-300/80"
+                    : "bg-rose-500/18 border-rose-400/35 hover:bg-rose-500/25"
+                )}
+              >
+                <span className="text-[10px] font-bold uppercase tracking-wider text-rose-200">Defaulters</span>
+                <span className="text-xs font-black text-rose-100 font-mono tabular-nums">{defaultersCount}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setStatusFilter('ALL')}
+                className={cn(
+                  "px-2 py-1 rounded-lg border transition-all cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-1.5",
+                  statusFilter === 'ALL'
+                    ? "bg-indigo-500/40 border-cyan-400/70"
+                    : "bg-white/10 border-white/20 hover:bg-white/15"
+                )}
+              >
+                <span className="text-[10px] font-bold uppercase tracking-wider text-cyan-200">Receipts</span>
+                <span className="text-xs font-black text-white font-mono tabular-nums">{totalReceiptsCount}</span>
+              </button>
+            </div>
+
+            {/* Action Buttons */}
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                onClick={() => setIsChallanModalOpen(true)}
+                className="h-7 flex items-center gap-1 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-white px-2.5 rounded-lg text-[11px] font-bold transition-all shadow-sm whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <FileText className="w-3.5 h-3.5" />
+                <span>Challan</span>
+              </button>
+              <button
+                onClick={() => setIsCollectModalOpen(true)}
+                className="h-7 flex items-center gap-1 bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-white px-2.5 rounded-lg text-[11px] font-bold transition-all shadow-sm whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <DollarSign className="w-3.5 h-3.5" />
+                <span>Collect Payment</span>
               </button>
             </div>
           </div>
+        </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm whitespace-nowrap">
-              <thead className="bg-slate-100 text-slate-600 border-b border-slate-200">
+        {/* Band 2 + Dense Excel-Style Transactions Workspace */}
+        <div className="bg-white rounded-xl border border-indigo-200/80 shadow-sm overflow-hidden flex flex-col h-[calc(100vh-132px)]">
+          {/* Single-Row Unified Colorized Toolbar */}
+          <div className="px-2 py-1.5 border-b border-indigo-200/80 flex flex-wrap items-center justify-between gap-1.5 bg-gradient-to-r from-slate-50 via-indigo-50/50 to-cyan-50/50">
+            <div className="relative w-full sm:w-64">
+              <Search className="w-3.5 h-3.5 text-indigo-400 absolute left-2 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                placeholder="Search receipt no, student, class..."
+                className="w-full h-7 pl-7 pr-6 bg-white border border-indigo-200 rounded-lg text-[11px] font-medium focus:outline-none focus:border-indigo-500 transition-colors"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+              />
+              {searchTerm && (
+                <button
+                  type="button"
+                  onClick={() => setSearchTerm('')}
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-rose-600 cursor-pointer"
+                  aria-label="Clear search"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1">
+              {[
+                { id: 'ALL' as const, label: 'All', count: totalReceiptsCount, active: 'bg-gradient-to-r from-indigo-600 to-blue-600 text-white border-indigo-600', idle: 'bg-white text-indigo-700 border-indigo-200 hover:bg-indigo-50' },
+                { id: 'Paid' as const, label: 'Paid', count: paidCount, active: 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white border-emerald-600', idle: 'bg-white text-emerald-700 border-emerald-200 hover:bg-emerald-50' },
+                { id: 'Pending' as const, label: 'Pending', count: pendingCount, active: 'bg-gradient-to-r from-amber-500 to-orange-500 text-white border-amber-500', idle: 'bg-white text-amber-800 border-amber-200 hover:bg-amber-50' },
+                { id: 'Overdue' as const, label: 'Overdue', count: overdueCount, active: 'bg-gradient-to-r from-rose-600 to-pink-600 text-white border-rose-600', idle: 'bg-white text-rose-700 border-rose-200 hover:bg-rose-50' },
+              ].map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setStatusFilter(item.id)}
+                  className={cn(
+                    "h-7 px-2.5 rounded-lg border text-[11px] font-bold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap shrink-0",
+                    statusFilter === item.id ? `${item.active} shadow-sm` : item.idle
+                  )}
+                >
+                  <span>{item.label}</span>
+                  <span className={cn("font-mono text-[10px] tabular-nums", statusFilter === item.id ? "text-white/90" : "opacity-75")}>
+                    {item.count}
+                  </span>
+                </button>
+              ))}
+
+              {(searchTerm.trim() !== '' || statusFilter !== 'ALL') && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchTerm('');
+                    setStatusFilter('ALL');
+                  }}
+                  className="h-7 px-2 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-[11px] font-bold flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  <span>Reset</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="overflow-auto flex-1">
+            <table className="w-full text-left text-[11px] whitespace-nowrap border-collapse border border-slate-300 [&_th]:border [&_th]:border-slate-300/60 [&_td]:border [&_td]:border-slate-300">
+              <thead className="bg-gradient-to-r from-indigo-900 via-blue-900 to-cyan-800 text-white sticky top-0 z-10">
                 <tr>
-                  <th className="px-6 py-4 font-bold uppercase tracking-wider text-xs">Receipt No.</th>
-                  <th className="px-6 py-4 font-bold uppercase tracking-wider text-xs">Student Info</th>
-                  <th className="px-6 py-4 font-bold uppercase tracking-wider text-xs">Fee Head</th>
-                  <th className="px-6 py-4 font-bold uppercase tracking-wider text-xs">Date & Mode</th>
-                  <th className="px-6 py-4 font-bold uppercase tracking-wider text-xs">Amount</th>
-                  <th className="px-6 py-4 font-bold uppercase tracking-wider text-xs">Status</th>
-                  <th className="px-6 py-4 font-bold uppercase tracking-wider text-xs text-right">Actions</th>
+                  <th className="px-2.5 py-1.5 font-bold uppercase tracking-wider text-[10px] w-32">Receipt No.</th>
+                  <th className="px-2.5 py-1.5 font-bold uppercase tracking-wider text-[10px]">Student &amp; Class</th>
+                  <th className="px-2.5 py-1.5 font-bold uppercase tracking-wider text-[10px]">Fee Head</th>
+                  <th className="px-2.5 py-1.5 font-bold uppercase tracking-wider text-[10px] w-36">Date</th>
+                  <th className="px-2.5 py-1.5 font-bold uppercase tracking-wider text-[10px] w-28">Mode</th>
+                  <th className="px-2.5 py-1.5 font-bold uppercase tracking-wider text-[10px] text-right w-28">Amount</th>
+                  <th className="px-2 py-1.5 font-bold uppercase tracking-wider text-[10px] text-center w-24">Status</th>
+                  <th className="px-2 py-1.5 font-bold uppercase tracking-wider text-[10px] text-center w-32">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 bg-white">
-                {transactions.map((tx) => (
-                  <tr key={tx.id} className="hover:bg-slate-50 transition-colors group">
-                    <td className="px-6 py-4 font-bold text-indigo-600">{tx.id}</td>
-                    <td className="px-6 py-4">
-                      <p className="font-bold text-slate-900">{tx.student}</p>
-                      <p className="text-sm font-medium text-slate-500">{tx.class}</p>
+              <tbody>
+                {filteredTransactions.map((tx, idx) => (
+                  <tr
+                    key={tx.id}
+                    className={cn(
+                      "transition-colors hover:bg-indigo-50/75",
+                      idx % 2 === 0 ? "bg-white" : "bg-slate-50/70"
+                    )}
+                  >
+                    <td className="px-2.5 py-1 font-mono font-bold text-indigo-800 bg-indigo-50/35 tabular-nums">
+                      {tx.id}
                     </td>
-                    <td className="px-6 py-4 font-medium text-slate-700">
+                    <td className="px-2.5 py-1">
+                      <span className="font-bold text-slate-900">{tx.student}</span>
+                      <span className="ml-2 text-[10px] font-semibold text-teal-700">{tx.class}</span>
+                    </td>
+                    <td className="px-2.5 py-1 font-medium text-slate-700">
                       {tx.type}
                     </td>
-                    <td className="px-6 py-4">
-                      <p className="font-bold text-slate-800">{format(new Date(tx.date), 'dd MMM, yyyy')}</p>
-                      <p className="text-sm font-medium text-slate-500 flex items-center gap-1.5 mt-0.5">
-                        {tx.mode === 'UPI' && <ScanFace className="w-3.5 h-3.5 text-emerald-500"/>}
-                        {tx.mode === 'Cash' && <Banknote className="w-3.5 h-3.5 text-amber-500"/>}
-                        {tx.mode === 'Bank Transfer' && <Landmark className="w-3.5 h-3.5 text-blue-500"/>}
-                        {tx.mode !== '-' ? tx.mode : 'Unpaid'}
-                      </p>
+                    <td className="px-2.5 py-1 font-semibold text-slate-700 tabular-nums">
+                      {tx.date ? format(new Date(tx.date), 'dd MMM, yyyy') : '-'}
                     </td>
-                    <td className="px-6 py-4 font-black text-slate-900 text-base">
-                      {formatCurrency(tx.amount)}
-                    </td>
-                    <td className="px-6 py-4">
-                      <span className={`px-3 py-1.5 rounded-full text-xs font-bold border ${
-                        tx.status === 'Paid' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 
-                        tx.status === 'Pending' ? 'bg-amber-50 text-amber-700 border-amber-200' : 
-                        'bg-rose-50 text-rose-700 border-rose-200'
-                      }`}>
-                        {tx.status}
+                    <td className="px-2.5 py-1 font-semibold text-slate-700">
+                      <span className="inline-flex items-center gap-1">
+                        {tx.mode === 'UPI' && <ScanFace className="w-3 h-3 text-emerald-600" />}
+                        {tx.mode === 'Cash' && <Banknote className="w-3 h-3 text-amber-600" />}
+                        {(tx.mode === 'Bank Transfer' || tx.mode === 'Cheque') && <Landmark className="w-3 h-3 text-blue-600" />}
+                        {tx.mode && tx.mode !== '-' ? tx.mode : 'Unpaid'}
                       </span>
                     </td>
-                    <td className="px-6 py-4 text-right">
-                      <div className="flex items-center justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                    <td className="px-2.5 py-1 text-right font-black text-slate-900 font-mono tabular-nums bg-emerald-50/25">
+                      {formatCurrency(Number(tx.amount) || 0)}
+                    </td>
+                    <td className={cn(
+                      "px-2 py-1 text-center font-bold",
+                      tx.status === 'Paid'
+                        ? "bg-emerald-50/85 text-emerald-700"
+                        : tx.status === 'Pending'
+                          ? "bg-amber-50/85 text-amber-800"
+                          : "bg-rose-50/85 text-rose-700"
+                    )}>
+                      {tx.status}
+                    </td>
+                    <td className="px-1.5 py-1 text-center">
+                      <div className="inline-flex items-center justify-center gap-1">
                         {tx.status === 'Paid' ? (
-                          <button onClick={() => openReceiptModal(tx)} className="p-2 text-indigo-600 hover:bg-indigo-50 border border-transparent hover:border-indigo-100 rounded-xl transition-colors flex items-center gap-1 text-xs font-bold" title="Print Receipt">
-                            <Printer className="w-4 h-4" />
+                          <button
+                            onClick={() => openReceiptModal(tx)}
+                            className="h-6 px-1.5 inline-flex items-center gap-1 bg-gradient-to-br from-indigo-500 to-blue-600 hover:from-indigo-400 hover:to-blue-500 text-white rounded-md transition-all text-[10px] font-bold cursor-pointer shadow-xs whitespace-nowrap"
+                            title="Print Receipt"
+                          >
+                            <Printer className="w-3 h-3" />
+                            <span>Receipt</span>
                           </button>
                         ) : (
-                          <button 
+                          <button
                             onClick={() => {
                               const matchedStudent = students.find(s => s.name === tx.student);
                               if (matchedStudent) {
                                 setSelectedStudentId(matchedStudent.id);
                               }
                               setIsCollectModalOpen(true);
-                            }} 
-                            className="px-4 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold rounded-xl transition-colors border border-indigo-200 shadow-sm"
+                            }}
+                            className="h-6 px-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-[10px] font-bold rounded-md transition-all cursor-pointer shadow-xs whitespace-nowrap"
                           >
                             Pay Now
                           </button>
                         )}
-                        <button onClick={() => openEditModal(tx)} className="p-2 text-blue-600 hover:bg-blue-50 border border-transparent hover:border-blue-100 rounded-xl transition-colors" title="Edit">
-                          <Edit2 className="w-4 h-4" />
+                        <button
+                          onClick={() => openEditModal(tx)}
+                          className="w-6 h-6 inline-flex items-center justify-center bg-gradient-to-br from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white rounded-md transition-all cursor-pointer shadow-xs"
+                          title="Edit"
+                        >
+                          <Edit2 className="w-3 h-3" />
                         </button>
-                        <button onClick={() => handleDelete(tx.id)} className="p-2 text-red-600 hover:bg-red-50 border border-transparent hover:border-red-100 rounded-xl transition-colors" title="Delete">
-                          <Trash2 className="w-4 h-4" />
+                        <button
+                          onClick={() => handleDelete(tx.id)}
+                          className="w-6 h-6 inline-flex items-center justify-center bg-gradient-to-br from-rose-500 to-pink-600 hover:from-rose-400 hover:to-pink-500 text-white rounded-md transition-all cursor-pointer shadow-xs"
+                          title="Delete"
+                        >
+                          <Trash2 className="w-3 h-3" />
                         </button>
                       </div>
                     </td>
                   </tr>
                 ))}
+                {filteredTransactions.length === 0 && (
+                  <tr>
+                    <td colSpan={8} className="px-4 py-10 text-center text-slate-500 bg-slate-50/40 font-medium">
+                      No transactions match your current filter.
+                    </td>
+                  </tr>
+                )}
               </tbody>
             </table>
+          </div>
+
+          {/* Compact Summary Footer */}
+          <div className="px-3 py-1.5 bg-gradient-to-r from-slate-50 via-indigo-50/40 to-cyan-50/40 border-t border-indigo-200/80 flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold text-slate-600 tabular-nums">
+            <span>
+              Showing <strong className="text-slate-900">{filteredTransactions.length}</strong> of <strong className="text-indigo-700">{transactions.length}</strong> transactions
+            </span>
+            <div className="flex items-center gap-3">
+              <span className="text-emerald-700">Paid: <strong>{paidCount}</strong></span>
+              <span className="text-amber-700">Pending: <strong>{pendingCount}</strong></span>
+              <span className="text-rose-700">Overdue: <strong>{overdueCount}</strong></span>
+              <span className="text-indigo-800">Shown Total: <strong className="font-mono">{formatCurrency(filteredTotalSum)}</strong></span>
+            </div>
           </div>
         </div>
       </div>
 
       {/* Collect Payment Modal */}
       {isCollectModalOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm print:hidden animate-in fade-in duration-200">
-          <div className="bg-white rounded-3xl w-full max-w-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
-            {/* Header */}
-            <div className="px-6 py-4 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 bg-slate-900/60 backdrop-blur-sm print:hidden">
+          <div className="bg-white rounded-2xl w-full max-w-xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh] border border-indigo-200">
+            <div className="px-4 py-2.5 bg-gradient-to-r from-slate-950 via-indigo-950 to-purple-950 flex justify-between items-center">
               <div>
-                <h3 className="font-bold text-xl text-slate-800">Collect Fee Payment</h3>
-                <p className="text-xs text-slate-500 font-medium">Generate receipt for Academic Year 2023-24</p>
+                <h3 className="font-black text-sm text-white">Collect Fee Payment</h3>
+                <p className="text-[11px] text-cyan-200">Record payment &amp; generate receipt</p>
               </div>
-              <button onClick={resetModal} className="p-2 bg-white border border-slate-200 text-slate-400 hover:text-rose-500 rounded-full hover:bg-rose-50 transition-colors shadow-sm">
-                <X className="w-5 h-5" />
+              <button onClick={resetModal} className="w-7 h-7 rounded-lg bg-rose-500/90 hover:bg-rose-500 text-white flex items-center justify-center cursor-pointer transition-colors">
+                <X className="w-4 h-4" />
               </button>
             </div>
 
-            {/* Body */}
-            <div className="p-6 overflow-y-auto w-full">
+            <div className="p-4 overflow-y-auto w-full">
               {!receiptGenerated ? (
-                <div className="space-y-6">
-                  {/* Select Student */}
-                  <div>
-                    <label className="block text-sm font-bold text-slate-700 mb-2">Select Student</label>
-                    <select 
-                      value={selectedStudentId} 
+                <div className="space-y-3">
+                  <div className="p-3 rounded-xl bg-indigo-50/55 border border-indigo-200/70">
+                    <label className="block text-[11px] font-bold uppercase tracking-wider text-indigo-800 mb-1.5">Select Student</label>
+                    <select
+                      value={selectedStudentId}
                       onChange={(e) => setSelectedStudentId(e.target.value)}
-                      className="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 text-sm font-medium"
+                      className="w-full h-9 bg-white border border-indigo-200 rounded-lg px-3 focus:outline-none focus:border-indigo-500 text-xs font-semibold"
                     >
-                      <option value="">Search by Name or Admission No...</option>
+                      <option value="">Choose student by Name or Admission No...</option>
                       {students.map(s => (
                         <option key={s.id} value={s.id}>{s.name} ({s.id}) - {s.class}</option>
                       ))}
@@ -498,162 +621,159 @@ export default function Fees() {
                   </div>
 
                   {selectedStudent && (
-                    <div className="grid grid-cols-2 gap-4 pb-6 border-b border-slate-100">
-                      <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200">
-                        <p className="text-xs text-slate-500 font-bold uppercase tracking-wider mb-1 text-indigo-600">Student Profile</p>
-                        <p className="font-bold text-slate-800">{selectedStudent.name}</p>
-                        <p className="text-sm text-slate-600">{selectedStudent.class}</p>
-                      </div>
-                      <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200">
-                        <p className="text-xs text-slate-500 font-bold uppercase tracking-wider mb-1 text-rose-500">Pending Arrears</p>
-                        <p className="font-bold text-slate-800">{formatCurrency(0)}</p>
-                        <p className="text-xs text-emerald-600 font-semibold mt-1">All clear up to last month</p>
-                      </div>
-                    </div>
-                  )}
-
-                  {selectedStudent && (
-                    <div className="space-y-4">
-                      <h4 className="font-bold text-slate-800 flex items-center gap-2">
-                        <Wallet className="w-4 h-4 text-indigo-500"/> Fee Breakup
-                      </h4>
-                      <div className="space-y-3 bg-slate-50/50 p-4 rounded-2xl border border-slate-200">
-                        <div className="flex justify-between items-center bg-white p-3 rounded-xl border border-slate-100 shadow-sm">
-                          <span className="text-sm font-semibold text-slate-700">Tuition Fee</span>
-                          <input type="number" value={feeHeads.tuition} onChange={(e) => setFeeHeads({...feeHeads, tuition: Number(e.target.value)})} className="w-24 text-right font-bold text-slate-900 border border-slate-200 rounded p-1 focus:ring-2 focus:ring-indigo-500 focus:outline-none"/>
+                    <>
+                      <div className="grid grid-cols-2 gap-2">
+                        <div className="p-2.5 bg-sky-50/70 rounded-xl border border-sky-200/80">
+                          <p className="text-[10px] font-bold uppercase tracking-wider text-sky-700">Student</p>
+                          <p className="font-bold text-xs text-slate-900 truncate">{selectedStudent.name}</p>
+                          <p className="text-[11px] text-slate-600">{selectedStudent.class}</p>
                         </div>
-                        <div className="flex justify-between items-center bg-white p-3 rounded-xl border border-slate-100 shadow-sm">
-                          <span className="text-sm font-semibold text-slate-700">Transport Fee</span>
-                          <input type="number" value={feeHeads.transport} onChange={(e) => setFeeHeads({...feeHeads, transport: Number(e.target.value)})} className="w-24 text-right font-bold text-slate-900 border border-slate-200 rounded p-1 focus:ring-2 focus:ring-indigo-500 focus:outline-none"/>
-                        </div>
-                        <div className="flex justify-between items-center bg-white p-3 rounded-xl border border-slate-100 shadow-sm">
-                          <span className="text-sm font-semibold text-slate-700">Annual Development</span>
-                          <input type="number" value={feeHeads.development} onChange={(e) => setFeeHeads({...feeHeads, development: Number(e.target.value)})} className="w-24 text-right font-bold text-slate-900 border border-slate-200 rounded p-1 focus:ring-2 focus:ring-indigo-500 focus:outline-none"/>
-                        </div>
-                        <div className="flex justify-between items-center bg-white p-3 rounded-xl border border-slate-100 shadow-sm">
-                          <span className="text-sm font-semibold text-slate-700">Library Fee</span>
-                          <input type="number" value={feeHeads.library} onChange={(e) => setFeeHeads({...feeHeads, library: Number(e.target.value)})} className="w-24 text-right font-bold text-slate-900 border border-slate-200 rounded p-1 focus:ring-2 focus:ring-indigo-500 focus:outline-none"/>
-                        </div>
-                        <div className="flex justify-between items-center bg-rose-50/50 p-3 rounded-xl border border-rose-100 shadow-sm">
-                          <span className="text-sm font-semibold text-rose-700">Late Fine</span>
-                          <input type="number" value={feeHeads.lateFine} onChange={(e) => setFeeHeads({...feeHeads, lateFine: Number(e.target.value)})} className="w-24 text-right font-bold text-rose-700 border border-rose-200 rounded p-1 focus:ring-2 focus:ring-rose-500 bg-white focus:outline-none"/>
+                        <div className="p-2.5 bg-emerald-50/75 rounded-xl border border-emerald-200/80">
+                          <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-700">Arrears Status</p>
+                          <p className="font-bold text-xs text-slate-900 font-mono tabular-nums">{formatCurrency(0)}</p>
+                          <p className="text-[11px] text-emerald-700 font-semibold">All clear up to last month</p>
                         </div>
                       </div>
 
-                      {/* Payment Mode */}
-                      <div>
-                        <h4 className="font-bold text-slate-800 mb-3 mt-6">Payment Mode</h4>
-                        <div className="grid grid-cols-3 gap-3">
+                      <div className="p-3 rounded-xl bg-emerald-50/45 border border-emerald-200/80 space-y-1.5">
+                        <h4 className="text-[11px] font-bold uppercase tracking-wider text-emerald-800 flex items-center gap-1.5 mb-1">
+                          <Wallet className="w-3.5 h-3.5 text-emerald-600" /> Fee Breakup
+                        </h4>
+                        {[
+                          { key: 'tuition' as const, label: 'Tuition Fee', rose: false },
+                          { key: 'transport' as const, label: 'Transport Fee', rose: false },
+                          { key: 'development' as const, label: 'Annual Development', rose: false },
+                          { key: 'library' as const, label: 'Library Fee', rose: false },
+                          { key: 'lateFine' as const, label: 'Late Fine', rose: true },
+                        ].map((item) => (
+                          <div key={item.key} className={cn(
+                            "flex justify-between items-center px-2.5 py-1.5 rounded-lg border",
+                            item.rose ? "bg-rose-50/80 border-rose-200" : "bg-white border-emerald-100"
+                          )}>
+                            <span className={cn("text-xs font-semibold", item.rose ? "text-rose-700" : "text-slate-700")}>{item.label}</span>
+                            <input
+                              type="number"
+                              value={feeHeads[item.key]}
+                              onChange={(e) => setFeeHeads({ ...feeHeads, [item.key]: Number(e.target.value) })}
+                              className={cn(
+                                "w-24 h-7 text-right font-mono font-bold text-xs border rounded-md px-2 focus:outline-none tabular-nums",
+                                item.rose ? "text-rose-700 border-rose-200 bg-white focus:border-rose-500" : "text-slate-900 border-slate-200 focus:border-emerald-500"
+                              )}
+                            />
+                          </div>
+                        ))}
+                      </div>
+
+                      <div className="p-3 rounded-xl bg-amber-50/55 border border-amber-200/80">
+                        <h4 className="text-[11px] font-bold uppercase tracking-wider text-amber-800 mb-2">Payment Mode</h4>
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
                           {['UPI', 'Cash', 'Bank Transfer', 'Cheque'].map(mode => (
                             <button
                               key={mode}
                               onClick={() => setPaymentMode(mode)}
                               className={cn(
-                                "py-2.5 rounded-xl text-sm font-bold border transition-all flex items-center justify-center gap-2",
-                                paymentMode === mode 
-                                  ? "bg-indigo-50 border-indigo-600 text-indigo-700 shadow-sm ring-1 ring-indigo-600" 
-                                  : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50 hover:border-slate-300"
+                                "h-8 rounded-lg text-[11px] font-bold border transition-all flex items-center justify-center gap-1 cursor-pointer",
+                                paymentMode === mode
+                                  ? "bg-gradient-to-r from-indigo-600 to-blue-600 border-indigo-600 text-white shadow-sm"
+                                  : "bg-white border-amber-200 text-slate-700 hover:bg-amber-50"
                               )}
                             >
-                              {mode === 'UPI' && <ScanFace className="w-4 h-4" />}
-                              {mode === 'Cash' && <Banknote className="w-4 h-4" />}
-                              {(mode === 'Bank Transfer' || mode === 'Cheque') && <Landmark className="w-4 h-4" />}
-                              {mode}
+                              {mode === 'UPI' && <ScanFace className="w-3.5 h-3.5" />}
+                              {mode === 'Cash' && <Banknote className="w-3.5 h-3.5" />}
+                              {(mode === 'Bank Transfer' || mode === 'Cheque') && <Landmark className="w-3.5 h-3.5" />}
+                              <span className="truncate">{mode}</span>
                             </button>
                           ))}
                         </div>
                       </div>
-
-                    </div>
+                    </>
                   )}
-
                 </div>
               ) : (
-                <div className="py-12 flex flex-col items-center text-center space-y-4">
-                   <div className="w-20 h-20 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mb-2 animate-bounce">
-                     <CheckCircle className="w-10 h-10" />
-                   </div>
-                   <h2 className="text-2xl font-bold text-slate-800">Payment Successful!</h2>
-                   <p className="text-slate-500 max-w-sm">
-                     Successfully collected {formatCurrency(totalFee)} from <strong className="text-slate-800">{selectedStudent?.name}</strong> via {paymentMode}.
-                   </p>
+                <div className="py-8 flex flex-col items-center text-center space-y-2">
+                  <div className="w-14 h-14 bg-gradient-to-br from-emerald-500 to-teal-600 text-white rounded-2xl flex items-center justify-center shadow-md">
+                    <CheckCircle className="w-7 h-7" />
+                  </div>
+                  <h2 className="text-lg font-black text-slate-900">Payment Recorded</h2>
+                  <p className="text-xs text-slate-600 max-w-sm">
+                    Collected <strong className="font-mono text-emerald-700">{formatCurrency(totalFee)}</strong> from <strong className="text-slate-900">{selectedStudent?.name}</strong> via {paymentMode}.
+                  </p>
                 </div>
               )}
             </div>
 
-            {/* Footer */}
-            <div className="p-6 bg-slate-50 border-t border-slate-100 flex items-center justify-between mt-auto">
-               {!receiptGenerated ? (
-                 <>
+            <div className="px-4 py-2.5 bg-gradient-to-r from-slate-50 via-indigo-50/40 to-emerald-50/40 border-t border-slate-200 flex items-center justify-between mt-auto">
+              {!receiptGenerated ? (
+                <>
                   <div>
-                    <p className="text-sm text-slate-500 font-medium mb-0.5">Total Payable</p>
-                    <p className="text-2xl font-black text-slate-900 tracking-tight">{formatCurrency(totalFee)}</p>
+                    <p className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">Total Payable</p>
+                    <p className="text-lg font-black text-slate-900 font-mono tabular-nums leading-tight">{formatCurrency(totalFee)}</p>
                   </div>
-                  <button 
+                  <button
                     disabled={!selectedStudentId || totalFee <= 0}
                     onClick={handleCollect}
-                    className="px-8 py-3 bg-indigo-600 text-white font-bold rounded-xl shadow-lg shadow-indigo-600/30 hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all hover:-translate-y-0.5"
+                    className="h-9 px-5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-bold rounded-xl shadow-sm disabled:opacity-50 disabled:cursor-not-allowed transition-all cursor-pointer"
                   >
                     Confirm Payment
                   </button>
-                 </>
-               ) : (
-                 <div className="w-full flex gap-4">
-                   <button 
-                     onClick={resetModal}
-                     className="flex-1 py-3 bg-white border border-slate-200 text-slate-700 font-bold rounded-xl hover:bg-slate-50 transition-colors"
-                   >
-                     Done
-                   </button>
-                   <button 
-                     onClick={handlePrintReceipt}
-                     className="flex-1 py-3 bg-indigo-600 text-white font-bold rounded-xl shadow-lg shadow-indigo-600/30 hover:bg-indigo-700 transition-colors flex justify-center items-center gap-2"
-                   >
-                     <Printer className="w-5 h-5"/> Print Receipt
-                   </button>
-                 </div>
-               )}
+                </>
+              ) : (
+                <div className="w-full flex gap-2">
+                  <button
+                    onClick={resetModal}
+                    className="flex-1 h-9 bg-white border border-slate-300 text-slate-700 text-xs font-bold rounded-xl hover:bg-slate-50 transition-colors cursor-pointer"
+                  >
+                    Done
+                  </button>
+                  <button
+                    onClick={handlePrintReceipt}
+                    className="flex-1 h-9 bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 hover:to-blue-500 text-white text-xs font-bold rounded-xl shadow-sm transition-all flex justify-center items-center gap-1.5 cursor-pointer"
+                  >
+                    <Printer className="w-4 h-4" /> Print Receipt
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         </div>
       )}
-      
+
       {/* Edit Transaction Modal */}
       {isEditModalOpen && editTx && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-white rounded-3xl w-full max-w-md shadow-2xl overflow-hidden flex flex-col">
-            <div className="px-6 py-4 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
-              <h3 className="font-bold text-xl text-slate-800">Edit Transaction</h3>
-              <button onClick={() => setIsEditModalOpen(false)} className="p-2 bg-white border border-slate-200 text-slate-400 hover:text-rose-500 rounded-full hover:bg-rose-50 transition-colors shadow-sm">
-                <X className="w-5 h-5" />
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 bg-slate-900/60 backdrop-blur-sm">
+          <div className="bg-white rounded-2xl w-full max-w-md shadow-2xl overflow-hidden flex flex-col border border-indigo-200">
+            <div className="px-4 py-2.5 bg-gradient-to-r from-slate-950 via-indigo-950 to-purple-950 flex justify-between items-center">
+              <h3 className="font-black text-sm text-white">Edit Transaction</h3>
+              <button onClick={() => setIsEditModalOpen(false)} className="w-7 h-7 rounded-lg bg-rose-500/90 hover:bg-rose-500 text-white flex items-center justify-center cursor-pointer transition-colors">
+                <X className="w-4 h-4" />
               </button>
             </div>
-            <div className="p-6 space-y-4 max-h-[70vh] overflow-y-auto">
-              <div>
-                <label className="block text-sm font-bold text-slate-700 mb-1">Student Name</label>
-                <input type="text" value={editTx.student} onChange={(e) => handleEditModalChange('student', e.target.value)} className="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 text-sm text-slate-800 font-bold focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20" />
+            <div className="p-4 grid grid-cols-2 gap-2.5 max-h-[70vh] overflow-y-auto">
+              <div className="col-span-2">
+                <label className="block text-[11px] font-bold text-slate-700 mb-1">Student Name</label>
+                <input type="text" value={editTx.student || ''} onChange={(e) => handleEditModalChange('student', e.target.value)} className="w-full h-8 bg-white border border-slate-300 rounded-lg px-2.5 text-xs text-slate-800 font-semibold focus:outline-none focus:border-indigo-500" />
               </div>
               <div>
-                <label className="block text-sm font-bold text-slate-700 mb-1">Class / Section</label>
-                <input type="text" value={editTx.class} onChange={(e) => handleEditModalChange('class', e.target.value)} className="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 text-sm text-slate-800 font-bold focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20" />
+                <label className="block text-[11px] font-bold text-slate-700 mb-1">Class / Section</label>
+                <input type="text" value={editTx.class || ''} onChange={(e) => handleEditModalChange('class', e.target.value)} className="w-full h-8 bg-white border border-slate-300 rounded-lg px-2.5 text-xs text-slate-800 font-semibold focus:outline-none focus:border-indigo-500" />
               </div>
               <div>
-                <label className="block text-sm font-bold text-slate-700 mb-1">Fee Head / Type</label>
-                <input type="text" value={editTx.type} onChange={(e) => handleEditModalChange('type', e.target.value)} className="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 text-sm text-slate-800 font-bold focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20" />
+                <label className="block text-[11px] font-bold text-slate-700 mb-1">Amount (₹)</label>
+                <input type="number" value={editTx.amount ?? 0} onChange={(e) => handleEditModalChange('amount', e.target.value)} className="w-full h-8 bg-white border border-slate-300 rounded-lg px-2.5 text-xs text-slate-900 font-mono font-bold focus:outline-none focus:border-indigo-500 tabular-nums" />
+              </div>
+              <div className="col-span-2">
+                <label className="block text-[11px] font-bold text-slate-700 mb-1">Fee Head / Type</label>
+                <input type="text" value={editTx.type || ''} onChange={(e) => handleEditModalChange('type', e.target.value)} className="w-full h-8 bg-white border border-slate-300 rounded-lg px-2.5 text-xs text-slate-800 font-semibold focus:outline-none focus:border-indigo-500" />
               </div>
               <div>
-                <label className="block text-sm font-bold text-slate-700 mb-1">Amount</label>
-                <input type="number" value={editTx.amount} onChange={(e) => handleEditModalChange('amount', e.target.value)} className="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 text-sm text-slate-800 font-bold focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20" />
-              </div>
-              <div>
-                <label className="block text-sm font-bold text-slate-700 mb-1">Date</label>
+                <label className="block text-[11px] font-bold text-slate-700 mb-1">Date</label>
                 <input type="date" value={editTx.date ? new Date(editTx.date).toISOString().split('T')[0] : ''} onChange={(e) => {
                   if (e.target.value) handleEditModalChange('date', new Date(e.target.value).toISOString());
-                }} className="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 text-sm text-slate-800 font-bold focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20" />
+                }} className="w-full h-8 bg-white border border-slate-300 rounded-lg px-2 text-xs text-slate-800 font-semibold focus:outline-none focus:border-indigo-500" />
               </div>
               <div>
-                <label className="block text-sm font-bold text-slate-700 mb-1">Payment Mode</label>
-                <select value={editTx.mode} onChange={(e) => handleEditModalChange('mode', e.target.value)} className="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 text-sm text-slate-800 font-bold focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20">
+                <label className="block text-[11px] font-bold text-slate-700 mb-1">Payment Mode</label>
+                <select value={editTx.mode || '-'} onChange={(e) => handleEditModalChange('mode', e.target.value)} className="w-full h-8 bg-white border border-slate-300 rounded-lg px-2 text-xs text-slate-800 font-semibold focus:outline-none focus:border-indigo-500">
                   <option value="-">-</option>
                   <option value="UPI">UPI</option>
                   <option value="Cash">Cash</option>
@@ -661,20 +781,20 @@ export default function Fees() {
                   <option value="Cheque">Cheque</option>
                 </select>
               </div>
-               <div>
-                <label className="block text-sm font-bold text-slate-700 mb-1">Status</label>
-                <select value={editTx.status} onChange={(e) => handleEditModalChange('status', e.target.value)} className="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 text-sm text-slate-800 font-bold focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20">
+              <div className="col-span-2">
+                <label className="block text-[11px] font-bold text-slate-700 mb-1">Status</label>
+                <select value={editTx.status || 'Pending'} onChange={(e) => handleEditModalChange('status', e.target.value)} className="w-full h-8 bg-white border border-slate-300 rounded-lg px-2.5 text-xs text-slate-800 font-bold focus:outline-none focus:border-indigo-500">
                   <option value="Paid">Paid</option>
                   <option value="Pending">Pending</option>
                   <option value="Overdue">Overdue</option>
                 </select>
               </div>
             </div>
-            <div className="p-6 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-3 mt-auto">
-              <button onClick={() => setIsEditModalOpen(false)} className="px-6 py-2.5 bg-white border border-slate-200 text-slate-700 font-bold rounded-xl hover:bg-slate-50 transition-colors">
+            <div className="px-4 py-2.5 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2 mt-auto">
+              <button onClick={() => setIsEditModalOpen(false)} className="h-8 px-4 bg-white border border-slate-300 text-slate-700 text-xs font-bold rounded-lg hover:bg-slate-100 cursor-pointer">
                 Cancel
               </button>
-              <button onClick={saveEditModal} className="px-6 py-2.5 bg-indigo-600 text-white font-bold rounded-xl shadow-lg shadow-indigo-600/30 hover:bg-indigo-700 transition-all">
+              <button onClick={saveEditModal} className="h-8 px-4 bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 hover:to-blue-500 text-white text-xs font-bold rounded-lg shadow-sm cursor-pointer">
                 Save Changes
               </button>
             </div>
@@ -684,26 +804,32 @@ export default function Fees() {
 
       {/* Generate Challan Modal */}
       {isChallanModalOpen && !challansGenerated && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-white rounded-3xl w-full max-w-md shadow-2xl overflow-hidden flex flex-col min-h-[400px]">
-            <div className="px-6 py-4 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
-              <h3 className="font-bold text-xl text-slate-800">Generate Fee Challan</h3>
-              <button onClick={resetChallanModal} className="p-2 bg-white border border-slate-200 text-slate-400 hover:text-rose-500 rounded-full hover:bg-rose-50 transition-colors shadow-sm">
-                <X className="w-5 h-5" />
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 bg-slate-900/60 backdrop-blur-sm">
+          <div className="bg-white rounded-2xl w-full max-w-md shadow-2xl overflow-hidden flex flex-col border border-amber-200">
+            <div className="px-4 py-2.5 bg-gradient-to-r from-slate-950 via-indigo-950 to-purple-950 flex justify-between items-center">
+              <h3 className="font-black text-sm text-white">Generate Fee Challan</h3>
+              <button onClick={resetChallanModal} className="w-7 h-7 rounded-lg bg-rose-500/90 hover:bg-rose-500 text-white flex items-center justify-center cursor-pointer transition-colors">
+                <X className="w-4 h-4" />
               </button>
             </div>
-            
-            <div className="p-6 flex-1 space-y-6">
-              <div className="flex gap-4 p-1 bg-slate-100 rounded-xl">
+
+            <div className="p-4 flex-1 space-y-3">
+              <div className="grid grid-cols-2 gap-1.5 p-1 bg-amber-50 border border-amber-200 rounded-xl">
                 <button
-                  onClick={() => setChallanType('individual')}
-                  className={cn("flex-1 py-2 text-sm font-bold rounded-lg transition-all text-center", challanType === 'individual' ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-500 hover:text-slate-700')}
+                  onClick={() => { setChallanType('individual'); setChallanError(''); }}
+                  className={cn(
+                    "h-8 text-xs font-bold rounded-lg transition-all cursor-pointer",
+                    challanType === 'individual' ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-sm' : 'text-amber-800 hover:bg-amber-100'
+                  )}
                 >
                   Individual Student
                 </button>
                 <button
-                  onClick={() => setChallanType('bulk')}
-                  className={cn("flex-1 py-2 text-sm font-bold rounded-lg transition-all text-center", challanType === 'bulk' ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-500 hover:text-slate-700')}
+                  onClick={() => { setChallanType('bulk'); setChallanError(''); }}
+                  className={cn(
+                    "h-8 text-xs font-bold rounded-lg transition-all cursor-pointer",
+                    challanType === 'bulk' ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-sm' : 'text-amber-800 hover:bg-amber-100'
+                  )}
                 >
                   Bulk (Class-wise)
                 </button>
@@ -711,11 +837,11 @@ export default function Fees() {
 
               {challanType === 'individual' ? (
                 <div>
-                  <label className="block text-sm font-bold text-slate-700 mb-2">Select Student</label>
-                  <select 
-                    value={challanSelectedStudentId} 
-                    onChange={(e) => setChallanSelectedStudentId(e.target.value)} 
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm text-slate-800 font-bold focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1">Select Student</label>
+                  <select
+                    value={challanSelectedStudentId}
+                    onChange={(e) => { setChallanSelectedStudentId(e.target.value); setChallanError(''); }}
+                    className="w-full h-9 bg-slate-50 border border-slate-300 rounded-lg px-3 text-xs text-slate-800 font-semibold focus:outline-none focus:border-amber-500"
                   >
                     <option value="">-- Choose Student --</option>
                     {students.map(s => (
@@ -725,11 +851,11 @@ export default function Fees() {
                 </div>
               ) : (
                 <div>
-                  <label className="block text-sm font-bold text-slate-700 mb-2">Select Class</label>
-                  <select 
-                    value={challanSelectedClass} 
-                    onChange={(e) => setChallanSelectedClass(e.target.value)} 
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm text-slate-800 font-bold focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1">Select Class</label>
+                  <select
+                    value={challanSelectedClass}
+                    onChange={(e) => { setChallanSelectedClass(e.target.value); setChallanError(''); }}
+                    className="w-full h-9 bg-slate-50 border border-slate-300 rounded-lg px-3 text-xs text-slate-800 font-semibold focus:outline-none focus:border-amber-500"
                   >
                     <option value="">-- Choose Class --</option>
                     {uniqueClasses.map(c => (
@@ -738,16 +864,23 @@ export default function Fees() {
                   </select>
                 </div>
               )}
+
+              {challanError && (
+                <div className="flex items-center gap-2 p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{challanError}</span>
+                </div>
+              )}
             </div>
 
-            <div className="p-6 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-3 mt-auto">
-              <button onClick={resetChallanModal} className="px-6 py-2.5 bg-white border border-slate-200 text-slate-700 font-bold rounded-xl hover:bg-slate-50 transition-colors">
+            <div className="px-4 py-2.5 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2 mt-auto">
+              <button onClick={resetChallanModal} className="h-8 px-4 bg-white border border-slate-300 text-slate-700 text-xs font-bold rounded-lg hover:bg-slate-100 cursor-pointer">
                 Cancel
               </button>
-              <button 
-                onClick={handleGenerateChallan} 
+              <button
+                onClick={handleGenerateChallan}
                 disabled={(challanType === 'individual' && !challanSelectedStudentId) || (challanType === 'bulk' && !challanSelectedClass)}
-                className="px-6 py-2.5 bg-indigo-600 text-white font-bold rounded-xl shadow-lg shadow-indigo-600/30 hover:bg-indigo-700 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                className="h-8 px-4 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-white text-xs font-bold rounded-lg shadow-sm disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
               >
                 Generate {challanType === 'bulk' ? 'Challans' : 'Challan'}
               </button>
@@ -757,34 +890,34 @@ export default function Fees() {
       )}
 
       {isChallanModalOpen && challansGenerated && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm animate-in fade-in duration-200 print:hidden">
-          <div className="bg-white rounded-3xl w-full max-w-md shadow-2xl overflow-hidden flex flex-col min-h-[300px]">
-             <div className="px-6 py-4 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
-              <h3 className="font-bold text-xl text-slate-800">Challans Generated</h3>
-              <button onClick={resetChallanModal} className="p-2 bg-white border border-slate-200 text-slate-400 hover:text-rose-500 rounded-full hover:bg-rose-50 transition-colors shadow-sm">
-                <X className="w-5 h-5" />
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 bg-slate-900/60 backdrop-blur-sm print:hidden">
+          <div className="bg-white rounded-2xl w-full max-w-md shadow-2xl overflow-hidden flex flex-col border border-emerald-200">
+            <div className="px-4 py-2.5 bg-gradient-to-r from-slate-950 via-indigo-950 to-purple-950 flex justify-between items-center">
+              <h3 className="font-black text-sm text-white">Challans Ready</h3>
+              <button onClick={resetChallanModal} className="w-7 h-7 rounded-lg bg-rose-500/90 hover:bg-rose-500 text-white flex items-center justify-center cursor-pointer transition-colors">
+                <X className="w-4 h-4" />
               </button>
             </div>
             <div className="p-6 flex-1 flex flex-col items-center justify-center text-center">
-               <div className="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mb-4 animate-bounce">
-                 <CheckCircle className="w-8 h-8" />
-               </div>
-               <h2 className="text-xl font-bold text-slate-800 mb-2">Success!</h2>
-               <p className="text-slate-500">Successfully generated {generatedChallans.length} challan(s).</p>
+              <div className="w-12 h-12 bg-gradient-to-br from-emerald-500 to-teal-600 text-white rounded-2xl flex items-center justify-center mb-3 shadow-md">
+                <CheckCircle className="w-6 h-6" />
+              </div>
+              <h2 className="text-base font-black text-slate-900 mb-1">Generated Successfully</h2>
+              <p className="text-xs text-slate-600">{generatedChallans.length} challan(s) ready for A4 printing.</p>
             </div>
-            <div className="p-6 bg-slate-50 border-t border-slate-100 flex items-center gap-3 mt-auto">
-               <button 
-                 onClick={resetChallanModal}
-                 className="flex-1 py-3 bg-white border border-slate-200 text-slate-700 font-bold rounded-xl hover:bg-slate-50 transition-colors"
-               >
-                 Close
-               </button>
-               <button 
-                 onClick={handlePrintChallans}
-                 className="flex-1 py-3 bg-indigo-600 text-white font-bold rounded-xl shadow-lg shadow-indigo-600/30 hover:bg-indigo-700 transition-colors flex justify-center items-center gap-2"
-               >
-                 <Printer className="w-5 h-5"/> Print
-               </button>
+            <div className="px-4 py-2.5 bg-slate-50 border-t border-slate-200 flex items-center gap-2 mt-auto">
+              <button
+                onClick={resetChallanModal}
+                className="flex-1 h-8 bg-white border border-slate-300 text-slate-700 text-xs font-bold rounded-lg hover:bg-slate-100 cursor-pointer"
+              >
+                Close
+              </button>
+              <button
+                onClick={handlePrintChallans}
+                className="flex-1 h-8 bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 hover:to-blue-500 text-white text-xs font-bold rounded-lg shadow-sm flex justify-center items-center gap-1.5 cursor-pointer"
+              >
+                <Printer className="w-3.5 h-3.5" /> Print
+              </button>
             </div>
           </div>
         </div>
@@ -885,34 +1018,34 @@ export default function Fees() {
 
       {/* Receipt Modal */}
       {isReceiptModalOpen && selectedReceiptTx && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm animate-in fade-in duration-200 print:hidden">
-          <div className="bg-white rounded-3xl w-full max-w-md shadow-2xl overflow-hidden flex flex-col min-h-[300px]">
-             <div className="px-6 py-4 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
-              <h3 className="font-bold text-xl text-slate-800">Fee Receipt Preview</h3>
-              <button onClick={closeReceiptModal} className="p-2 bg-white border border-slate-200 text-slate-400 hover:text-rose-500 rounded-full hover:bg-rose-50 transition-colors shadow-sm">
-                <X className="w-5 h-5" />
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 bg-slate-900/60 backdrop-blur-sm print:hidden">
+          <div className="bg-white rounded-2xl w-full max-w-md shadow-2xl overflow-hidden flex flex-col border border-indigo-200">
+            <div className="px-4 py-2.5 bg-gradient-to-r from-slate-950 via-indigo-950 to-purple-950 flex justify-between items-center">
+              <h3 className="font-black text-sm text-white">Fee Receipt Preview</h3>
+              <button onClick={closeReceiptModal} className="w-7 h-7 rounded-lg bg-rose-500/90 hover:bg-rose-500 text-white flex items-center justify-center cursor-pointer transition-colors">
+                <X className="w-4 h-4" />
               </button>
             </div>
             <div className="p-6 flex-1 flex flex-col items-center justify-center text-center">
-               <div className="w-16 h-16 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center mb-4">
-                 <FileText className="w-8 h-8" />
-               </div>
-               <h2 className="text-xl font-bold text-slate-800 mb-2">Receipt #{selectedReceiptTx.id}</h2>
-               <p className="text-slate-500">Ready to print two copies (Office & Student) on A4.</p>
+              <div className="w-12 h-12 bg-gradient-to-br from-indigo-500 to-blue-600 text-white rounded-2xl flex items-center justify-center mb-3 shadow-md">
+                <FileText className="w-6 h-6" />
+              </div>
+              <h2 className="text-base font-black text-slate-900 font-mono mb-1">Receipt #{selectedReceiptTx.id}</h2>
+              <p className="text-xs text-slate-600">Ready to print two copies (Office &amp; Student) on A4.</p>
             </div>
-            <div className="p-6 bg-slate-50 border-t border-slate-100 flex items-center gap-3 mt-auto">
-               <button 
-                 onClick={closeReceiptModal}
-                 className="flex-1 py-3 bg-white border border-slate-200 text-slate-700 font-bold rounded-xl hover:bg-slate-50 transition-colors"
-               >
-                 Cancel
-               </button>
-               <button 
-                 onClick={() => window.print()}
-                 className="flex-1 py-3 bg-blue-600 text-white font-bold rounded-xl shadow-lg shadow-blue-600/30 hover:bg-blue-700 transition-colors flex justify-center items-center gap-2"
-               >
-                 <Printer className="w-5 h-5"/> Print
-               </button>
+            <div className="px-4 py-2.5 bg-slate-50 border-t border-slate-200 flex items-center gap-2 mt-auto">
+              <button
+                onClick={closeReceiptModal}
+                className="flex-1 h-8 bg-white border border-slate-300 text-slate-700 text-xs font-bold rounded-lg hover:bg-slate-100 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => window.print()}
+                className="flex-1 h-8 bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 hover:to-blue-500 text-white text-xs font-bold rounded-lg shadow-sm flex justify-center items-center gap-1.5 cursor-pointer"
+              >
+                <Printer className="w-3.5 h-3.5" /> Print
+              </button>
             </div>
           </div>
         </div>
