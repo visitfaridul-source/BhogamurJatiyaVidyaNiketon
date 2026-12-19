@@ -19,12 +19,26 @@ import {
   ChevronDown,
   X,
   RotateCcw,
-  FileUp
+  FileUp,
+  Printer,
+  ChevronLeft,
+  ChevronRight,
+  Award,
+  Check
 } from 'lucide-react';
 import { useSchool, StudentResult, SubjectMark } from '../../context/SchoolContext';
+import { useWebsite } from '../../context/WebsiteContext';
 import { useConfirm } from '../../context/ConfirmationContext';
 import { cn, formatSerialRoll, findMatchingStudent } from '../../lib/utils';
 import { getStudentsInResultSeries } from './ResultsManagement';
+import MarksheetCard, {
+  MARKSHEET_TEMPLATES,
+  MarksheetTemplateId,
+  MarksheetOptions,
+  DEFAULT_MARKSHEET_OPTIONS,
+  MarksheetSchoolInfo,
+  MarksheetStudentMeta
+} from '../../components/results/MarksheetTemplates';
 
 const CLASSES = [
   'Nursery', 'LKG', 'UKG',
@@ -94,7 +108,7 @@ const buildInitialGrid = (): string[][] => {
 };
 
 type DuplicateMode = 'update' | 'skip' | 'keep';
-type StudioView = 'grid' | 'preview' | 'paste';
+type StudioView = 'grid' | 'preview' | 'paste' | 'marksheets';
 type PreviewFilter = 'ALL' | 'NEW' | 'DUPLICATE' | 'PASS' | 'FAIL' | 'UNMATCHED';
 
 interface ParsedAuditRow extends StudentResult {
@@ -109,6 +123,7 @@ interface ParsedAuditRow extends StudentResult {
 export default function ResultImport() {
   const navigate = useNavigate();
   const { results, setResults, students } = useSchool();
+  const { settings } = useWebsite();
   const { confirm } = useConfirm();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -130,6 +145,15 @@ export default function ResultImport() {
   const [parseError, setParseError] = useState('');
   const [auditRows, setAuditRows] = useState<ParsedAuditRow[]>([]);
   const [isImporting, setIsImporting] = useState(false);
+
+  // Marksheet Studio state
+  const [selectedTemplate, setSelectedTemplate] = useState<MarksheetTemplateId>('heritage-gold');
+  const [marksheetSource, setMarksheetSource] = useState<'import' | 'saved'>('import');
+  const [savedScopeAll, setSavedScopeAll] = useState(true);
+  const [marksheetIdx, setMarksheetIdx] = useState(0);
+  const [marksheetZoom, setMarksheetZoom] = useState<number>(0.78);
+  const [marksheetOptions, setMarksheetOptions] = useState<MarksheetOptions>(DEFAULT_MARKSHEET_OPTIONS);
+  const [printAllMode, setPrintAllMode] = useState(false);
 
   const showNotice = (type: 'success' | 'warning' | 'error' | 'info', message: string) => {
     setNotice({ type, message });
@@ -297,6 +321,78 @@ export default function ResultImport() {
     auditRows.forEach((r) => map.set(r.rowNumber, r));
     return map;
   }, [auditRows]);
+
+  const schoolInfo: MarksheetSchoolInfo = useMemo(() => ({
+    schoolName: settings?.schoolName || 'School Management System',
+    address: settings?.address || '',
+    phone: settings?.phone || '',
+    email: settings?.email || '',
+    logoUrl: settings?.logoUrl || null,
+    principalName: settings?.principalName || '',
+    principalSignatureUrl: settings?.principalSignatureUrl || '',
+    sessionLabel: `Session ${new Date().getFullYear()}-${String(new Date().getFullYear() + 1).slice(-2)}`
+  }), [settings]);
+
+  const savedScopedResults = useMemo(() => {
+    if (savedScopeAll) return results;
+    return results.filter(
+      (r) =>
+        isTargetClassMatch(r.className, selectedClass) &&
+        (!selectedExam || (r.examName || '').toLowerCase() === selectedExam.toLowerCase())
+    );
+  }, [results, savedScopeAll, selectedClass, selectedExam]);
+
+  const marksheetRecords: StudentResult[] = useMemo(() => {
+    return marksheetSource === 'import' ? auditRows : savedScopedResults;
+  }, [marksheetSource, auditRows, savedScopedResults]);
+
+  useEffect(() => {
+    setMarksheetIdx((prev) => {
+      if (marksheetRecords.length === 0) return 0;
+      return Math.min(prev, marksheetRecords.length - 1);
+    });
+  }, [marksheetRecords.length]);
+
+  const activeMarksheet = marksheetRecords[marksheetIdx] || null;
+
+  const getStudentMetaForResult = (res: StudentResult): MarksheetStudentMeta => {
+    const matched = findMatchingStudent(students, res.studentId, res.studentName, res.className);
+    if (!matched) return {};
+    const rawPhoto = matched.photoUrl || (matched.avatar && !matched.avatar.includes('dicebear.com') ? matched.avatar : '');
+    return {
+      fatherName: matched.parentName && matched.parentName !== '-' ? matched.parentName : '',
+      motherName: matched.motherName || '',
+      dob: matched.dob || '',
+      section: matched.section || '',
+      photoUrl: rawPhoto || ''
+    };
+  };
+
+  const handleOpenMarksheetsTab = () => {
+    if (auditRows.length === 0 && results.length > 0) {
+      setMarksheetSource('saved');
+    } else if (auditRows.length > 0) {
+      setMarksheetSource('import');
+    }
+    setView('marksheets');
+  };
+
+  const handlePrintMarksheets = (all: boolean) => {
+    if (marksheetRecords.length === 0) return;
+    setPrintAllMode(all);
+    setTimeout(() => {
+      window.print();
+    }, 100);
+  };
+
+  const printTargets = useMemo(() => {
+    if (printAllMode) return marksheetRecords;
+    return activeMarksheet ? [activeMarksheet] : [];
+  }, [printAllMode, marksheetRecords, activeMarksheet]);
+
+  const toggleMarksheetOption = (key: keyof MarksheetOptions) => {
+    setMarksheetOptions((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
 
   const updateCell = (rIdx: number, cIdx: number, value: string) => {
     setGridData((prev) => {
@@ -630,6 +726,41 @@ export default function ResultImport() {
 
   return (
     <div className="space-y-2">
+      <style>{`
+        @media print {
+          @page {
+            size: A4 portrait;
+            margin: 5mm;
+          }
+          body * {
+            visibility: hidden !important;
+          }
+          #marksheet-print-zone,
+          #marksheet-print-zone * {
+            visibility: visible !important;
+          }
+          #marksheet-print-zone {
+            position: absolute !important;
+            left: 0 !important;
+            top: 0 !important;
+            width: 100% !important;
+            background: #ffffff !important;
+            z-index: 99999 !important;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+          }
+          #marksheet-print-zone .marksheet-print-page {
+            page-break-after: always;
+            break-after: page;
+            width: 200mm;
+            margin: 0 auto;
+          }
+          #marksheet-print-zone .marksheet-print-page:last-child {
+            page-break-after: auto;
+            break-after: auto;
+          }
+        }
+      `}</style>
       <input
         ref={fileInputRef}
         type="file"
@@ -873,6 +1004,20 @@ export default function ResultImport() {
             >
               <ClipboardPaste className="w-3 h-3" />
               <span>Paste / Drop</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleOpenMarksheetsTab}
+              className={cn(
+                'h-7 px-2.5 rounded-lg border text-[11px] font-bold flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0 transition-all',
+                view === 'marksheets'
+                  ? 'bg-gradient-to-r from-fuchsia-600 to-purple-700 text-white border-purple-700 shadow-sm'
+                  : 'bg-white text-purple-700 border-purple-200 hover:bg-purple-50'
+              )}
+            >
+              <Award className="w-3 h-3" />
+              <span>Marksheets</span>
+              <span className="font-mono text-[10px] tabular-nums opacity-85">6</span>
             </button>
           </div>
         </div>
@@ -1345,6 +1490,305 @@ export default function ResultImport() {
           </div>
         )}
 
+        {/* VIEW 4: MARKSHEET TEMPLATES STUDIO */}
+        {view === 'marksheets' && (
+          <div className="p-2.5 flex-1 overflow-auto grid lg:grid-cols-12 gap-2.5 bg-slate-100/75 min-h-[540px]">
+            {/* Left Compact Template & Options Sidebar */}
+            <div className="lg:col-span-3 space-y-2.5 flex flex-col">
+              {/* 6 Design Templates Selector */}
+              <div className="bg-white rounded-xl border border-indigo-200/80 shadow-xs overflow-hidden">
+                <div className="px-2.5 py-1.5 bg-gradient-to-r from-slate-900 via-indigo-950 to-purple-950 text-white flex items-center justify-between">
+                  <span className="text-[10px] font-black uppercase tracking-wider flex items-center gap-1">
+                    <Award className="w-3 h-3 text-amber-300" />
+                    Templates ({MARKSHEET_TEMPLATES.length})
+                  </span>
+                  <span className="text-[10px] font-bold text-cyan-200">A4 Print</span>
+                </div>
+                <div className="p-2 grid grid-cols-1 gap-1.5">
+                  {MARKSHEET_TEMPLATES.map((tpl) => {
+                    const active = selectedTemplate === tpl.id;
+                    return (
+                      <button
+                        key={tpl.id}
+                        type="button"
+                        onClick={() => setSelectedTemplate(tpl.id)}
+                        className={cn(
+                          'w-full text-left rounded-lg border p-1.5 transition-all cursor-pointer flex items-center gap-2',
+                          active
+                            ? `${tpl.border} bg-slate-50 ring-2 ring-indigo-500/20 shadow-xs`
+                            : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/70'
+                        )}
+                      >
+                        <div className={cn('w-8 h-10 rounded-md bg-gradient-to-br shrink-0 shadow-xs relative overflow-hidden flex items-center justify-center', tpl.swatch)}>
+                          <div className="w-5 h-6 bg-white/90 rounded-[2px] border border-black/10" />
+                          {active && (
+                            <span className="absolute -top-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-indigo-600 text-white flex items-center justify-center">
+                              <Check className="w-2.5 h-2.5" />
+                            </span>
+                          )}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="text-[11px] font-black text-slate-900 truncate">{tpl.name}</span>
+                          </div>
+                          <div className={cn('text-[10px] font-bold truncate', tpl.accent)}>{tpl.tag}</div>
+                          <div className="text-[9px] text-slate-500 truncate">{tpl.bestFor}</div>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Record Source Switcher */}
+              <div className="bg-white rounded-xl border border-indigo-200/80 shadow-xs p-2.5 space-y-2">
+                <div className="text-[10px] font-black uppercase tracking-wider text-slate-600">
+                  Data Source
+                </div>
+                <div className="grid grid-cols-2 gap-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMarksheetSource('import');
+                      setMarksheetIdx(0);
+                    }}
+                    className={cn(
+                      'h-7 px-2 rounded-md border text-[10px] font-bold cursor-pointer whitespace-nowrap transition-all',
+                      marksheetSource === 'import'
+                        ? 'bg-emerald-600 text-white border-emerald-600'
+                        : 'bg-white text-slate-700 border-slate-200 hover:bg-emerald-50'
+                    )}
+                  >
+                    Grid ({auditRows.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMarksheetSource('saved');
+                      setMarksheetIdx(0);
+                    }}
+                    className={cn(
+                      'h-7 px-2 rounded-md border text-[10px] font-bold cursor-pointer whitespace-nowrap transition-all',
+                      marksheetSource === 'saved'
+                        ? 'bg-indigo-600 text-white border-indigo-600'
+                        : 'bg-white text-slate-700 border-slate-200 hover:bg-indigo-50'
+                    )}
+                  >
+                    Saved ({results.length})
+                  </button>
+                </div>
+                {marksheetSource === 'saved' && (
+                  <label className="flex items-center gap-1.5 text-[10px] font-semibold text-slate-700 cursor-pointer select-none pt-0.5">
+                    <input
+                      type="checkbox"
+                      checked={!savedScopeAll}
+                      onChange={(e) => {
+                        setSavedScopeAll(!e.target.checked);
+                        setMarksheetIdx(0);
+                      }}
+                      className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                    />
+                    <span>Filter by {selectedClass} · {selectedExam.split(' ')[0]}</span>
+                  </label>
+                )}
+              </div>
+
+              {/* Marksheet Display Toggles */}
+              <div className="bg-white rounded-xl border border-indigo-200/80 shadow-xs p-2.5 space-y-1.5">
+                <div className="text-[10px] font-black uppercase tracking-wider text-slate-600">
+                  Show / Hide Sections
+                </div>
+                {(
+                  [
+                    ['showGradingScale', 'Grading Scale'],
+                    ['showPassMarks', 'Pass Marks Column'],
+                    ['showRemarks', 'Teacher Remarks'],
+                    ['showSignatures', 'Signatures Block'],
+                    ['showWatermark', 'Background Watermark']
+                  ] as [keyof MarksheetOptions, string][]
+                ).map(([key, label]) => (
+                  <label
+                    key={key}
+                    className="flex items-center justify-between gap-2 text-[11px] font-semibold text-slate-700 cursor-pointer select-none py-0.5"
+                  >
+                    <span>{label}</span>
+                    <input
+                      type="checkbox"
+                      checked={marksheetOptions[key]}
+                      onChange={() => toggleMarksheetOption(key)}
+                      className="rounded border-slate-300 text-purple-600 focus:ring-purple-500"
+                    />
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            {/* Right Live A4 Preview Stage */}
+            <div className="lg:col-span-9 rounded-xl border border-slate-300 bg-white shadow-xs flex flex-col overflow-hidden min-h-[540px]">
+              {/* Preview Toolbar */}
+              <div className="px-2.5 py-1.5 bg-gradient-to-r from-slate-900 via-slate-800 to-indigo-950 text-white flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                  <button
+                    type="button"
+                    disabled={marksheetRecords.length === 0 || marksheetIdx <= 0}
+                    onClick={() => setMarksheetIdx((i) => Math.max(0, i - 1))}
+                    className="h-7 w-7 rounded-md bg-white/10 hover:bg-white/20 disabled:opacity-35 flex items-center justify-center cursor-pointer shrink-0"
+                    title="Previous student"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                  <select
+                    value={marksheetIdx}
+                    disabled={marksheetRecords.length === 0}
+                    onChange={(e) => setMarksheetIdx(Number(e.target.value))}
+                    className="h-7 max-w-[220px] rounded-md bg-white/10 border border-white/20 px-2 text-[11px] font-bold text-white outline-none cursor-pointer disabled:opacity-45"
+                  >
+                    {marksheetRecords.length === 0 ? (
+                      <option value={0} className="text-slate-900">No records loaded</option>
+                    ) : (
+                      marksheetRecords.map((rec, i) => (
+                        <option key={`${rec.id}-${i}`} value={i} className="text-slate-900">
+                          {rec.roll ? `#${rec.roll} · ` : ''}{rec.studentName} ({Number(rec.percentage || 0).toFixed(1)}%)
+                        </option>
+                      ))
+                    )}
+                  </select>
+                  <button
+                    type="button"
+                    disabled={marksheetRecords.length === 0 || marksheetIdx >= marksheetRecords.length - 1}
+                    onClick={() => setMarksheetIdx((i) => Math.min(marksheetRecords.length - 1, i + 1))}
+                    className="h-7 w-7 rounded-md bg-white/10 hover:bg-white/20 disabled:opacity-35 flex items-center justify-center cursor-pointer shrink-0"
+                    title="Next student"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                  <span className="text-[10px] font-mono tabular-nums text-cyan-200 font-bold px-1 whitespace-nowrap">
+                    {marksheetRecords.length > 0 ? `${marksheetIdx + 1} / ${marksheetRecords.length}` : '0 / 0'}
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <div className="flex items-center rounded-md border border-white/20 overflow-hidden">
+                    {[
+                      { label: '65%', val: 0.65 },
+                      { label: '78%', val: 0.78 },
+                      { label: '100%', val: 1 }
+                    ].map((z) => (
+                      <button
+                        key={z.label}
+                        type="button"
+                        onClick={() => setMarksheetZoom(z.val)}
+                        className={cn(
+                          'h-6 px-2 text-[10px] font-bold cursor-pointer whitespace-nowrap',
+                          marksheetZoom === z.val ? 'bg-white text-slate-900' : 'bg-transparent text-slate-200 hover:bg-white/10'
+                        )}
+                      >
+                        {z.label}
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    disabled={!activeMarksheet}
+                    onClick={() => handlePrintMarksheets(false)}
+                    className="h-7 px-2.5 rounded-md bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 disabled:opacity-40 text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    <Printer className="w-3.5 h-3.5" />
+                    <span>Print Current</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={marksheetRecords.length === 0}
+                    onClick={() => handlePrintMarksheets(true)}
+                    className="h-7 px-2.5 rounded-md bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 disabled:opacity-40 text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    <Printer className="w-3.5 h-3.5" />
+                    <span>Print All ({marksheetRecords.length})</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* A4 Sheet Canvas */}
+              <div className="flex-1 overflow-auto p-4 bg-[radial-gradient(#cbd5e1_1px,transparent_1px)] [background-size:16px_16px] bg-slate-200/70">
+                {activeMarksheet ? (
+                  <div className="flex justify-center min-w-fit">
+                    <div
+                      style={{
+                        width: '794px',
+                        transform: `scale(${marksheetZoom})`,
+                        transformOrigin: 'top center',
+                        marginBottom: `${Math.round((marksheetZoom - 1) * 1122)}px`
+                      }}
+                      className="shadow-2xl bg-white"
+                    >
+                      <MarksheetCard
+                        template={selectedTemplate}
+                        result={activeMarksheet}
+                        school={schoolInfo}
+                        studentMeta={getStudentMetaForResult(activeMarksheet)}
+                        options={marksheetOptions}
+                      />
+                    </div>
+                  </div>
+                ) : (
+                  <div className="h-full min-h-[380px] flex flex-col items-center justify-center text-center p-6">
+                    <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-fuchsia-600 to-indigo-600 text-white flex items-center justify-center shadow-md mb-3">
+                      <Award className="w-6 h-6" />
+                    </div>
+                    <h3 className="text-sm font-black text-slate-900">
+                      {marksheetSource === 'import'
+                        ? 'No marks loaded in Entry Grid yet'
+                        : 'No saved results match this filter'}
+                    </h3>
+                    <p className="text-xs text-slate-600 mt-1 max-w-sm">
+                      Load students into the Entry Grid, enter marks, or switch to Saved Results to preview and print all 6 unique A4 marksheet designs.
+                    </p>
+                    <div className="flex flex-wrap items-center justify-center gap-2 mt-4">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          handlePopulateStudents();
+                          setView('grid');
+                        }}
+                        className="h-8 px-3 rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                      >
+                        <Users className="w-3.5 h-3.5" />
+                        <span>Load Students</span>
+                      </button>
+                      {results.length > 0 && marksheetSource === 'import' && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMarksheetSource('saved');
+                            setSavedScopeAll(true);
+                            setMarksheetIdx(0);
+                          }}
+                          className="h-8 px-3 rounded-lg bg-gradient-to-r from-emerald-600 to-teal-600 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                          <span>Use Saved Results ({results.length})</span>
+                        </button>
+                      )}
+                      {marksheetSource === 'saved' && !savedScopeAll && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSavedScopeAll(true);
+                            setMarksheetIdx(0);
+                          }}
+                          className="h-8 px-3 rounded-lg bg-white border border-slate-300 text-slate-800 text-xs font-bold cursor-pointer whitespace-nowrap"
+                        >
+                          Show All Saved ({results.length})
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Compact Summary Footer */}
         <div className="px-3 py-1.5 bg-gradient-to-r from-slate-50 via-indigo-50/40 to-emerald-50/40 border-t border-indigo-200/80 flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold text-slate-600 tabular-nums">
           <div className="flex flex-wrap items-center gap-3">
@@ -1367,6 +1811,21 @@ export default function ResultImport() {
             </button>
           </div>
         </div>
+      </div>
+
+      {/* Dedicated Vector A4 Print Container */}
+      <div id="marksheet-print-zone" className="hidden print:block">
+        {printTargets.map((rec, idx) => (
+          <div key={`print-${rec.id}-${idx}`} className="marksheet-print-page">
+            <MarksheetCard
+              template={selectedTemplate}
+              result={rec}
+              school={schoolInfo}
+              studentMeta={getStudentMetaForResult(rec)}
+              options={marksheetOptions}
+            />
+          </div>
+        ))}
       </div>
     </div>
   );
