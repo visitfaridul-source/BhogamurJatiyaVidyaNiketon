@@ -4,7 +4,8 @@ import { useSchool, StudentResult, SubjectMark } from '../../context/SchoolConte
 import { useAuth } from '../../context/AuthContext';
 import { useConfirm } from '../../context/ConfirmationContext';
 import { useWebsite } from '../../context/WebsiteContext';
-import { Search, Plus, Edit2, Trash2, CheckCircle2, XCircle, FileSpreadsheet, ChevronDown, Download, Award, BookOpen, Printer, Sparkles, TrendingUp, ExternalLink, Lock, Unlock, ShieldAlert, ListOrdered, RotateCcw, X } from 'lucide-react';
+import { Search, Plus, Edit2, Trash2, CheckCircle2, XCircle, FileSpreadsheet, ChevronDown, Download, Award, BookOpen, Printer, Sparkles, TrendingUp, ExternalLink, Lock, Unlock, ShieldAlert, ListOrdered, RotateCcw, X, ClipboardList, CheckSquare, Square, FileText } from 'lucide-react';
+import { SELECTED_DOCS_STORAGE_KEY } from './ResultDocumentsStudio';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn, formatSerialRoll, findMatchingStudent, resolveResultRoll } from '../../lib/utils';
 import html2pdf from 'html2pdf.js';
@@ -115,6 +116,7 @@ export default function ResultsManagement() {
   const { settings, updateSettings } = useWebsite();
   const [showRestrictionModal, setShowRestrictionModal] = useState(false);
   const [isUpdatingRestriction, setIsUpdatingRestriction] = useState(false);
+  const [selectedResultIds, setSelectedResultIds] = useState<string[]>([]);
 
   const toggleClassRestriction = async (className: string) => {
     setIsUpdatingRestriction(true);
@@ -1291,6 +1293,45 @@ export default function ResultsManagement() {
       : 0;
   const hasActiveFilters = searchTerm.trim() !== '' || selectedExamFilter !== 'ALL';
 
+  const selectedResultSet = new Set(selectedResultIds);
+  const allFilteredSelected =
+    filteredResults.length > 0 && filteredResults.every(r => selectedResultSet.has(r.id));
+
+  const toggleSelectAllFiltered = () => {
+    if (allFilteredSelected) {
+      const visibleIds = new Set(filteredResults.map(r => r.id));
+      setSelectedResultIds(prev => prev.filter(id => !visibleIds.has(id)));
+    } else {
+      const merged = new Set(selectedResultIds);
+      filteredResults.forEach(r => merged.add(r.id));
+      setSelectedResultIds(Array.from(merged));
+    }
+  };
+
+  const toggleSelectResult = (id: string) => {
+    setSelectedResultIds(prev => (prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]));
+  };
+
+  const handleOpenDocsStudio = () => {
+    const targetIds = selectedResultIds.length > 0
+      ? selectedResultIds
+      : filteredResults.map(r => r.id);
+    try {
+      sessionStorage.setItem(SELECTED_DOCS_STORAGE_KEY, JSON.stringify(targetIds));
+    } catch {
+      // ignore storage errors
+    }
+    navigate('/admin/results/documents', {
+      state: {
+        tab: 'marksheets',
+        selectedResultIds: targetIds,
+        scope: selectedResultIds.length > 0 ? 'selected' : 'class',
+        className: selectedClassFilter || 'Class 10',
+        examName: selectedExamFilter !== 'ALL' ? selectedExamFilter : 'ALL'
+      }
+    });
+  };
+
   const getExamBadgeStyle = (examName: string) => {
     if (examName === 'Unit Test 1') return 'bg-sky-50/70 text-sky-800';
     if (examName === 'Unit Test 2') return 'bg-violet-50/70 text-violet-800';
@@ -1408,6 +1449,24 @@ export default function ResultsManagement() {
                 >
                   <FileSpreadsheet className="w-3 h-3" />
                   <span>Excel</span>
+                </button>
+                <button
+                  onClick={() => navigate('/admin/results/imported')}
+                  className="h-7 flex items-center gap-1 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-white px-2 rounded-lg transition-all font-bold text-[11px] shadow-sm whitespace-nowrap shrink-0 cursor-pointer"
+                  title="View imported & loaded students"
+                >
+                  <ClipboardList className="w-3 h-3" />
+                  <span>Imported</span>
+                </button>
+                <button
+                  onClick={handleOpenDocsStudio}
+                  className="h-7 flex items-center gap-1 bg-gradient-to-r from-fuchsia-600 via-purple-600 to-teal-600 hover:from-fuchsia-500 hover:to-teal-500 text-white px-2.5 rounded-lg transition-all font-bold text-[11px] shadow-sm whitespace-nowrap shrink-0 cursor-pointer"
+                  title="Open unified Marksheets (6 templates) & Admit Cards (2/page Assamese schedule) Studio"
+                >
+                  <FileText className="w-3 h-3" />
+                  <span>
+                    Marksheets &amp; Admit{selectedResultIds.length > 0 ? ` (${selectedResultIds.length})` : ''}
+                  </span>
                 </button>
                 <button
                   onClick={() => navigate('/admin/results/import')}
@@ -1537,6 +1596,16 @@ export default function ResultsManagement() {
           <table className="w-full text-left text-[11px] text-slate-700 relative border-collapse border border-slate-300 [&_th]:border [&_th]:border-slate-300/60 [&_td]:border [&_td]:border-slate-300">
             <thead className="bg-gradient-to-r from-indigo-900 via-blue-900 to-cyan-800 text-white font-bold sticky top-0 z-10 uppercase tracking-wider text-[10px]">
               <tr>
+                <th className="px-2 py-1.5 w-9 text-center">
+                  <button
+                    type="button"
+                    onClick={toggleSelectAllFiltered}
+                    className="inline-flex items-center justify-center text-white cursor-pointer"
+                    title={allFilteredSelected ? 'Deselect visible rows' : 'Select visible rows for Marksheets & Admit Cards'}
+                  >
+                    {allFilteredSelected ? <CheckSquare className="w-3.5 h-3.5" /> : <Square className="w-3.5 h-3.5" />}
+                  </button>
+                </th>
                 <th className="px-2 py-1.5 w-14 text-center">Roll</th>
                 <th className="px-2.5 py-1.5">Student</th>
                 <th className="px-2 py-1.5 w-24 text-center">Class</th>
@@ -1551,11 +1620,20 @@ export default function ResultsManagement() {
               {filteredResults.map((result, idx) => {
                 const matchedStudent = findMatchingStudent(students, result.studentId, result.studentName, result.className);
                 const displayRoll = resolveResultRoll(matchedStudent, result);
+                const isSelectedRow = selectedResultSet.has(result.id);
                 return (
                 <tr key={result.id} className={cn(
                   "transition-colors hover:bg-indigo-50/75",
-                  idx % 2 === 0 ? "bg-white" : "bg-slate-50/70"
+                  isSelectedRow ? "bg-purple-50/80" : idx % 2 === 0 ? "bg-white" : "bg-slate-50/70"
                 )}>
+                  <td className="px-2 py-1 text-center">
+                    <input
+                      type="checkbox"
+                      checked={isSelectedRow}
+                      onChange={() => toggleSelectResult(result.id)}
+                      className="rounded border-slate-400 text-purple-600 focus:ring-purple-500 cursor-pointer"
+                    />
+                  </td>
                   <td className="px-2 py-1 text-center whitespace-nowrap font-mono font-bold text-indigo-800 bg-indigo-50/40 tabular-nums">
                     {displayRoll || '-'}
                   </td>
@@ -1697,7 +1775,7 @@ export default function ResultsManagement() {
               })}
               {filteredResults.length === 0 && (
                 <tr>
-                  <td colSpan={8} className="px-4 py-10 text-center text-slate-500 bg-slate-50/40 font-medium">
+                  <td colSpan={9} className="px-4 py-10 text-center text-slate-500 bg-slate-50/40 font-medium">
                     No results found for the selected filter.
                   </td>
                 </tr>
@@ -1708,10 +1786,24 @@ export default function ResultsManagement() {
 
         {/* Compact Summary Footer */}
         <div className="px-3 py-1.5 bg-gradient-to-r from-slate-50 via-indigo-50/40 to-cyan-50/40 border-t border-indigo-200/80 flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold text-slate-600 tabular-nums">
-          <span>
-            Showing <strong className="text-slate-900">{filteredResults.length}</strong> of <strong className="text-indigo-700">{examCounts.ALL}</strong> records
-            {selectedClassFilter ? ` · ${selectedClassFilter}` : ''}
-          </span>
+          <div className="flex flex-wrap items-center gap-3">
+            <span>
+              Showing <strong className="text-slate-900">{filteredResults.length}</strong> of <strong className="text-indigo-700">{examCounts.ALL}</strong> records
+              {selectedClassFilter ? ` · ${selectedClassFilter}` : ''}
+            </span>
+            {selectedResultIds.length > 0 && (
+              <span className="text-purple-800">
+                Selected: <strong>{selectedResultIds.length}</strong>{' '}
+                <button
+                  type="button"
+                  onClick={() => setSelectedResultIds([])}
+                  className="underline font-bold hover:text-purple-950 cursor-pointer ml-1"
+                >
+                  Clear
+                </button>
+              </span>
+            )}
+          </div>
           <div className="flex items-center gap-3">
             <span className="text-emerald-700">Pass Rate: <strong>{passPctDisplay}%</strong></span>
             <span className="text-indigo-700">Average: <strong>{avgPctDisplay}%</strong></span>

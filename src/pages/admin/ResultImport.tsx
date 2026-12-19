@@ -20,39 +20,13 @@ import {
   X,
   RotateCcw,
   FileUp,
-  Printer,
-  ChevronLeft,
-  ChevronRight,
-  Award,
-  Check,
-  IdCard,
-  CalendarDays
+  ClipboardList
 } from 'lucide-react';
 import { useSchool, StudentResult, SubjectMark } from '../../context/SchoolContext';
-import { useWebsite } from '../../context/WebsiteContext';
 import { useConfirm } from '../../context/ConfirmationContext';
 import { cn, formatSerialRoll, findMatchingStudent } from '../../lib/utils';
 import { getStudentsInResultSeries } from './ResultsManagement';
-import MarksheetCard, {
-  MARKSHEET_TEMPLATES,
-  MarksheetTemplateId,
-  MarksheetOptions,
-  DEFAULT_MARKSHEET_OPTIONS,
-  MarksheetSchoolInfo,
-  MarksheetStudentMeta
-} from '../../components/results/MarksheetTemplates';
-import AdmitCardPairSheet, {
-  ADMIT_CARD_TEMPLATES,
-  AdmitCardTemplateId,
-  AdmitCardOptions,
-  DEFAULT_ADMIT_CARD_OPTIONS,
-  AdmitScheduleRow,
-  DEFAULT_ASSAMESE_SCHEDULE,
-  ASSAMESE_DAY_OPTIONS,
-  ASSAMESE_SUBJECT_PRESETS,
-  AdmitCardFeeSummary,
-  AdmitCardStudentData
-} from '../../components/results/AdmitCardTemplates';
+import { LATEST_IMPORT_STORAGE_KEY } from './ResultDocumentsStudio';
 
 const CLASSES = [
   'Nursery', 'LKG', 'UKG',
@@ -122,7 +96,7 @@ const buildInitialGrid = (): string[][] => {
 };
 
 type DuplicateMode = 'update' | 'skip' | 'keep';
-type StudioView = 'grid' | 'preview' | 'paste' | 'marksheets' | 'admitcards';
+type StudioView = 'grid' | 'preview' | 'paste';
 type PreviewFilter = 'ALL' | 'NEW' | 'DUPLICATE' | 'PASS' | 'FAIL' | 'UNMATCHED';
 
 interface ParsedAuditRow extends StudentResult {
@@ -136,8 +110,7 @@ interface ParsedAuditRow extends StudentResult {
 
 export default function ResultImport() {
   const navigate = useNavigate();
-  const { results, setResults, students, feesTransactions } = useSchool();
-  const { settings } = useWebsite();
+  const { results, setResults, students } = useSchool();
   const { confirm } = useConfirm();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -159,26 +132,6 @@ export default function ResultImport() {
   const [parseError, setParseError] = useState('');
   const [auditRows, setAuditRows] = useState<ParsedAuditRow[]>([]);
   const [isImporting, setIsImporting] = useState(false);
-
-  // Marksheet Studio state
-  const [selectedTemplate, setSelectedTemplate] = useState<MarksheetTemplateId>('heritage-gold');
-  const [marksheetSource, setMarksheetSource] = useState<'import' | 'saved'>('import');
-  const [savedScopeAll, setSavedScopeAll] = useState(true);
-  const [marksheetIdx, setMarksheetIdx] = useState(0);
-  const [marksheetZoom, setMarksheetZoom] = useState<number>(0.78);
-  const [marksheetOptions, setMarksheetOptions] = useState<MarksheetOptions>(DEFAULT_MARKSHEET_OPTIONS);
-  const [printAllMode, setPrintAllMode] = useState(false);
-
-  // Admit Card Studio state (2 per A4 page, Assamese exam schedule, mini fee column)
-  const [admitTemplate, setAdmitTemplate] = useState<AdmitCardTemplateId>('royal-pass');
-  const [admitSource, setAdmitSource] = useState<'students' | 'import' | 'saved'>('students');
-  const [admitAllClasses, setAdmitAllClasses] = useState(false);
-  const [admitPageIdx, setAdmitPageIdx] = useState(0);
-  const [admitZoom, setAdmitZoom] = useState<number>(0.78);
-  const [admitSchedule, setAdmitSchedule] = useState<AdmitScheduleRow[]>(DEFAULT_ASSAMESE_SCHEDULE);
-  const [admitOptions, setAdmitOptions] = useState<AdmitCardOptions>(DEFAULT_ADMIT_CARD_OPTIONS);
-  const [admitPrintAll, setAdmitPrintAll] = useState(false);
-  const [printKind, setPrintKind] = useState<'marksheet' | 'admitcard'>('marksheet');
 
   const showNotice = (type: 'success' | 'warning' | 'error' | 'info', message: string) => {
     setNotice({ type, message });
@@ -346,234 +299,6 @@ export default function ResultImport() {
     auditRows.forEach((r) => map.set(r.rowNumber, r));
     return map;
   }, [auditRows]);
-
-  const schoolInfo: MarksheetSchoolInfo = useMemo(() => ({
-    schoolName: settings?.schoolName || 'School Management System',
-    address: settings?.address || '',
-    phone: settings?.phone || '',
-    email: settings?.email || '',
-    logoUrl: settings?.logoUrl || null,
-    principalName: settings?.principalName || '',
-    principalSignatureUrl: settings?.principalSignatureUrl || '',
-    sessionLabel: `Session ${new Date().getFullYear()}-${String(new Date().getFullYear() + 1).slice(-2)}`
-  }), [settings]);
-
-  const savedScopedResults = useMemo(() => {
-    if (savedScopeAll) return results;
-    return results.filter(
-      (r) =>
-        isTargetClassMatch(r.className, selectedClass) &&
-        (!selectedExam || (r.examName || '').toLowerCase() === selectedExam.toLowerCase())
-    );
-  }, [results, savedScopeAll, selectedClass, selectedExam]);
-
-  const marksheetRecords: StudentResult[] = useMemo(() => {
-    return marksheetSource === 'import' ? auditRows : savedScopedResults;
-  }, [marksheetSource, auditRows, savedScopedResults]);
-
-  useEffect(() => {
-    setMarksheetIdx((prev) => {
-      if (marksheetRecords.length === 0) return 0;
-      return Math.min(prev, marksheetRecords.length - 1);
-    });
-  }, [marksheetRecords.length]);
-
-  const activeMarksheet = marksheetRecords[marksheetIdx] || null;
-
-  const getStudentMetaForResult = (res: StudentResult): MarksheetStudentMeta => {
-    const matched = findMatchingStudent(students, res.studentId, res.studentName, res.className);
-    if (!matched) return {};
-    const rawPhoto = matched.photoUrl || (matched.avatar && !matched.avatar.includes('dicebear.com') ? matched.avatar : '');
-    return {
-      fatherName: matched.parentName && matched.parentName !== '-' ? matched.parentName : '',
-      motherName: matched.motherName || '',
-      dob: matched.dob || '',
-      section: matched.section || '',
-      photoUrl: rawPhoto || ''
-    };
-  };
-
-  const handleOpenMarksheetsTab = () => {
-    if (auditRows.length === 0 && results.length > 0) {
-      setMarksheetSource('saved');
-    } else if (auditRows.length > 0) {
-      setMarksheetSource('import');
-    }
-    setView('marksheets');
-  };
-
-  const handlePrintMarksheets = (all: boolean) => {
-    if (marksheetRecords.length === 0) return;
-    setPrintKind('marksheet');
-    setPrintAllMode(all);
-    setTimeout(() => {
-      window.print();
-    }, 100);
-  };
-
-  const printTargets = useMemo(() => {
-    if (printAllMode) return marksheetRecords;
-    return activeMarksheet ? [activeMarksheet] : [];
-  }, [printAllMode, marksheetRecords, activeMarksheet]);
-
-  const toggleMarksheetOption = (key: keyof MarksheetOptions) => {
-    setMarksheetOptions((prev) => ({ ...prev, [key]: !prev[key] }));
-  };
-
-  // Compute real student fee summary from feesTransactions
-  const getStudentFeeSummary = (studentId: string, studentName: string): AdmitCardFeeSummary => {
-    const idNorm = (studentId || '').trim().toLowerCase();
-    const nameNorm = (studentName || '').trim().toLowerCase();
-    let paidAmount = 0;
-    let dueAmount = 0;
-    let txCount = 0;
-    let hasOverdue = false;
-    let lastType = '';
-
-    (feesTransactions || []).forEach((tx: any) => {
-      const txId = String(tx?.studentId || '').trim().toLowerCase();
-      const txName = String(tx?.studentName || tx?.student || '').trim().toLowerCase();
-      const matches = (idNorm && txId && txId === idNorm) || (nameNorm && txName && txName === nameNorm);
-      if (!matches) return;
-      txCount += 1;
-      const amt = Number(tx?.amount) || 0;
-      const st = String(tx?.status || '').trim();
-      if (st === 'Paid') paidAmount += amt;
-      else if (st === 'Overdue') {
-        dueAmount += amt;
-        hasOverdue = true;
-      } else if (st === 'Pending') {
-        dueAmount += amt;
-      }
-      if (tx?.type) lastType = String(tx.type);
-    });
-
-    let status: AdmitCardFeeSummary['status'] = 'No Record';
-    if (txCount > 0) {
-      if (dueAmount > 0 && hasOverdue) status = 'Overdue';
-      else if (dueAmount > 0) status = 'Due';
-      else status = 'Clear';
-    }
-    return { status, paidAmount, dueAmount, txCount, lastType };
-  };
-
-  const admitCardStudents: AdmitCardStudentData[] = useMemo(() => {
-    if (admitSource === 'students') {
-      const pool = admitAllClasses
-        ? (students || [])
-        : (students || []).filter(
-            (s) =>
-              isTargetClassMatch(s.class, selectedClass) &&
-              (selectedSection === 'ALL' || (s.section || '').trim().toUpperCase() === selectedSection.trim().toUpperCase())
-          );
-      return [...pool]
-        .sort((a, b) => {
-          const clsCmp = (a.class || '').localeCompare(b.class || '');
-          if (clsCmp !== 0 && admitAllClasses) return clsCmp;
-          const rA = parseInt(String(a.roll || ''), 10);
-          const rB = parseInt(String(b.roll || ''), 10);
-          if (!Number.isNaN(rA) && !Number.isNaN(rB)) return rA - rB;
-          return (a.name || '').localeCompare(b.name || '');
-        })
-        .map((s) => {
-          const rawPhoto = s.photoUrl || (s.avatar && !s.avatar.includes('dicebear.com') ? s.avatar : '');
-          return {
-            id: s.id,
-            studentId: s.id,
-            name: s.name || '',
-            fatherName: s.parentName && s.parentName !== '-' ? s.parentName : '',
-            motherName: s.motherName || '',
-            className: s.class || selectedClass,
-            section: s.section || '',
-            roll: formatSerialRoll(s.roll) || s.roll || '',
-            dob: s.dob || '',
-            photoUrl: rawPhoto || '',
-            examName: selectedExam,
-            fee: getStudentFeeSummary(s.id, s.name)
-          };
-        });
-    }
-
-    const srcResults = admitSource === 'import' ? auditRows : results;
-    return srcResults.map((res) => {
-      const matched = findMatchingStudent(students, res.studentId, res.studentName, res.className);
-      const rawPhoto = matched?.photoUrl || (matched?.avatar && !matched.avatar.includes('dicebear.com') ? matched.avatar : '');
-      return {
-        id: res.id,
-        studentId: res.studentId || matched?.id || '',
-        name: res.studentName || matched?.name || '',
-        fatherName: matched?.parentName && matched.parentName !== '-' ? matched.parentName : '',
-        motherName: matched?.motherName || '',
-        className: res.className || matched?.class || selectedClass,
-        section: matched?.section || '',
-        roll: formatSerialRoll(res.roll || matched?.roll) || res.roll || '',
-        dob: matched?.dob || '',
-        photoUrl: rawPhoto || '',
-        examName: res.examName || selectedExam,
-        fee: getStudentFeeSummary(res.studentId || matched?.id || '', res.studentName || matched?.name || '')
-      };
-    });
-  }, [admitSource, admitAllClasses, students, selectedClass, selectedSection, selectedExam, auditRows, results, feesTransactions]);
-
-  // Pair students into groups of 2 per A4 portrait page
-  const admitPages = useMemo(() => {
-    const pages: AdmitCardStudentData[][] = [];
-    for (let i = 0; i < admitCardStudents.length; i += 2) {
-      pages.push(admitCardStudents.slice(i, i + 2));
-    }
-    return pages;
-  }, [admitCardStudents]);
-
-  useEffect(() => {
-    setAdmitPageIdx((prev) => {
-      if (admitPages.length === 0) return 0;
-      return Math.min(prev, admitPages.length - 1);
-    });
-  }, [admitPages.length]);
-
-  const activeAdmitPage = admitPages[admitPageIdx] || [];
-
-  const admitPrintPages = useMemo(() => {
-    if (admitPrintAll) return admitPages;
-    return activeAdmitPage.length > 0 ? [activeAdmitPage] : [];
-  }, [admitPrintAll, admitPages, activeAdmitPage]);
-
-  const handleOpenAdmitCardsTab = () => {
-    if (view !== 'admitcards') {
-      if ((students || []).length > 0) setAdmitSource('students');
-      else if (auditRows.length > 0) setAdmitSource('import');
-      else if (results.length > 0) setAdmitSource('saved');
-      setView('admitcards');
-    }
-  };
-
-  const handlePrintAdmitCards = (all: boolean) => {
-    if (admitPages.length === 0) return;
-    setPrintKind('admitcard');
-    setAdmitPrintAll(all);
-    setTimeout(() => {
-      window.print();
-    }, 120);
-  };
-
-  const updateScheduleRow = (idx: number, field: keyof AdmitScheduleRow, value: string) => {
-    setAdmitSchedule((prev) => prev.map((row, i) => (i === idx ? { ...row, [field]: value } : row)));
-  };
-
-  const addScheduleRow = () => {
-    setAdmitSchedule((prev) => [
-      ...prev,
-      { id: `sch-${Date.now()}`, date: '', day: 'সোমবাৰ', subject: 'নতুন বিষয়', time: '09:00 - 12:00', room: '101' }
-    ]);
-  };
-
-  const removeScheduleRow = (idx: number) => {
-    setAdmitSchedule((prev) => prev.filter((_, i) => i !== idx));
-  };
-
-  const toggleAdmitOption = (key: keyof Pick<AdmitCardOptions, 'showFeeColumn' | 'showPhoto' | 'showRoomColumn' | 'showInstructions' | 'showSignatures' | 'showWatermark' | 'showCutLine'>) => {
-    setAdmitOptions((prev) => ({ ...prev, [key]: !prev[key] }));
-  };
 
   const updateCell = (rIdx: number, cIdx: number, value: string) => {
     setGridData((prev) => {
@@ -844,6 +569,7 @@ export default function ResultImport() {
       let addedCount = 0;
       let replacedCount = 0;
       let skippedCount = 0;
+      const importedIds: string[] = [];
 
       auditRows.forEach((row, i) => {
         if (row.isDuplicate && duplicateMode === 'skip') {
@@ -872,6 +598,8 @@ export default function ResultImport() {
           status: row.status
         };
 
+        importedIds.push(cleanRecord.id);
+
         if (row.isDuplicate && duplicateMode === 'update' && row.existingId) {
           updatedList = updatedList.map((item) => (item.id === row.existingId ? cleanRecord : item));
           replacedCount += 1;
@@ -882,11 +610,16 @@ export default function ResultImport() {
       });
 
       setResults(updatedList);
+      try {
+        sessionStorage.setItem(LATEST_IMPORT_STORAGE_KEY, JSON.stringify(importedIds));
+      } catch {
+        // ignore storage errors
+      }
       setGridData(buildInitialGrid());
       setRawPasteText('');
       showNotice(
         'success',
-        `Import complete: ${addedCount} added${replacedCount ? `, ${replacedCount} updated` : ''}${skippedCount ? `, ${skippedCount} skipped` : ''}.`
+        `Import complete: ${addedCount} added${replacedCount ? `, ${replacedCount} updated` : ''}${skippedCount ? `, ${skippedCount} skipped` : ''}. View them in Imported Students.`
       );
     } finally {
       setIsImporting(false);
@@ -907,48 +640,6 @@ export default function ResultImport() {
 
   return (
     <div className="space-y-2">
-      <style>{`
-        @media print {
-          @page {
-            size: A4 portrait;
-            margin: ${printKind === 'admitcard' ? '0mm' : '5mm'};
-          }
-          body * {
-            visibility: hidden !important;
-          }
-          #${printKind === 'admitcard' ? 'admitcard-print-zone' : 'marksheet-print-zone'},
-          #${printKind === 'admitcard' ? 'admitcard-print-zone' : 'marksheet-print-zone'} * {
-            visibility: visible !important;
-          }
-          #${printKind === 'admitcard' ? 'admitcard-print-zone' : 'marksheet-print-zone'} {
-            display: block !important;
-            position: absolute !important;
-            left: 0 !important;
-            top: 0 !important;
-            width: 100% !important;
-            background: #ffffff !important;
-            z-index: 99999 !important;
-            -webkit-print-color-adjust: exact !important;
-            print-color-adjust: exact !important;
-          }
-          .studio-print-page {
-            page-break-after: always;
-            break-after: page;
-            margin: 0 auto;
-          }
-          #marksheet-print-zone .studio-print-page {
-            width: 200mm;
-          }
-          #admitcard-print-zone .studio-print-page {
-            width: 794px;
-            height: 1122px;
-          }
-          .studio-print-page:last-child {
-            page-break-after: auto;
-            break-after: auto;
-          }
-        }
-      `}</style>
       <input
         ref={fileInputRef}
         type="file"
@@ -1018,6 +709,15 @@ export default function ResultImport() {
 
           {/* Primary Actions */}
           <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => navigate('/admin/results/imported')}
+              className="h-7 px-2.5 rounded-lg bg-gradient-to-r from-violet-600 to-purple-600 hover:from-violet-500 hover:to-purple-500 text-white text-[11px] font-bold flex items-center gap-1 shadow-sm cursor-pointer whitespace-nowrap shrink-0"
+              title="Open Imported & Loaded Students View"
+            >
+              <ClipboardList className="w-3.5 h-3.5" />
+              <span>Imported</span>
+            </button>
             <button
               type="button"
               onClick={handleDownloadTemplate}
@@ -1192,34 +892,6 @@ export default function ResultImport() {
             >
               <ClipboardPaste className="w-3 h-3" />
               <span>Paste / Drop</span>
-            </button>
-            <button
-              type="button"
-              onClick={handleOpenMarksheetsTab}
-              className={cn(
-                'h-7 px-2.5 rounded-lg border text-[11px] font-bold flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0 transition-all',
-                view === 'marksheets'
-                  ? 'bg-gradient-to-r from-fuchsia-600 to-purple-700 text-white border-purple-700 shadow-sm'
-                  : 'bg-white text-purple-700 border-purple-200 hover:bg-purple-50'
-              )}
-            >
-              <Award className="w-3 h-3" />
-              <span>Marksheets</span>
-              <span className="font-mono text-[10px] tabular-nums opacity-85">6</span>
-            </button>
-            <button
-              type="button"
-              onClick={handleOpenAdmitCardsTab}
-              className={cn(
-                'h-7 px-2.5 rounded-lg border text-[11px] font-bold flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0 transition-all',
-                view === 'admitcards'
-                  ? 'bg-gradient-to-r from-teal-600 to-cyan-700 text-white border-teal-700 shadow-sm'
-                  : 'bg-white text-teal-800 border-teal-200 hover:bg-teal-50'
-              )}
-            >
-              <IdCard className="w-3 h-3" />
-              <span>Admit Cards</span>
-              <span className="font-mono text-[10px] tabular-nums opacity-85">2/pg</span>
             </button>
           </div>
         </div>
@@ -1692,721 +1364,6 @@ export default function ResultImport() {
           </div>
         )}
 
-        {/* VIEW 4: MARKSHEET TEMPLATES STUDIO */}
-        {view === 'marksheets' && (
-          <div className="p-2.5 flex-1 overflow-auto grid lg:grid-cols-12 gap-2.5 bg-slate-100/75 min-h-[540px]">
-            {/* Left Compact Template & Options Sidebar */}
-            <div className="lg:col-span-3 space-y-2.5 flex flex-col">
-              {/* 6 Design Templates Selector */}
-              <div className="bg-white rounded-xl border border-indigo-200/80 shadow-xs overflow-hidden">
-                <div className="px-2.5 py-1.5 bg-gradient-to-r from-slate-900 via-indigo-950 to-purple-950 text-white flex items-center justify-between">
-                  <span className="text-[10px] font-black uppercase tracking-wider flex items-center gap-1">
-                    <Award className="w-3 h-3 text-amber-300" />
-                    Templates ({MARKSHEET_TEMPLATES.length})
-                  </span>
-                  <span className="text-[10px] font-bold text-cyan-200">A4 Print</span>
-                </div>
-                <div className="p-2 grid grid-cols-1 gap-1.5">
-                  {MARKSHEET_TEMPLATES.map((tpl) => {
-                    const active = selectedTemplate === tpl.id;
-                    return (
-                      <button
-                        key={tpl.id}
-                        type="button"
-                        onClick={() => setSelectedTemplate(tpl.id)}
-                        className={cn(
-                          'w-full text-left rounded-lg border p-1.5 transition-all cursor-pointer flex items-center gap-2',
-                          active
-                            ? `${tpl.border} bg-slate-50 ring-2 ring-indigo-500/20 shadow-xs`
-                            : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/70'
-                        )}
-                      >
-                        <div className={cn('w-8 h-10 rounded-md bg-gradient-to-br shrink-0 shadow-xs relative overflow-hidden flex items-center justify-center', tpl.swatch)}>
-                          <div className="w-5 h-6 bg-white/90 rounded-[2px] border border-black/10" />
-                          {active && (
-                            <span className="absolute -top-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-indigo-600 text-white flex items-center justify-center">
-                              <Check className="w-2.5 h-2.5" />
-                            </span>
-                          )}
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center justify-between gap-1">
-                            <span className="text-[11px] font-black text-slate-900 truncate">{tpl.name}</span>
-                          </div>
-                          <div className={cn('text-[10px] font-bold truncate', tpl.accent)}>{tpl.tag}</div>
-                          <div className="text-[9px] text-slate-500 truncate">{tpl.bestFor}</div>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Record Source Switcher */}
-              <div className="bg-white rounded-xl border border-indigo-200/80 shadow-xs p-2.5 space-y-2">
-                <div className="text-[10px] font-black uppercase tracking-wider text-slate-600">
-                  Data Source
-                </div>
-                <div className="grid grid-cols-2 gap-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMarksheetSource('import');
-                      setMarksheetIdx(0);
-                    }}
-                    className={cn(
-                      'h-7 px-2 rounded-md border text-[10px] font-bold cursor-pointer whitespace-nowrap transition-all',
-                      marksheetSource === 'import'
-                        ? 'bg-emerald-600 text-white border-emerald-600'
-                        : 'bg-white text-slate-700 border-slate-200 hover:bg-emerald-50'
-                    )}
-                  >
-                    Grid ({auditRows.length})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMarksheetSource('saved');
-                      setMarksheetIdx(0);
-                    }}
-                    className={cn(
-                      'h-7 px-2 rounded-md border text-[10px] font-bold cursor-pointer whitespace-nowrap transition-all',
-                      marksheetSource === 'saved'
-                        ? 'bg-indigo-600 text-white border-indigo-600'
-                        : 'bg-white text-slate-700 border-slate-200 hover:bg-indigo-50'
-                    )}
-                  >
-                    Saved ({results.length})
-                  </button>
-                </div>
-                {marksheetSource === 'saved' && (
-                  <label className="flex items-center gap-1.5 text-[10px] font-semibold text-slate-700 cursor-pointer select-none pt-0.5">
-                    <input
-                      type="checkbox"
-                      checked={!savedScopeAll}
-                      onChange={(e) => {
-                        setSavedScopeAll(!e.target.checked);
-                        setMarksheetIdx(0);
-                      }}
-                      className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
-                    />
-                    <span>Filter by {selectedClass} · {selectedExam.split(' ')[0]}</span>
-                  </label>
-                )}
-              </div>
-
-              {/* Marksheet Display Toggles */}
-              <div className="bg-white rounded-xl border border-indigo-200/80 shadow-xs p-2.5 space-y-1.5">
-                <div className="text-[10px] font-black uppercase tracking-wider text-slate-600">
-                  Show / Hide Sections
-                </div>
-                {(
-                  [
-                    ['showGradingScale', 'Grading Scale'],
-                    ['showPassMarks', 'Pass Marks Column'],
-                    ['showRemarks', 'Teacher Remarks'],
-                    ['showSignatures', 'Signatures Block'],
-                    ['showWatermark', 'Background Watermark']
-                  ] as [keyof MarksheetOptions, string][]
-                ).map(([key, label]) => (
-                  <label
-                    key={key}
-                    className="flex items-center justify-between gap-2 text-[11px] font-semibold text-slate-700 cursor-pointer select-none py-0.5"
-                  >
-                    <span>{label}</span>
-                    <input
-                      type="checkbox"
-                      checked={marksheetOptions[key]}
-                      onChange={() => toggleMarksheetOption(key)}
-                      className="rounded border-slate-300 text-purple-600 focus:ring-purple-500"
-                    />
-                  </label>
-                ))}
-              </div>
-            </div>
-
-            {/* Right Live A4 Preview Stage */}
-            <div className="lg:col-span-9 rounded-xl border border-slate-300 bg-white shadow-xs flex flex-col overflow-hidden min-h-[540px]">
-              {/* Preview Toolbar */}
-              <div className="px-2.5 py-1.5 bg-gradient-to-r from-slate-900 via-slate-800 to-indigo-950 text-white flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-                  <button
-                    type="button"
-                    disabled={marksheetRecords.length === 0 || marksheetIdx <= 0}
-                    onClick={() => setMarksheetIdx((i) => Math.max(0, i - 1))}
-                    className="h-7 w-7 rounded-md bg-white/10 hover:bg-white/20 disabled:opacity-35 flex items-center justify-center cursor-pointer shrink-0"
-                    title="Previous student"
-                  >
-                    <ChevronLeft className="w-4 h-4" />
-                  </button>
-                  <select
-                    value={marksheetIdx}
-                    disabled={marksheetRecords.length === 0}
-                    onChange={(e) => setMarksheetIdx(Number(e.target.value))}
-                    className="h-7 max-w-[220px] rounded-md bg-white/10 border border-white/20 px-2 text-[11px] font-bold text-white outline-none cursor-pointer disabled:opacity-45"
-                  >
-                    {marksheetRecords.length === 0 ? (
-                      <option value={0} className="text-slate-900">No records loaded</option>
-                    ) : (
-                      marksheetRecords.map((rec, i) => (
-                        <option key={`${rec.id}-${i}`} value={i} className="text-slate-900">
-                          {rec.roll ? `#${rec.roll} · ` : ''}{rec.studentName} ({Number(rec.percentage || 0).toFixed(1)}%)
-                        </option>
-                      ))
-                    )}
-                  </select>
-                  <button
-                    type="button"
-                    disabled={marksheetRecords.length === 0 || marksheetIdx >= marksheetRecords.length - 1}
-                    onClick={() => setMarksheetIdx((i) => Math.min(marksheetRecords.length - 1, i + 1))}
-                    className="h-7 w-7 rounded-md bg-white/10 hover:bg-white/20 disabled:opacity-35 flex items-center justify-center cursor-pointer shrink-0"
-                    title="Next student"
-                  >
-                    <ChevronRight className="w-4 h-4" />
-                  </button>
-                  <span className="text-[10px] font-mono tabular-nums text-cyan-200 font-bold px-1 whitespace-nowrap">
-                    {marksheetRecords.length > 0 ? `${marksheetIdx + 1} / ${marksheetRecords.length}` : '0 / 0'}
-                  </span>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <div className="flex items-center rounded-md border border-white/20 overflow-hidden">
-                    {[
-                      { label: '65%', val: 0.65 },
-                      { label: '78%', val: 0.78 },
-                      { label: '100%', val: 1 }
-                    ].map((z) => (
-                      <button
-                        key={z.label}
-                        type="button"
-                        onClick={() => setMarksheetZoom(z.val)}
-                        className={cn(
-                          'h-6 px-2 text-[10px] font-bold cursor-pointer whitespace-nowrap',
-                          marksheetZoom === z.val ? 'bg-white text-slate-900' : 'bg-transparent text-slate-200 hover:bg-white/10'
-                        )}
-                      >
-                        {z.label}
-                      </button>
-                    ))}
-                  </div>
-                  <button
-                    type="button"
-                    disabled={!activeMarksheet}
-                    onClick={() => handlePrintMarksheets(false)}
-                    className="h-7 px-2.5 rounded-md bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 disabled:opacity-40 text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
-                  >
-                    <Printer className="w-3.5 h-3.5" />
-                    <span>Print Current</span>
-                  </button>
-                  <button
-                    type="button"
-                    disabled={marksheetRecords.length === 0}
-                    onClick={() => handlePrintMarksheets(true)}
-                    className="h-7 px-2.5 rounded-md bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 disabled:opacity-40 text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
-                  >
-                    <Printer className="w-3.5 h-3.5" />
-                    <span>Print All ({marksheetRecords.length})</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* A4 Sheet Canvas */}
-              <div className="flex-1 overflow-auto p-4 bg-[radial-gradient(#cbd5e1_1px,transparent_1px)] [background-size:16px_16px] bg-slate-200/70">
-                {activeMarksheet ? (
-                  <div className="flex justify-center min-w-fit">
-                    <div
-                      style={{
-                        width: '794px',
-                        transform: `scale(${marksheetZoom})`,
-                        transformOrigin: 'top center',
-                        marginBottom: `${Math.round((marksheetZoom - 1) * 1122)}px`
-                      }}
-                      className="shadow-2xl bg-white"
-                    >
-                      <MarksheetCard
-                        template={selectedTemplate}
-                        result={activeMarksheet}
-                        school={schoolInfo}
-                        studentMeta={getStudentMetaForResult(activeMarksheet)}
-                        options={marksheetOptions}
-                      />
-                    </div>
-                  </div>
-                ) : (
-                  <div className="h-full min-h-[380px] flex flex-col items-center justify-center text-center p-6">
-                    <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-fuchsia-600 to-indigo-600 text-white flex items-center justify-center shadow-md mb-3">
-                      <Award className="w-6 h-6" />
-                    </div>
-                    <h3 className="text-sm font-black text-slate-900">
-                      {marksheetSource === 'import'
-                        ? 'No marks loaded in Entry Grid yet'
-                        : 'No saved results match this filter'}
-                    </h3>
-                    <p className="text-xs text-slate-600 mt-1 max-w-sm">
-                      Load students into the Entry Grid, enter marks, or switch to Saved Results to preview and print all 6 unique A4 marksheet designs.
-                    </p>
-                    <div className="flex flex-wrap items-center justify-center gap-2 mt-4">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          handlePopulateStudents();
-                          setView('grid');
-                        }}
-                        className="h-8 px-3 rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
-                      >
-                        <Users className="w-3.5 h-3.5" />
-                        <span>Load Students</span>
-                      </button>
-                      {results.length > 0 && marksheetSource === 'import' && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setMarksheetSource('saved');
-                            setSavedScopeAll(true);
-                            setMarksheetIdx(0);
-                          }}
-                          className="h-8 px-3 rounded-lg bg-gradient-to-r from-emerald-600 to-teal-600 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
-                        >
-                          <Eye className="w-3.5 h-3.5" />
-                          <span>Use Saved Results ({results.length})</span>
-                        </button>
-                      )}
-                      {marksheetSource === 'saved' && !savedScopeAll && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSavedScopeAll(true);
-                            setMarksheetIdx(0);
-                          }}
-                          className="h-8 px-3 rounded-lg bg-white border border-slate-300 text-slate-800 text-xs font-bold cursor-pointer whitespace-nowrap"
-                        >
-                          Show All Saved ({results.length})
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* VIEW 5: ADMIT CARDS STUDIO (2 PER A4 PAGE · ASSAMESE SCHEDULE · MINI FEE COLUMN) */}
-        {view === 'admitcards' && (
-          <div className="p-2.5 flex-1 overflow-auto grid lg:grid-cols-12 gap-2.5 bg-slate-100/75 min-h-[560px]">
-            {/* Left Sidebar: 6 Templates + Source + Assamese Schedule Editor + Options */}
-            <div className="lg:col-span-4 space-y-2.5 flex flex-col max-h-[820px] lg:overflow-y-auto pr-0.5">
-              {/* Template Picker */}
-              <div className="bg-white rounded-xl border border-teal-200/80 shadow-xs overflow-hidden shrink-0">
-                <div className="px-2.5 py-1.5 bg-gradient-to-r from-slate-900 via-teal-950 to-cyan-950 text-white flex items-center justify-between">
-                  <span className="text-[10px] font-black uppercase tracking-wider flex items-center gap-1">
-                    <IdCard className="w-3 h-3 text-cyan-300" />
-                    Admit Card Designs ({ADMIT_CARD_TEMPLATES.length})
-                  </span>
-                  <span className="text-[10px] font-bold text-amber-200">2 / A4 Page</span>
-                </div>
-                <div className="p-2 grid grid-cols-2 gap-1.5">
-                  {ADMIT_CARD_TEMPLATES.map((tpl) => {
-                    const active = admitTemplate === tpl.id;
-                    return (
-                      <button
-                        key={tpl.id}
-                        type="button"
-                        onClick={() => setAdmitTemplate(tpl.id)}
-                        className={cn(
-                          'w-full text-left rounded-lg border p-1.5 transition-all cursor-pointer flex items-center gap-1.5',
-                          active
-                            ? `${tpl.border} bg-teal-50/40 ring-2 ring-teal-500/20 shadow-xs`
-                            : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/70'
-                        )}
-                      >
-                        <div className={cn('w-6 h-8 rounded-[3px] bg-gradient-to-br shrink-0 relative flex flex-col items-center justify-center gap-0.5 p-0.5', tpl.swatch)}>
-                          <div className="w-full h-2.5 bg-white/90 rounded-[1px]" />
-                          <div className="w-full h-2.5 bg-white/90 rounded-[1px]" />
-                          {active && (
-                            <span className="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-teal-600 text-white flex items-center justify-center">
-                              <Check className="w-2.5 h-2.5" />
-                            </span>
-                          )}
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <div className="text-[10.5px] font-black text-slate-900 truncate">{tpl.name}</div>
-                          <div className={cn('text-[9px] font-bold truncate', tpl.accent)}>{tpl.tag}</div>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Data Source */}
-              <div className="bg-white rounded-xl border border-teal-200/80 shadow-xs p-2.5 space-y-2 shrink-0">
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-black uppercase tracking-wider text-slate-600">
-                    Students Source
-                  </span>
-                  <span className="text-[10px] font-bold text-teal-700 font-mono tabular-nums">
-                    {admitCardStudents.length} student(s) · {admitPages.length} page(s)
-                  </span>
-                </div>
-                <div className="grid grid-cols-3 gap-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setAdmitSource('students');
-                      setAdmitPageIdx(0);
-                    }}
-                    className={cn(
-                      'h-7 px-1.5 rounded-md border text-[10px] font-bold cursor-pointer whitespace-nowrap transition-all',
-                      admitSource === 'students'
-                        ? 'bg-teal-600 text-white border-teal-600'
-                        : 'bg-white text-slate-700 border-slate-200 hover:bg-teal-50'
-                    )}
-                  >
-                    Class ({students.length})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setAdmitSource('import');
-                      setAdmitPageIdx(0);
-                    }}
-                    className={cn(
-                      'h-7 px-1.5 rounded-md border text-[10px] font-bold cursor-pointer whitespace-nowrap transition-all',
-                      admitSource === 'import'
-                        ? 'bg-emerald-600 text-white border-emerald-600'
-                        : 'bg-white text-slate-700 border-slate-200 hover:bg-emerald-50'
-                    )}
-                  >
-                    Grid ({auditRows.length})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setAdmitSource('saved');
-                      setAdmitPageIdx(0);
-                    }}
-                    className={cn(
-                      'h-7 px-1.5 rounded-md border text-[10px] font-bold cursor-pointer whitespace-nowrap transition-all',
-                      admitSource === 'saved'
-                        ? 'bg-indigo-600 text-white border-indigo-600'
-                        : 'bg-white text-slate-700 border-slate-200 hover:bg-indigo-50'
-                    )}
-                  >
-                    Results ({results.length})
-                  </button>
-                </div>
-                {admitSource === 'students' && (
-                  <label className="flex items-center gap-1.5 text-[10px] font-semibold text-slate-700 cursor-pointer select-none">
-                    <input
-                      type="checkbox"
-                      checked={admitAllClasses}
-                      onChange={(e) => {
-                        setAdmitAllClasses(e.target.checked);
-                        setAdmitPageIdx(0);
-                      }}
-                      className="rounded border-slate-300 text-teal-600 focus:ring-teal-500"
-                    />
-                    <span>Show all classes (unchecked = {selectedClass}{selectedSection !== 'ALL' ? ` · Sec ${selectedSection}` : ''})</span>
-                  </label>
-                )}
-              </div>
-
-              {/* Editable Assamese Exam Schedule */}
-              <div className="bg-white rounded-xl border border-teal-200/80 shadow-xs overflow-hidden shrink-0">
-                <div className="px-2.5 py-1.5 bg-gradient-to-r from-amber-600 to-orange-600 text-white flex items-center justify-between gap-2">
-                  <span
-                    style={{ fontFamily: "'Noto Sans Bengali', sans-serif" }}
-                    className="text-[11px] font-extrabold flex items-center gap-1"
-                  >
-                    <CalendarDays className="w-3.5 h-3.5" />
-                    পৰীক্ষাৰ সময়সূচী (Schedule)
-                  </span>
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => setAdmitSchedule(DEFAULT_ASSAMESE_SCHEDULE)}
-                      className="h-5 px-1.5 rounded bg-white/20 hover:bg-white/30 text-[9.5px] font-bold cursor-pointer whitespace-nowrap"
-                      title="Reset default Assamese schedule"
-                    >
-                      Reset
-                    </button>
-                    <button
-                      type="button"
-                      onClick={addScheduleRow}
-                      className="h-5 px-1.5 rounded bg-white text-amber-800 hover:bg-amber-50 text-[9.5px] font-black cursor-pointer whitespace-nowrap flex items-center gap-0.5"
-                    >
-                      <Plus className="w-2.5 h-2.5" /> Add
-                    </button>
-                  </div>
-                </div>
-                <datalist id="assamese-subjects-list">
-                  {ASSAMESE_SUBJECT_PRESETS.map((sub) => (
-                    <option key={sub} value={sub} />
-                  ))}
-                </datalist>
-                <div className="p-2 space-y-1.5" style={{ fontFamily: "'Noto Sans Bengali', sans-serif" }}>
-                  <div className="grid grid-cols-12 gap-1 text-[9px] font-bold text-slate-500 px-0.5">
-                    <span className="col-span-3">তাৰিখ</span>
-                    <span className="col-span-2">বাৰ</span>
-                    <span className="col-span-3">বিষয়</span>
-                    <span className="col-span-2">সময়</span>
-                    <span className="col-span-1 text-center">কোঠা</span>
-                    <span className="col-span-1" />
-                  </div>
-                  {admitSchedule.map((row, idx) => (
-                    <div key={row.id || idx} className="grid grid-cols-12 gap-1 items-center">
-                      <input
-                        type="text"
-                        value={row.date}
-                        onChange={(e) => updateScheduleRow(idx, 'date', e.target.value)}
-                        placeholder="DD/MM"
-                        className="col-span-3 h-6 px-1 rounded border border-slate-300 text-[9.5px] font-mono text-slate-900 outline-none focus:border-teal-500"
-                      />
-                      <select
-                        value={row.day}
-                        onChange={(e) => updateScheduleRow(idx, 'day', e.target.value)}
-                        className="col-span-2 h-6 px-0.5 rounded border border-slate-300 text-[9.5px] text-slate-900 bg-white outline-none focus:border-teal-500"
-                      >
-                        {ASSAMESE_DAY_OPTIONS.map((d) => (
-                          <option key={d} value={d}>{d}</option>
-                        ))}
-                      </select>
-                      <input
-                        type="text"
-                        list="assamese-subjects-list"
-                        value={row.subject}
-                        onChange={(e) => updateScheduleRow(idx, 'subject', e.target.value)}
-                        placeholder="বিষয়"
-                        className="col-span-3 h-6 px-1 rounded border border-slate-300 text-[9.5px] text-slate-900 font-semibold outline-none focus:border-teal-500"
-                      />
-                      <input
-                        type="text"
-                        value={row.time}
-                        onChange={(e) => updateScheduleRow(idx, 'time', e.target.value)}
-                        placeholder="9-12"
-                        className="col-span-2 h-6 px-1 rounded border border-slate-300 text-[9px] font-mono text-slate-900 outline-none focus:border-teal-500"
-                      />
-                      <input
-                        type="text"
-                        value={row.room}
-                        onChange={(e) => updateScheduleRow(idx, 'room', e.target.value)}
-                        placeholder="101"
-                        className="col-span-1 h-6 px-0.5 rounded border border-slate-300 text-[9px] font-mono text-center text-slate-900 outline-none focus:border-teal-500"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => removeScheduleRow(idx)}
-                        className="col-span-1 h-6 flex items-center justify-center text-rose-500 hover:bg-rose-50 rounded cursor-pointer"
-                        title="Remove row"
-                      >
-                        <Trash2 className="w-3 h-3" />
-                      </button>
-                    </div>
-                  ))}
-                  {admitSchedule.length > 8 && (
-                    <p className="text-[9.5px] text-amber-700 font-semibold">
-                      Note: First 8 subjects fit cleanly on the 2-per-page A4 admit card.
-                    </p>
-                  )}
-                </div>
-              </div>
-
-              {/* Extra Fee Note, Center & Display Toggles */}
-              <div className="bg-white rounded-xl border border-teal-200/80 shadow-xs p-2.5 space-y-2 shrink-0">
-                <div className="text-[10px] font-black uppercase tracking-wider text-slate-600">
-                  Options & Fee Label
-                </div>
-                <div className="grid grid-cols-1 gap-1.5">
-                  <input
-                    type="text"
-                    value={admitOptions.examFeeNote}
-                    onChange={(e) => setAdmitOptions((prev) => ({ ...prev, examFeeNote: e.target.value }))}
-                    placeholder="Mini fee note (e.g. Exam Fee: ₹300)"
-                    style={{ fontFamily: "'Noto Sans Bengali', sans-serif" }}
-                    className="h-7 px-2 rounded-md border border-slate-300 text-[10.5px] text-slate-900 outline-none focus:border-teal-500"
-                  />
-                  <input
-                    type="text"
-                    value={admitOptions.examCenter || ''}
-                    onChange={(e) => setAdmitOptions((prev) => ({ ...prev, examCenter: e.target.value }))}
-                    placeholder="Optional Exam Center"
-                    className="h-7 px-2 rounded-md border border-slate-300 text-[10.5px] text-slate-900 outline-none focus:border-teal-500"
-                  />
-                </div>
-                <div className="grid grid-cols-2 gap-x-3 gap-y-1 pt-0.5">
-                  {(
-                    [
-                      ['showFeeColumn', 'Fee Status Col'],
-                      ['showPhoto', 'Student Photo'],
-                      ['showRoomColumn', 'Room Col'],
-                      ['showInstructions', 'Instructions'],
-                      ['showSignatures', 'Signatures'],
-                      ['showWatermark', 'Watermark'],
-                      ['showCutLine', 'Cut Line']
-                    ] as [
-                      'showFeeColumn' | 'showPhoto' | 'showRoomColumn' | 'showInstructions' | 'showSignatures' | 'showWatermark' | 'showCutLine',
-                      string
-                    ][]
-                  ).map(([key, label]) => (
-                    <label
-                      key={key}
-                      className="flex items-center justify-between gap-1 text-[10.5px] font-semibold text-slate-700 cursor-pointer select-none"
-                    >
-                      <span>{label}</span>
-                      <input
-                        type="checkbox"
-                        checked={admitOptions[key]}
-                        onChange={() => toggleAdmitOption(key)}
-                        className="rounded border-slate-300 text-teal-600 focus:ring-teal-500"
-                      />
-                    </label>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            {/* Right Live 2-Per-Page A4 Preview Stage */}
-            <div className="lg:col-span-8 rounded-xl border border-slate-300 bg-white shadow-xs flex flex-col overflow-hidden min-h-[560px]">
-              {/* Toolbar */}
-              <div className="px-2.5 py-1.5 bg-gradient-to-r from-slate-900 via-teal-950 to-cyan-950 text-white flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-                  <button
-                    type="button"
-                    disabled={admitPages.length === 0 || admitPageIdx <= 0}
-                    onClick={() => setAdmitPageIdx((i) => Math.max(0, i - 1))}
-                    className="h-7 w-7 rounded-md bg-white/10 hover:bg-white/20 disabled:opacity-35 flex items-center justify-center cursor-pointer shrink-0"
-                    title="Previous A4 page"
-                  >
-                    <ChevronLeft className="w-4 h-4" />
-                  </button>
-                  <select
-                    value={admitPageIdx}
-                    disabled={admitPages.length === 0}
-                    onChange={(e) => setAdmitPageIdx(Number(e.target.value))}
-                    className="h-7 max-w-[230px] rounded-md bg-white/10 border border-white/20 px-2 text-[11px] font-bold text-white outline-none cursor-pointer disabled:opacity-45"
-                  >
-                    {admitPages.length === 0 ? (
-                      <option value={0} className="text-slate-900">No students loaded</option>
-                    ) : (
-                      admitPages.map((pair, i) => (
-                        <option key={`pair-${i}`} value={i} className="text-slate-900">
-                          Pg {i + 1}: {pair.map((s) => s.name.split(' ')[0]).join(' + ')}
-                        </option>
-                      ))
-                    )}
-                  </select>
-                  <button
-                    type="button"
-                    disabled={admitPages.length === 0 || admitPageIdx >= admitPages.length - 1}
-                    onClick={() => setAdmitPageIdx((i) => Math.min(admitPages.length - 1, i + 1))}
-                    className="h-7 w-7 rounded-md bg-white/10 hover:bg-white/20 disabled:opacity-35 flex items-center justify-center cursor-pointer shrink-0"
-                    title="Next A4 page"
-                  >
-                    <ChevronRight className="w-4 h-4" />
-                  </button>
-                  <span className="text-[10px] font-mono tabular-nums text-cyan-200 font-bold px-1 whitespace-nowrap">
-                    {admitPages.length > 0 ? `Pg ${admitPageIdx + 1}/${admitPages.length}` : '0/0'}
-                  </span>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <div className="flex items-center rounded-md border border-white/20 overflow-hidden">
-                    {[
-                      { label: '65%', val: 0.65 },
-                      { label: '78%', val: 0.78 },
-                      { label: '100%', val: 1 }
-                    ].map((z) => (
-                      <button
-                        key={z.label}
-                        type="button"
-                        onClick={() => setAdmitZoom(z.val)}
-                        className={cn(
-                          'h-6 px-2 text-[10px] font-bold cursor-pointer whitespace-nowrap',
-                          admitZoom === z.val ? 'bg-white text-slate-900' : 'bg-transparent text-slate-200 hover:bg-white/10'
-                        )}
-                      >
-                        {z.label}
-                      </button>
-                    ))}
-                  </div>
-                  <button
-                    type="button"
-                    disabled={activeAdmitPage.length === 0}
-                    onClick={() => handlePrintAdmitCards(false)}
-                    className="h-7 px-2.5 rounded-md bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 disabled:opacity-40 text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
-                  >
-                    <Printer className="w-3.5 h-3.5" />
-                    <span>Print Page</span>
-                  </button>
-                  <button
-                    type="button"
-                    disabled={admitPages.length === 0}
-                    onClick={() => handlePrintAdmitCards(true)}
-                    className="h-7 px-2.5 rounded-md bg-gradient-to-r from-teal-500 to-emerald-600 hover:from-teal-400 hover:to-emerald-500 disabled:opacity-40 text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
-                  >
-                    <Printer className="w-3.5 h-3.5" />
-                    <span>Print All ({admitPages.length} pgs)</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* A4 Sheet Canvas */}
-              <div className="flex-1 overflow-auto p-4 bg-[radial-gradient(#cbd5e1_1px,transparent_1px)] [background-size:16px_16px] bg-slate-200/70">
-                {activeAdmitPage.length > 0 ? (
-                  <div className="flex justify-center min-w-fit">
-                    <div
-                      style={{
-                        width: '794px',
-                        transform: `scale(${admitZoom})`,
-                        transformOrigin: 'top center',
-                        marginBottom: `${Math.round((admitZoom - 1) * 1122)}px`
-                      }}
-                      className="shadow-2xl bg-white"
-                    >
-                      <AdmitCardPairSheet
-                        template={admitTemplate}
-                        students={activeAdmitPage}
-                        school={schoolInfo}
-                        schedule={admitSchedule}
-                        options={admitOptions}
-                      />
-                    </div>
-                  </div>
-                ) : (
-                  <div className="h-full min-h-[380px] flex flex-col items-center justify-center text-center p-6">
-                    <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-teal-600 to-cyan-600 text-white flex items-center justify-center shadow-md mb-3">
-                      <IdCard className="w-6 h-6" />
-                    </div>
-                    <h3 className="text-sm font-black text-slate-900">
-                      No students found for this class / source
-                    </h3>
-                    <p className="text-xs text-slate-600 mt-1 max-w-sm">
-                      Switch to all classes to preview every enrolled student&apos;s two-per-page Assamese admit card with live fee status.
-                    </p>
-                    <div className="flex flex-wrap items-center justify-center gap-2 mt-4">
-                      {students.length > 0 && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setAdmitSource('students');
-                            setAdmitAllClasses(true);
-                            setAdmitPageIdx(0);
-                          }}
-                          className="h-8 px-3 rounded-lg bg-gradient-to-r from-teal-600 to-cyan-600 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
-                        >
-                          <Users className="w-3.5 h-3.5" />
-                          <span>Show All Students ({students.length})</span>
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-        )}
-
         {/* Compact Summary Footer */}
         <div className="px-3 py-1.5 bg-gradient-to-r from-slate-50 via-indigo-50/40 to-emerald-50/40 border-t border-indigo-200/80 flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold text-slate-600 tabular-nums">
           <div className="flex flex-wrap items-center gap-3">
@@ -2429,38 +1386,6 @@ export default function ResultImport() {
             </button>
           </div>
         </div>
-      </div>
-
-      {/* Dedicated Vector A4 Print Container — Marksheets */}
-      <div id="marksheet-print-zone" className="hidden">
-        {printKind === 'marksheet' &&
-          printTargets.map((rec, idx) => (
-            <div key={`print-${rec.id}-${idx}`} className="studio-print-page">
-              <MarksheetCard
-                template={selectedTemplate}
-                result={rec}
-                school={schoolInfo}
-                studentMeta={getStudentMetaForResult(rec)}
-                options={marksheetOptions}
-              />
-            </div>
-          ))}
-      </div>
-
-      {/* Dedicated Vector A4 Print Container — Admit Cards (2 per page) */}
-      <div id="admitcard-print-zone" className="hidden">
-        {printKind === 'admitcard' &&
-          admitPrintPages.map((pair, idx) => (
-            <div key={`admit-page-${idx}`} className="studio-print-page">
-              <AdmitCardPairSheet
-                template={admitTemplate}
-                students={pair}
-                school={schoolInfo}
-                schedule={admitSchedule}
-                options={admitOptions}
-              />
-            </div>
-          ))}
       </div>
     </div>
   );

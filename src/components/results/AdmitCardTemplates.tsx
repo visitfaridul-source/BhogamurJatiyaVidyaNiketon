@@ -349,7 +349,13 @@ export function SingleAdmitCard({
 
   return (
     <div
-      style={{ fontFamily, height: '520px' }}
+      style={{
+        fontFamily,
+        height: '520px',
+        WebkitFontSmoothing: 'antialiased',
+        MozOsxFontSmoothing: 'grayscale',
+        textRendering: 'geometricPrecision'
+      }}
       className={cn(
         'relative w-full overflow-hidden rounded-[3px] flex flex-col',
         t.paperBg || 'bg-white',
@@ -504,9 +510,9 @@ export function SingleAdmitCard({
                     className="w-full h-full object-cover"
                   />
                 ) : (
-                  <div className="flex flex-col items-center justify-center text-slate-400 p-1 text-center">
-                    <span className="text-sm font-black text-slate-600">{getInitials(student.name)}</span>
-                    <span className="text-[7.5px] uppercase tracking-wider mt-0.5">Photo</span>
+                  <div className="flex flex-col items-center justify-center text-slate-700 p-1 text-center">
+                    <span className="text-sm font-black text-slate-900">{getInitials(student.name)}</span>
+                    <span className="text-[7.5px] font-bold uppercase tracking-wider mt-0.5">Photo</span>
                   </div>
                 )}
               </div>
@@ -521,7 +527,7 @@ export function SingleAdmitCard({
                 <span className={cn('text-[10.5px] font-extrabold tracking-tight', t.accentText)}>
                   পৰীক্ষাৰ সময়সূচী (Exam Schedule)
                 </span>
-                <span className="text-[8.5px] text-slate-500 font-medium">
+                <span className="text-[9px] text-slate-800 font-bold">
                   মুঠ বিষয়: {schedule.length}
                 </span>
               </div>
@@ -674,15 +680,10 @@ export function SingleAdmitCard({
 
           {/* Signatures Row */}
           {options.showSignatures && (
-            <div className="grid grid-cols-3 gap-6 pt-3 px-2 items-end shrink-0">
+            <div className="grid grid-cols-2 gap-24 pt-3 px-6 items-end shrink-0">
               <div className="text-center">
-                <div className={cn('border-t pt-0.5 text-[9px] font-bold', t.sigLine, t.accentText)}>
+                <div className={cn('border-t-2 pt-0.5 text-[9.5px] font-extrabold', t.sigLine, t.accentText)}>
                   শ্ৰেণী শিক্ষক (Class Teacher)
-                </div>
-              </div>
-              <div className="text-center">
-                <div className={cn('border-t pt-0.5 text-[9px] font-bold', t.sigLine, t.accentText)}>
-                  পৰীক্ষা নিয়ন্ত্ৰক (Controller)
                 </div>
               </div>
               <div className="text-center relative">
@@ -694,7 +695,7 @@ export function SingleAdmitCard({
                     className="h-6 mx-auto object-contain -mb-1"
                   />
                 )}
-                <div className={cn('border-t pt-0.5 text-[9px] font-bold', t.sigLine, t.accentText)}>
+                <div className={cn('border-t-2 pt-0.5 text-[9.5px] font-extrabold', t.sigLine, t.accentText)}>
                   অধ্যক্ষ (Principal)
                 </div>
               </div>
@@ -742,15 +743,15 @@ export default function AdmitCardPairSheet({
       </div>
 
       {/* Scissor Cut Line between the 2 Admit Cards */}
-      <div className="flex items-center gap-2 py-1 text-slate-400 shrink-0">
+      <div className="flex items-center gap-2 py-1 text-slate-600 shrink-0">
         {options.showCutLine ? (
           <>
             <Scissors className="w-3.5 h-3.5 shrink-0" />
-            <div className="flex-1 border-t border-dashed border-slate-400" />
-            <span className="text-[8.5px] font-bold uppercase tracking-widest text-slate-500">
+            <div className="flex-1 border-t border-dashed border-slate-500" />
+            <span className="text-[8.5px] font-extrabold uppercase tracking-widest text-slate-700">
               Cut Here · ইয়াত কাটিব
             </span>
-            <div className="flex-1 border-t border-dashed border-slate-400" />
+            <div className="flex-1 border-t border-dashed border-slate-500" />
             <Scissors className="w-3.5 h-3.5 shrink-0 rotate-180" />
           </>
         ) : (

@@ -30,6 +30,8 @@ import ProspectusPage from './pages/ProspectusPage';
 import VideoPage from './pages/VideoPage';
 import ResultsManagement from './pages/admin/ResultsManagement';
 import ResultImport from './pages/admin/ResultImport';
+import ResultDocumentsStudio from './pages/admin/ResultDocumentsStudio';
+import ImportedStudents from './pages/admin/ImportedStudents';
 import ResultPage from './pages/ResultPage';
 import ContactPage from './pages/ContactPage';
 import Sessions from './pages/admin/Sessions';
@@ -89,6 +91,8 @@ export default function App() {
               <Route path="whatsapp-messages" element={<WhatsAppMessages />} />
               <Route path="results" element={<ResultsManagement />} />
               <Route path="results/import" element={<ResultImport />} />
+              <Route path="results/imported" element={<ImportedStudents />} />
+              <Route path="results/documents" element={<ResultDocumentsStudio />} />
               <Route path="face-recognition" element={<FaceRecognitionAttendance />} />
               <Route path="fees" element={<Fees />} />
               <Route path="id-cards" element={<IdCardGenerator />} />

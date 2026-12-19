@@ -1,5 +1,5 @@
 import React from 'react';
-import { Award, ShieldCheck, GraduationCap, CheckCircle2, XCircle, BookOpen, Star } from 'lucide-react';
+import { Award, ShieldCheck, CheckCircle2, XCircle, BookOpen, Star } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { StudentResult } from '../../context/SchoolContext';
 
@@ -168,6 +168,49 @@ function SchoolMonogram({ name, className }: { name: string; className?: string 
   );
 }
 
+function StudentPhotoBox({
+  photoUrl,
+  name,
+  className,
+  fallbackClass
+}: {
+  photoUrl?: string;
+  name: string;
+  className?: string;
+  fallbackClass?: string;
+}) {
+  const initials = (name || 'S')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase() || '')
+    .join('');
+  return (
+    <div className={cn('overflow-hidden flex flex-col items-center justify-center shrink-0 bg-white', className)}>
+      {photoUrl ? (
+        <img
+          src={photoUrl}
+          alt={name}
+          referrerPolicy="no-referrer"
+          className="w-full h-full object-cover object-top"
+        />
+      ) : (
+        <div className={cn('w-full h-full flex flex-col items-center justify-center text-center', fallbackClass)}>
+          <span className="text-sm font-black leading-none">{initials || 'ST'}</span>
+          <span className="text-[7px] font-extrabold uppercase tracking-wider mt-0.5">Photo</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const SHARP_TEXT_STYLE: React.CSSProperties = {
+  WebkitFontSmoothing: 'antialiased',
+  MozOsxFontSmoothing: 'grayscale',
+  textRendering: 'geometricPrecision'
+};
+
 function GradingScaleStrip({ tone }: { tone: 'gold' | 'indigo' | 'emerald' | 'crimson' | 'teal' | 'mono' }) {
   const items = [
     ['A+', '90–100%'],
@@ -179,25 +222,25 @@ function GradingScaleStrip({ tone }: { tone: 'gold' | 'indigo' | 'emerald' | 'cr
     ['F', '< 40%']
   ];
   const styleMap = {
-    gold: 'border-amber-700/30 bg-amber-50/70 text-[#0f2347]',
-    indigo: 'border-indigo-200 bg-indigo-50/60 text-indigo-900',
-    emerald: 'border-emerald-200 bg-emerald-50/70 text-emerald-950',
-    crimson: 'border-red-900/25 bg-red-50/50 text-red-950',
-    teal: 'border-cyan-200 bg-cyan-50/60 text-slate-900',
-    mono: 'border-slate-500 bg-white text-slate-900'
+    gold: 'border-amber-800/50 bg-amber-50/90 text-[#0f2347]',
+    indigo: 'border-indigo-300 bg-indigo-50/80 text-indigo-950',
+    emerald: 'border-emerald-300 bg-emerald-50/90 text-emerald-950',
+    crimson: 'border-red-900/45 bg-red-50/80 text-red-950',
+    teal: 'border-cyan-300 bg-cyan-50/80 text-slate-950',
+    mono: 'border-black bg-white text-black'
   };
   return (
-    <div className={cn('grid grid-cols-7 border rounded text-[9px] text-center', styleMap[tone])}>
+    <div className={cn('grid grid-cols-7 border rounded text-[9.5px] text-center', styleMap[tone])}>
       {items.map(([g, range], i) => (
         <div
           key={g}
           className={cn(
             'py-1 px-1',
-            i !== items.length - 1 && 'border-r border-current/15'
+            i !== items.length - 1 && 'border-r border-current/25'
           )}
         >
-          <div className="font-black text-[10px]">{g}</div>
-          <div className="opacity-75 font-mono">{range}</div>
+          <div className="font-black text-[10.5px]">{g}</div>
+          <div className="font-semibold font-mono">{range}</div>
         </div>
       ))}
     </div>
@@ -214,17 +257,13 @@ function SignatureRow({
   lineClass: string;
 }) {
   return (
-    <div className="grid grid-cols-3 gap-6 pt-8 items-end text-center text-[10px]">
+    <div className="grid grid-cols-2 gap-24 pt-8 px-6 items-end text-center text-[10.5px]">
       <div>
-        <div className={cn('border-b h-10 mb-1.5', lineClass)} />
-        <div className={cn('font-bold uppercase tracking-wider', accentClass)}>Class Teacher</div>
+        <div className={cn('border-b-2 h-10 mb-1.5', lineClass)} />
+        <div className={cn('font-extrabold uppercase tracking-wider', accentClass)}>Class Teacher</div>
       </div>
       <div>
-        <div className={cn('border-b h-10 mb-1.5', lineClass)} />
-        <div className={cn('font-bold uppercase tracking-wider', accentClass)}>Controller of Exams</div>
-      </div>
-      <div>
-        <div className={cn('border-b h-10 mb-1.5 flex items-end justify-center pb-1', lineClass)}>
+        <div className={cn('border-b-2 h-10 mb-1.5 flex items-end justify-center pb-1', lineClass)}>
           {school.principalSignatureUrl ? (
             <img
               src={school.principalSignatureUrl}
@@ -234,9 +273,9 @@ function SignatureRow({
             />
           ) : null}
         </div>
-        <div className={cn('font-bold uppercase tracking-wider', accentClass)}>Principal</div>
+        <div className={cn('font-extrabold uppercase tracking-wider', accentClass)}>Principal</div>
         {school.principalName && (
-          <div className="text-[9px] opacity-70 font-medium">{school.principalName}</div>
+          <div className="text-[9.5px] font-bold text-slate-800">{school.principalName}</div>
         )}
       </div>
     </div>
@@ -304,7 +343,10 @@ export default function MarksheetCard({
   // =========================================================================
   if (template === 'heritage-gold') {
     return (
-      <div className="relative bg-[#fffdf7] text-[#0f2347] p-5 w-full max-w-[794px] mx-auto shadow-lg overflow-hidden print:shadow-none print:max-w-none print:min-h-[287mm] flex flex-col justify-between font-serif">
+      <div
+        style={SHARP_TEXT_STYLE}
+        className="relative bg-[#fffdf7] text-[#0f2347] p-5 w-full max-w-[794px] mx-auto shadow-lg overflow-hidden print:shadow-none print:max-w-none print:min-h-[287mm] flex flex-col justify-between font-serif"
+      >
         {/* Double ornate border */}
         <div className="border-[3px] border-[#0f2347] p-1.5 flex-1 flex flex-col relative">
           <div className="border border-[#b8860b] p-5 flex-1 flex flex-col justify-between relative">
@@ -326,56 +368,58 @@ export default function MarksheetCard({
               <div className="flex items-center justify-between gap-4 border-b-2 border-[#b8860b] pb-3.5">
                 {logoEl('w-16 h-16 rounded-full border-2 border-[#b8860b] bg-white p-0.5', 'bg-[#0f2347] text-[#f5d78e] text-lg')}
                 <div className="text-center flex-1">
-                  <div className="text-[9px] font-sans font-bold uppercase tracking-[0.28em] text-[#b8860b]">
+                  <div className="text-[10px] font-sans font-extrabold uppercase tracking-[0.26em] text-[#8a6506]">
                     Academic Session {sessionText}
                   </div>
                   <h1 className="text-2xl font-black uppercase tracking-wide text-[#0f2347] leading-tight mt-0.5">
                     {schoolName}
                   </h1>
-                  <p className="text-[10px] font-sans text-slate-600 mt-0.5">
+                  <p className="text-[10.5px] font-sans font-semibold text-slate-800 mt-0.5">
                     {school.address || ''}{school.phone ? ` • Tel: ${school.phone}` : ''}
                   </p>
                 </div>
-                <div className="w-16 h-16 rounded-full border-2 border-[#0f2347] flex flex-col items-center justify-center text-center bg-amber-50/70 shrink-0 font-sans">
-                  <GraduationCap className="w-5 h-5 text-[#b8860b]" />
-                  <span className="text-[7px] font-black uppercase tracking-wider text-[#0f2347] mt-0.5">Official</span>
-                </div>
+                <StudentPhotoBox
+                  photoUrl={studentMeta?.photoUrl}
+                  name={result.studentName}
+                  className="w-[64px] h-[76px] rounded-[4px] border-2 border-[#0f2347] ring-1 ring-[#b8860b] shadow-xs font-sans"
+                  fallbackClass="bg-amber-50 text-[#0f2347]"
+                />
               </div>
 
               {/* Certificate Ribbon */}
               <div className="text-center py-1">
-                <div className="inline-block bg-[#0f2347] text-[#f5d78e] px-6 py-1.5 font-sans text-xs font-black uppercase tracking-[0.2em] border border-[#b8860b]">
+                <div className="inline-block bg-[#0f2347] text-[#fde68a] px-6 py-1.5 font-sans text-xs font-black uppercase tracking-[0.2em] border border-[#b8860b]">
                   Statement of Marks — {result.examName}
                 </div>
               </div>
 
               {/* Student Details Box */}
-              <div className="grid grid-cols-2 gap-x-6 gap-y-1.5 bg-amber-50/45 border border-[#b8860b]/45 px-4 py-3 text-[11px] font-sans">
-                <div className="flex justify-between border-b border-amber-200/70 pb-1">
-                  <span className="text-slate-500 font-semibold uppercase text-[10px]">Student Name</span>
+              <div className="grid grid-cols-2 gap-x-6 gap-y-1.5 bg-amber-50/60 border border-[#b8860b]/60 px-4 py-3 text-[11.5px] font-sans">
+                <div className="flex justify-between border-b border-amber-300/80 pb-1">
+                  <span className="text-slate-700 font-bold uppercase text-[10px]">Student Name</span>
                   <span className="font-black text-[#0f2347]">{result.studentName}</span>
                 </div>
-                <div className="flex justify-between border-b border-amber-200/70 pb-1">
-                  <span className="text-slate-500 font-semibold uppercase text-[10px]">Admission No</span>
-                  <span className="font-mono font-bold text-[#0f2347]">{result.studentId}</span>
+                <div className="flex justify-between border-b border-amber-300/80 pb-1">
+                  <span className="text-slate-700 font-bold uppercase text-[10px]">Admission No</span>
+                  <span className="font-mono font-extrabold text-[#0f2347]">{result.studentId}</span>
                 </div>
-                <div className="flex justify-between border-b border-amber-200/70 pb-1">
-                  <span className="text-slate-500 font-semibold uppercase text-[10px]">Class / Section</span>
-                  <span className="font-bold text-[#0f2347]">{result.className}</span>
+                <div className="flex justify-between border-b border-amber-300/80 pb-1">
+                  <span className="text-slate-700 font-bold uppercase text-[10px]">Class / Section</span>
+                  <span className="font-extrabold text-[#0f2347]">{result.className}</span>
                 </div>
-                <div className="flex justify-between border-b border-amber-200/70 pb-1">
-                  <span className="text-slate-500 font-semibold uppercase text-[10px]">Roll No</span>
-                  <span className="font-mono font-bold text-[#0f2347]">{result.roll || '-'}</span>
+                <div className="flex justify-between border-b border-amber-300/80 pb-1">
+                  <span className="text-slate-700 font-bold uppercase text-[10px]">Roll No</span>
+                  <span className="font-mono font-extrabold text-[#0f2347]">{result.roll || '-'}</span>
                 </div>
                 {studentMeta?.fatherName && (
                   <div className="flex justify-between">
-                    <span className="text-slate-500 font-semibold uppercase text-[10px]">Guardian</span>
-                    <span className="font-semibold text-[#0f2347]">{studentMeta.fatherName}</span>
+                    <span className="text-slate-700 font-bold uppercase text-[10px]">Guardian</span>
+                    <span className="font-bold text-[#0f2347]">{studentMeta.fatherName}</span>
                   </div>
                 )}
                 <div className="flex justify-between">
-                  <span className="text-slate-500 font-semibold uppercase text-[10px]">Issue Date</span>
-                  <span className="font-semibold text-[#0f2347]">{todayStr}</span>
+                  <span className="text-slate-700 font-bold uppercase text-[10px]">Issue Date</span>
+                  <span className="font-bold text-[#0f2347]">{todayStr}</span>
                 </div>
               </div>
 
@@ -402,16 +446,16 @@ export default function MarksheetCard({
                     const subPct = max > 0 ? (obt / max) * 100 : 0;
                     const subPass = obt >= passM;
                     return (
-                      <tr key={`${sub.subject}-${i}`} className={i % 2 === 0 ? 'bg-white' : 'bg-amber-50/35'}>
-                        <td className="py-1.5 px-2.5 border border-[#0f2347]/35 text-center font-mono">{i + 1}</td>
-                        <td className="py-1.5 px-3 border border-[#0f2347]/35 font-bold text-[#0f2347]">{sub.subject}</td>
-                        <td className="py-1.5 px-2.5 border border-[#0f2347]/35 text-center font-mono tabular-nums">{max}</td>
+                      <tr key={`${sub.subject}-${i}`} className={i % 2 === 0 ? 'bg-white' : 'bg-amber-50/45'}>
+                        <td className="py-1.5 px-2.5 border border-[#0f2347]/55 text-center font-mono font-bold text-[#0f2347]">{i + 1}</td>
+                        <td className="py-1.5 px-3 border border-[#0f2347]/55 font-extrabold text-[#0f2347]">{sub.subject}</td>
+                        <td className="py-1.5 px-2.5 border border-[#0f2347]/55 text-center font-mono font-bold text-slate-900 tabular-nums">{max}</td>
                         {options.showPassMarks && (
-                          <td className="py-1.5 px-2.5 border border-[#0f2347]/35 text-center font-mono text-slate-600 tabular-nums">{passM}</td>
+                          <td className="py-1.5 px-2.5 border border-[#0f2347]/55 text-center font-mono font-bold text-slate-800 tabular-nums">{passM}</td>
                         )}
-                        <td className="py-1.5 px-2.5 border border-[#0f2347]/35 text-center font-mono font-black tabular-nums">{obt}</td>
-                        <td className="py-1.5 px-2.5 border border-[#0f2347]/35 text-center font-mono font-bold text-[#b8860b]">{getSubjectGrade(subPct)}</td>
-                        <td className={cn('py-1.5 px-2.5 border border-[#0f2347]/35 text-center font-bold', subPass ? 'text-emerald-800' : 'text-rose-700')}>
+                        <td className="py-1.5 px-2.5 border border-[#0f2347]/55 text-center font-mono font-black text-[#0f2347] tabular-nums">{obt}</td>
+                        <td className="py-1.5 px-2.5 border border-[#0f2347]/55 text-center font-mono font-extrabold text-[#8a6506]">{getSubjectGrade(subPct)}</td>
+                        <td className={cn('py-1.5 px-2.5 border border-[#0f2347]/55 text-center font-extrabold', subPass ? 'text-emerald-900' : 'text-rose-800')}>
                           {subPass ? 'Pass' : 'Fail'}
                         </td>
                       </tr>
@@ -460,9 +504,9 @@ export default function MarksheetCard({
               </div>
 
               {options.showRemarks && result.remarks && (
-                <div className="border-l-4 border-[#b8860b] bg-amber-50/50 px-3 py-2 text-[11px] font-sans">
+                <div className="border-l-4 border-[#b8860b] bg-amber-50/75 px-3 py-2 text-[11px] font-sans">
                   <strong className="text-[#0f2347] uppercase text-[10px] tracking-wider">Teacher&apos;s Remark: </strong>
-                  <span className="italic text-slate-700">{result.remarks}</span>
+                  <span className="italic font-semibold text-slate-900">{result.remarks}</span>
                 </div>
               )}
             </div>
@@ -470,7 +514,7 @@ export default function MarksheetCard({
             <div className="relative z-10 space-y-3 pt-4 font-sans">
               {options.showGradingScale && <GradingScaleStrip tone="gold" />}
               {options.showSignatures && (
-                <SignatureRow school={school} accentClass="text-[#0f2347]" lineClass="border-[#0f2347]/60" />
+                <SignatureRow school={school} accentClass="text-[#0f2347]" lineClass="border-[#0f2347]" />
               )}
             </div>
           </div>
@@ -484,7 +528,10 @@ export default function MarksheetCard({
   // =========================================================================
   if (template === 'executive-minimal') {
     return (
-      <div className="bg-white text-slate-900 w-full max-w-[794px] mx-auto shadow-lg overflow-hidden print:shadow-none print:max-w-none print:min-h-[287mm] flex border border-slate-200 font-sans">
+      <div
+        style={SHARP_TEXT_STYLE}
+        className="bg-white text-slate-950 w-full max-w-[794px] mx-auto shadow-lg overflow-hidden print:shadow-none print:max-w-none print:min-h-[287mm] flex border border-slate-300 font-sans"
+      >
         {/* Left Vertical Accent Rail */}
         <div className="w-3 bg-gradient-to-b from-slate-950 via-indigo-700 to-violet-500 shrink-0" />
         <div className="flex-1 p-7 flex flex-col justify-between">
@@ -492,66 +539,74 @@ export default function MarksheetCard({
             {/* Header */}
             <div className="flex items-start justify-between gap-4">
               <div className="flex items-center gap-3.5">
-                {logoEl('w-14 h-14 rounded-xl border border-slate-200 p-1 bg-white', 'bg-indigo-700 text-white text-base')}
+                {logoEl('w-14 h-14 rounded-xl border border-slate-300 p-1 bg-white', 'bg-indigo-700 text-white text-base')}
                 <div>
-                  <div className="text-[9px] font-bold uppercase tracking-[0.25em] text-indigo-600">
+                  <div className="text-[10px] font-extrabold uppercase tracking-[0.22em] text-indigo-700">
                     Academic Report Card • {sessionText}
                   </div>
                   <h1 className="text-xl font-black tracking-tight text-slate-950 leading-tight mt-0.5">
                     {schoolName}
                   </h1>
-                  <p className="text-[10px] text-slate-500 mt-0.5">
+                  <p className="text-[10.5px] font-semibold text-slate-800 mt-0.5">
                     {school.address || ''}{school.email ? ` · ${school.email}` : ''}
                   </p>
                 </div>
               </div>
               <div className="text-right shrink-0">
-                <div className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Examination</div>
-                <div className="text-sm font-black text-indigo-700">{result.examName}</div>
-                <div className="text-[10px] font-mono text-slate-500 mt-0.5">Issued {todayStr}</div>
+                <div className="text-[10px] font-extrabold uppercase tracking-widest text-slate-700">Examination</div>
+                <div className="text-sm font-black text-indigo-800">{result.examName}</div>
+                <div className="text-[10px] font-mono font-bold text-slate-700 mt-0.5">Issued {todayStr}</div>
               </div>
             </div>
 
             {/* KPI Strip */}
-            <div className="grid grid-cols-4 border border-slate-200 rounded-xl overflow-hidden divide-x divide-slate-200">
-              <div className="p-3 bg-slate-50/70">
-                <div className="text-[9px] uppercase tracking-wider font-bold text-slate-500">Total Score</div>
-                <div className="text-base font-black font-mono text-slate-950 tabular-nums">{totalObtained}<span className="text-slate-400 font-semibold text-xs">/{totalMax}</span></div>
+            <div className="grid grid-cols-4 border border-slate-300 rounded-xl overflow-hidden divide-x divide-slate-300">
+              <div className="p-3 bg-slate-50">
+                <div className="text-[9.5px] uppercase tracking-wider font-extrabold text-slate-700">Total Score</div>
+                <div className="text-base font-black font-mono text-slate-950 tabular-nums">{totalObtained}<span className="text-slate-700 font-bold text-xs">/{totalMax}</span></div>
               </div>
-              <div className="p-3 bg-indigo-50/60">
-                <div className="text-[9px] uppercase tracking-wider font-bold text-indigo-600">Percentage</div>
-                <div className="text-base font-black font-mono text-indigo-800 tabular-nums">{pct.toFixed(2)}%</div>
+              <div className="p-3 bg-indigo-50/80">
+                <div className="text-[9.5px] uppercase tracking-wider font-extrabold text-indigo-800">Percentage</div>
+                <div className="text-base font-black font-mono text-indigo-950 tabular-nums">{pct.toFixed(2)}%</div>
               </div>
-              <div className="p-3 bg-violet-50/50">
-                <div className="text-[9px] uppercase tracking-wider font-bold text-violet-600">Grade</div>
-                <div className="text-base font-black font-mono text-violet-800">{result.grade}</div>
+              <div className="p-3 bg-violet-50/80">
+                <div className="text-[9.5px] uppercase tracking-wider font-extrabold text-violet-800">Grade</div>
+                <div className="text-base font-black font-mono text-violet-950">{result.grade}</div>
               </div>
-              <div className={cn('p-3', isPass ? 'bg-emerald-50/80' : 'bg-rose-50/80')}>
-                <div className={cn('text-[9px] uppercase tracking-wider font-bold', isPass ? 'text-emerald-700' : 'text-rose-700')}>Outcome</div>
-                <div className={cn('text-base font-black uppercase', isPass ? 'text-emerald-800' : 'text-rose-700')}>{result.status}</div>
+              <div className={cn('p-3', isPass ? 'bg-emerald-50' : 'bg-rose-50')}>
+                <div className={cn('text-[9.5px] uppercase tracking-wider font-extrabold', isPass ? 'text-emerald-800' : 'text-rose-800')}>Outcome</div>
+                <div className={cn('text-base font-black uppercase', isPass ? 'text-emerald-950' : 'text-rose-900')}>{result.status}</div>
               </div>
             </div>
 
-            {/* Student Identity */}
-            <div className="grid grid-cols-4 gap-3 text-[11px] py-2 border-y border-slate-200">
-              <div className="col-span-2">
-                <div className="text-[9px] uppercase tracking-wider font-bold text-slate-400">Student</div>
-                <div className="font-black text-sm text-slate-950">{result.studentName}</div>
+            {/* Student Identity + Photo */}
+            <div className="flex items-center justify-between gap-4 py-2 border-y border-slate-300">
+              <div className="grid grid-cols-4 gap-3 text-[11px] flex-1">
+                <div className="col-span-2">
+                  <div className="text-[9.5px] uppercase tracking-wider font-extrabold text-slate-700">Student</div>
+                  <div className="font-black text-sm text-slate-950">{result.studentName}</div>
+                </div>
+                <div>
+                  <div className="text-[9.5px] uppercase tracking-wider font-extrabold text-slate-700">Admission ID</div>
+                  <div className="font-mono font-extrabold text-indigo-800">{result.studentId}</div>
+                </div>
+                <div>
+                  <div className="text-[9.5px] uppercase tracking-wider font-extrabold text-slate-700">Class · Roll</div>
+                  <div className="font-extrabold text-slate-950">{result.className} · #{result.roll || '-'}</div>
+                </div>
               </div>
-              <div>
-                <div className="text-[9px] uppercase tracking-wider font-bold text-slate-400">Admission ID</div>
-                <div className="font-mono font-bold text-indigo-700">{result.studentId}</div>
-              </div>
-              <div>
-                <div className="text-[9px] uppercase tracking-wider font-bold text-slate-400">Class · Roll</div>
-                <div className="font-bold text-slate-900">{result.className} · #{result.roll || '-'}</div>
-              </div>
+              <StudentPhotoBox
+                photoUrl={studentMeta?.photoUrl}
+                name={result.studentName}
+                className="w-[54px] h-[64px] rounded-md border border-indigo-400 shadow-xs"
+                fallbackClass="bg-indigo-50 text-indigo-900"
+              />
             </div>
 
             {/* Subject Breakdown with Progress Bars */}
             <table className="w-full text-[11px] border-collapse">
               <thead>
-                <tr className="border-b-2 border-slate-900 text-slate-500 uppercase tracking-wider text-[9px]">
+                <tr className="border-b-2 border-slate-900 text-slate-800 uppercase tracking-wider text-[9.5px] font-extrabold">
                   <th className="py-2 text-left">Subject</th>
                   <th className="py-2 px-2 text-left w-36">Performance</th>
                   <th className="py-2 px-2 text-right w-16">Max</th>
@@ -580,10 +635,10 @@ export default function MarksheetCard({
                           />
                         </div>
                       </td>
-                      <td className="py-2.5 px-2 text-right font-mono text-slate-500 tabular-nums">{max}</td>
-                      {options.showPassMarks && <td className="py-2.5 px-2 text-right font-mono text-slate-400 tabular-nums">{passM}</td>}
+                      <td className="py-2.5 px-2 text-right font-mono font-bold text-slate-800 tabular-nums">{max}</td>
+                      {options.showPassMarks && <td className="py-2.5 px-2 text-right font-mono font-bold text-slate-700 tabular-nums">{passM}</td>}
                       <td className="py-2.5 px-2 text-right font-mono font-black text-slate-950 tabular-nums">{obt}</td>
-                      <td className="py-2.5 pl-2 text-center font-mono font-black text-indigo-700">{getSubjectGrade(subPct)}</td>
+                      <td className="py-2.5 pl-2 text-center font-mono font-black text-indigo-800">{getSubjectGrade(subPct)}</td>
                     </tr>
                   );
                 })}
@@ -591,9 +646,9 @@ export default function MarksheetCard({
             </table>
 
             {options.showRemarks && result.remarks && (
-              <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 text-[11px]">
-                <span className="text-[9px] font-black uppercase tracking-widest text-indigo-600 block mb-0.5">Faculty Evaluation</span>
-                <p className="text-slate-700 font-medium">{result.remarks}</p>
+              <div className="p-3 rounded-lg bg-slate-50 border border-slate-300 text-[11px]">
+                <span className="text-[9.5px] font-black uppercase tracking-widest text-indigo-800 block mb-0.5">Faculty Evaluation</span>
+                <p className="text-slate-900 font-semibold">{result.remarks}</p>
               </div>
             )}
           </div>
@@ -601,7 +656,7 @@ export default function MarksheetCard({
           <div className="space-y-3 pt-4">
             {options.showGradingScale && <GradingScaleStrip tone="indigo" />}
             {options.showSignatures && (
-              <SignatureRow school={school} accentClass="text-slate-800" lineClass="border-slate-300" />
+              <SignatureRow school={school} accentClass="text-slate-950" lineClass="border-slate-700" />
             )}
           </div>
         </div>
@@ -614,25 +669,33 @@ export default function MarksheetCard({
   // =========================================================================
   if (template === 'emerald-academy') {
     return (
-      <div className="bg-[#f8fdfb] text-emerald-950 w-full max-w-[794px] mx-auto shadow-lg overflow-hidden print:shadow-none print:max-w-none print:min-h-[287mm] flex flex-col justify-between border-2 border-emerald-900 font-serif">
+      <div
+        style={SHARP_TEXT_STYLE}
+        className="bg-[#f8fdfb] text-emerald-950 w-full max-w-[794px] mx-auto shadow-lg overflow-hidden print:shadow-none print:max-w-none print:min-h-[287mm] flex flex-col justify-between border-2 border-emerald-900 font-serif"
+      >
         {/* Emerald Top Banner */}
-        <div className="bg-gradient-to-r from-emerald-950 via-emerald-800 to-teal-900 text-white px-7 py-5 relative">
+        <div className="bg-gradient-to-r from-emerald-950 via-emerald-800 to-teal-900 text-white px-7 py-4 relative">
           <div className="h-1 bg-gradient-to-r from-amber-300 via-amber-500 to-amber-300 absolute inset-x-0 bottom-0" />
           <div className="flex items-center justify-between gap-4">
             {logoEl('w-16 h-16 rounded-full bg-white p-1 border-2 border-amber-400', 'bg-amber-400 text-emerald-950 text-lg')}
             <div className="text-center flex-1">
-              <div className="text-[9px] font-sans font-bold uppercase tracking-[0.3em] text-amber-300">
+              <div className="text-[9.5px] font-sans font-extrabold uppercase tracking-[0.26em] text-amber-300">
                 Academic Progress Report • {sessionText}
               </div>
               <h1 className="text-2xl font-black tracking-wide leading-tight mt-0.5">{schoolName}</h1>
-              <p className="text-[10px] font-sans text-emerald-100/85 mt-0.5">
+              <p className="text-[10.5px] font-sans font-medium text-emerald-50 mt-0.5">
                 {school.address || ''}{school.phone ? ` | ${school.phone}` : ''}
               </p>
+              <div className="text-[10.5px] font-sans font-extrabold text-amber-200 mt-1">
+                {result.examName}
+              </div>
             </div>
-            <div className="text-right font-sans shrink-0">
-              <div className="text-[9px] uppercase tracking-widest text-amber-300 font-bold">Term</div>
-              <div className="text-xs font-black max-w-[120px]">{result.examName}</div>
-            </div>
+            <StudentPhotoBox
+              photoUrl={studentMeta?.photoUrl}
+              name={result.studentName}
+              className="w-[58px] h-[70px] rounded-md border-2 border-amber-400 shadow-sm font-sans"
+              fallbackClass="bg-emerald-50 text-emerald-950"
+            />
           </div>
         </div>
 
@@ -692,7 +755,7 @@ export default function MarksheetCard({
                       <td className="py-1.5 px-2.5 border border-emerald-200 text-center font-mono text-emerald-700">{i + 1}</td>
                       <td className="py-1.5 px-3 border border-emerald-200 font-bold">{sub.subject}</td>
                       <td className="py-1.5 px-2.5 border border-emerald-200 text-center font-mono tabular-nums">{max}</td>
-                      {options.showPassMarks && <td className="py-1.5 px-2.5 border border-emerald-200 text-center font-mono text-slate-500 tabular-nums">{passM}</td>}
+                      {options.showPassMarks && <td className="py-1.5 px-2.5 border border-emerald-300 text-center font-mono font-bold text-slate-800 tabular-nums">{passM}</td>}
                       <td className="py-1.5 px-2.5 border border-emerald-200 text-center font-mono font-black tabular-nums">{obt}</td>
                       <td className="py-1.5 px-2.5 border border-emerald-200 text-center font-mono tabular-nums">{subPct.toFixed(0)}%</td>
                       <td className="py-1.5 px-2.5 border border-emerald-200 text-center font-mono font-black text-amber-700">{getSubjectGrade(subPct)}</td>
@@ -750,7 +813,10 @@ export default function MarksheetCard({
   // =========================================================================
   if (template === 'imperial-crimson') {
     return (
-      <div className="bg-[#fffef5] text-stone-900 p-4 w-full max-w-[794px] mx-auto shadow-lg overflow-hidden print:shadow-none print:max-w-none print:min-h-[287mm] flex flex-col font-serif">
+      <div
+        style={SHARP_TEXT_STYLE}
+        className="bg-[#fffef5] text-stone-950 p-4 w-full max-w-[794px] mx-auto shadow-lg overflow-hidden print:shadow-none print:max-w-none print:min-h-[287mm] flex flex-col font-serif"
+      >
         <div className="border-[3px] border-[#7f1d1d] p-1 flex-1 flex flex-col">
           <div className="border border-[#ca8a04] p-5 flex-1 flex flex-col justify-between relative">
             {options.showWatermark && (
@@ -767,17 +833,19 @@ export default function MarksheetCard({
                   <h1 className="text-2xl font-black uppercase tracking-wider text-[#7f1d1d] leading-tight">
                     {schoolName}
                   </h1>
-                  <p className="text-[10px] font-sans text-stone-600 mt-0.5">
+                  <p className="text-[10.5px] font-sans font-semibold text-stone-800 mt-0.5">
                     {school.address || ''}{school.phone ? ` • Ph: ${school.phone}` : ''}
                   </p>
                   <div className="inline-block mt-1.5 px-4 py-0.5 border border-[#7f1d1d] bg-[#7f1d1d] text-amber-100 font-sans text-[10px] font-black uppercase tracking-[0.2em]">
-                    Official Marks Statement • {sessionText}
+                    Marks Statement • {sessionText}
                   </div>
                 </div>
-                <div className="w-16 text-center font-sans border border-[#7f1d1d]/40 bg-red-50/50 p-1.5 shrink-0">
-                  <div className="text-[8px] font-bold uppercase text-[#7f1d1d]">Roll No</div>
-                  <div className="text-base font-black font-mono text-[#7f1d1d]">{result.roll || '-'}</div>
-                </div>
+                <StudentPhotoBox
+                  photoUrl={studentMeta?.photoUrl}
+                  name={result.studentName}
+                  className="w-[58px] h-[70px] rounded-[2px] border-2 border-[#7f1d1d] font-sans"
+                  fallbackClass="bg-red-50 text-[#7f1d1d]"
+                />
               </div>
 
               <div className="text-center font-sans font-black text-xs uppercase tracking-[0.18em] text-stone-800 underline underline-offset-4 decoration-[#ca8a04]">
@@ -823,12 +891,12 @@ export default function MarksheetCard({
                     const subPct = max > 0 ? (obt / max) * 100 : 0;
                     return (
                       <tr key={`${sub.subject}-${i}`} className={i % 2 === 0 ? 'bg-white' : 'bg-amber-50/40'}>
-                        <td className="py-1.5 px-2 border border-[#7f1d1d]/35 text-center font-mono text-stone-500">
+                        <td className="py-1.5 px-2 border border-[#7f1d1d]/45 text-center font-mono font-bold text-stone-800">
                           {String(101 + i)}
                         </td>
-                        <td className="py-1.5 px-3 border border-[#7f1d1d]/35 font-bold uppercase text-[10px]">{sub.subject}</td>
-                        <td className="py-1.5 px-2 border border-[#7f1d1d]/35 text-center font-mono tabular-nums">{max}</td>
-                        {options.showPassMarks && <td className="py-1.5 px-2 border border-[#7f1d1d]/35 text-center font-mono text-stone-500 tabular-nums">{passM}</td>}
+                        <td className="py-1.5 px-3 border border-[#7f1d1d]/45 font-extrabold uppercase text-[10px]">{sub.subject}</td>
+                        <td className="py-1.5 px-2 border border-[#7f1d1d]/45 text-center font-mono font-bold tabular-nums">{max}</td>
+                        {options.showPassMarks && <td className="py-1.5 px-2 border border-[#7f1d1d]/45 text-center font-mono font-bold text-stone-800 tabular-nums">{passM}</td>}
                         <td className="py-1.5 px-2 border border-[#7f1d1d]/35 text-center font-mono font-black tabular-nums">{obt}</td>
                         <td className="py-1.5 px-2 border border-[#7f1d1d]/35 text-[10px] text-stone-600">{numberToWords(obt)}</td>
                         <td className="py-1.5 px-2 border border-[#7f1d1d]/35 text-center font-mono font-black text-[#7f1d1d]">{getSubjectGrade(subPct)}</td>
@@ -851,16 +919,16 @@ export default function MarksheetCard({
               </table>
 
               <div className="grid grid-cols-3 gap-2 font-sans text-[11px] text-center">
-                <div className="border border-[#7f1d1d]/40 bg-white py-2 px-2">
-                  <div className="text-[9px] uppercase font-bold text-stone-500">Percentage</div>
+                <div className="border border-[#7f1d1d]/55 bg-white py-2 px-2">
+                  <div className="text-[9.5px] uppercase font-extrabold text-stone-800">Percentage</div>
                   <div className="text-base font-black font-mono text-[#7f1d1d] tabular-nums">{pct.toFixed(2)}%</div>
                 </div>
-                <div className="border border-[#7f1d1d]/40 bg-white py-2 px-2">
-                  <div className="text-[9px] uppercase font-bold text-stone-500">Division / Grade</div>
-                  <div className="text-base font-black text-stone-900">{result.grade}</div>
+                <div className="border border-[#7f1d1d]/55 bg-white py-2 px-2">
+                  <div className="text-[9.5px] uppercase font-extrabold text-stone-800">Division / Grade</div>
+                  <div className="text-base font-black text-stone-950">{result.grade}</div>
                 </div>
-                <div className={cn('border py-2 px-2 font-black uppercase', isPass ? 'border-emerald-700 bg-emerald-50 text-emerald-800' : 'border-rose-700 bg-rose-50 text-rose-800')}>
-                  <div className="text-[9px] font-bold opacity-75">Result</div>
+                <div className={cn('border py-2 px-2 font-black uppercase', isPass ? 'border-emerald-800 bg-emerald-50 text-emerald-950' : 'border-rose-800 bg-rose-50 text-rose-950')}>
+                  <div className="text-[9.5px] font-extrabold">Result</div>
                   <div className="text-base">{result.status}</div>
                 </div>
               </div>
@@ -890,17 +958,20 @@ export default function MarksheetCard({
   // =========================================================================
   if (template === 'ocean-gradient') {
     return (
-      <div className="bg-slate-50 text-slate-900 w-full max-w-[794px] mx-auto shadow-lg overflow-hidden print:shadow-none print:max-w-none print:min-h-[287mm] flex flex-col justify-between rounded-xl border border-cyan-200 font-sans">
+      <div
+        style={SHARP_TEXT_STYLE}
+        className="bg-slate-50 text-slate-950 w-full max-w-[794px] mx-auto shadow-lg overflow-hidden print:shadow-none print:max-w-none print:min-h-[287mm] flex flex-col justify-between rounded-xl border border-cyan-300 font-sans"
+      >
         {/* Vibrant Hero Header */}
         <div className="bg-gradient-to-r from-teal-700 via-cyan-700 to-blue-900 text-white px-6 py-5 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3.5 min-w-0">
             {logoEl('w-14 h-14 rounded-2xl bg-white p-1 shadow-md', 'bg-cyan-400 text-slate-950 text-base')}
             <div className="min-w-0">
-              <div className="text-[9px] font-bold uppercase tracking-[0.25em] text-cyan-200">
+              <div className="text-[9.5px] font-extrabold uppercase tracking-[0.22em] text-cyan-100">
                 Performance Transcript • {sessionText}
               </div>
               <h1 className="text-xl font-black tracking-tight leading-tight truncate">{schoolName}</h1>
-              <p className="text-[10px] text-cyan-100/85 truncate">{school.address || ''}</p>
+              <p className="text-[10.5px] font-medium text-cyan-50 truncate">{school.address || ''}</p>
             </div>
           </div>
           <ScoreRing percentage={pct} />
@@ -908,23 +979,31 @@ export default function MarksheetCard({
 
         <div className="p-6 flex-1 flex flex-col justify-between space-y-4">
           <div className="space-y-4">
-            {/* Student Pill Strip */}
-            <div className="bg-white rounded-xl border border-cyan-200/80 p-3.5 grid grid-cols-2 sm:grid-cols-4 gap-3 text-[11px] shadow-xs">
-              <div>
-                <div className="text-[9px] font-bold uppercase tracking-wider text-teal-600">Student Name</div>
-                <div className="font-black text-slate-900 truncate">{result.studentName}</div>
-              </div>
-              <div>
-                <div className="text-[9px] font-bold uppercase tracking-wider text-cyan-600">Admission ID</div>
-                <div className="font-mono font-bold text-slate-800">{result.studentId}</div>
-              </div>
-              <div>
-                <div className="text-[9px] font-bold uppercase tracking-wider text-blue-600">Class · Roll</div>
-                <div className="font-bold text-slate-900">{result.className} · {result.roll || '-'}</div>
-              </div>
-              <div>
-                <div className="text-[9px] font-bold uppercase tracking-wider text-indigo-600">Examination</div>
-                <div className="font-bold text-slate-900 truncate">{result.examName}</div>
+            {/* Student Strip + Photo */}
+            <div className="bg-white rounded-xl border border-cyan-300 p-3 flex items-center gap-3 text-[11px] shadow-xs">
+              <StudentPhotoBox
+                photoUrl={studentMeta?.photoUrl}
+                name={result.studentName}
+                className="w-[52px] h-[62px] rounded-lg border border-cyan-400"
+                fallbackClass="bg-cyan-50 text-teal-900"
+              />
+              <div className="flex-1 grid grid-cols-2 sm:grid-cols-4 gap-3 min-w-0">
+                <div>
+                  <div className="text-[9.5px] font-extrabold uppercase tracking-wider text-teal-800">Student Name</div>
+                  <div className="font-black text-slate-950 truncate">{result.studentName}</div>
+                </div>
+                <div>
+                  <div className="text-[9.5px] font-extrabold uppercase tracking-wider text-cyan-800">Admission ID</div>
+                  <div className="font-mono font-extrabold text-slate-900">{result.studentId}</div>
+                </div>
+                <div>
+                  <div className="text-[9.5px] font-extrabold uppercase tracking-wider text-blue-800">Class · Roll</div>
+                  <div className="font-extrabold text-slate-950">{result.className} · {result.roll || '-'}</div>
+                </div>
+                <div>
+                  <div className="text-[9.5px] font-extrabold uppercase tracking-wider text-indigo-800">Examination</div>
+                  <div className="font-extrabold text-slate-950 truncate">{result.examName}</div>
+                </div>
               </div>
             </div>
 
@@ -951,9 +1030,9 @@ export default function MarksheetCard({
                     return (
                       <tr key={`${sub.subject}-${i}`} className={i % 2 === 0 ? 'bg-white' : 'bg-cyan-50/30'}>
                         <td className="py-2 px-3 font-bold text-slate-900">{sub.subject}</td>
-                        <td className="py-2 px-2 text-center font-mono text-slate-500 tabular-nums">{max}</td>
-                        {options.showPassMarks && <td className="py-2 px-2 text-center font-mono text-slate-400 tabular-nums">{passM}</td>}
-                        <td className="py-2 px-2 text-center font-mono font-black text-slate-900 tabular-nums">{obt}</td>
+                        <td className="py-2 px-2 text-center font-mono font-bold text-slate-800 tabular-nums">{max}</td>
+                        {options.showPassMarks && <td className="py-2 px-2 text-center font-mono font-bold text-slate-700 tabular-nums">{passM}</td>}
+                        <td className="py-2 px-2 text-center font-mono font-black text-slate-950 tabular-nums">{obt}</td>
                         <td className="py-2 px-2">
                           <div className="flex items-center gap-1.5">
                             <div className="flex-1 h-2 rounded-full bg-slate-200 overflow-hidden">
@@ -968,7 +1047,7 @@ export default function MarksheetCard({
                                 style={{ width: `${subPct}%` }}
                               />
                             </div>
-                            <span className="text-[10px] font-mono font-bold text-slate-500 w-8 text-right tabular-nums">{subPct.toFixed(0)}%</span>
+                            <span className="text-[10px] font-mono font-extrabold text-slate-800 w-8 text-right tabular-nums">{subPct.toFixed(0)}%</span>
                           </div>
                         </td>
                         <td className={cn(
@@ -1017,7 +1096,10 @@ export default function MarksheetCard({
   // 6. INK-SAVER PRO (Economical High-Contrast B&W Laser Print)
   // =========================================================================
   return (
-    <div className="bg-white text-black p-5 w-full max-w-[794px] mx-auto shadow-lg print:shadow-none print:max-w-none print:min-h-[287mm] flex flex-col justify-between font-sans">
+    <div
+      style={SHARP_TEXT_STYLE}
+      className="bg-white text-black p-5 w-full max-w-[794px] mx-auto shadow-lg print:shadow-none print:max-w-none print:min-h-[287mm] flex flex-col justify-between font-sans"
+    >
       <div className="border-2 border-black p-5 flex-1 flex flex-col justify-between">
         <div className="space-y-4">
           {/* Crisp B&W Header */}
@@ -1025,23 +1107,27 @@ export default function MarksheetCard({
             {logoEl('w-14 h-14 border border-black p-0.5 grayscale', 'border border-black bg-white text-black text-base')}
             <div className="text-center flex-1">
               <h1 className="text-xl font-black uppercase tracking-wider leading-tight">{schoolName}</h1>
-              <p className="text-[10px] mt-0.5">{school.address || ''}{school.phone ? ` | Ph: ${school.phone}` : ''}</p>
+              <p className="text-[10.5px] font-semibold mt-0.5">{school.address || ''}{school.phone ? ` | Ph: ${school.phone}` : ''}</p>
               <div className="text-[11px] font-black uppercase tracking-[0.2em] mt-1">
                 Statement of Marks ({sessionText})
               </div>
             </div>
-            <div className="text-right text-[10px] font-mono shrink-0">
-              <div><strong>Exam:</strong> {result.examName}</div>
-              <div><strong>Date:</strong> {todayStr}</div>
-            </div>
+            <StudentPhotoBox
+              photoUrl={studentMeta?.photoUrl}
+              name={result.studentName}
+              className="w-[56px] h-[68px] border border-black grayscale"
+              fallbackClass="bg-white text-black"
+            />
           </div>
 
           {/* Info Grid */}
           <div className="grid grid-cols-2 gap-y-1 gap-x-6 text-[11px] border border-black p-2.5">
             <div><strong>Name:</strong> {result.studentName}</div>
-            <div><strong>Admission No:</strong> <span className="font-mono">{result.studentId}</span></div>
+            <div><strong>Admission No:</strong> <span className="font-mono font-bold">{result.studentId}</span></div>
             <div><strong>Class / Section:</strong> {result.className}</div>
-            <div><strong>Roll No:</strong> <span className="font-mono">{result.roll || '-'}</span></div>
+            <div><strong>Roll No:</strong> <span className="font-mono font-bold">{result.roll || '-'}</span></div>
+            <div><strong>Exam:</strong> {result.examName}</div>
+            <div><strong>Issue Date:</strong> {todayStr}</div>
           </div>
 
           {/* Table */}
