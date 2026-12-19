@@ -23,6 +23,9 @@ import {
   GraduationCap,
   FileText,
   FolderOpen,
+  LayoutGrid,
+  Table2,
+  Clock,
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { buildAdmissionRequestNoMap, compressImage, optimizeDocumentDataUrl } from '../../lib/utils';
@@ -97,12 +100,29 @@ export default function AdmissionData() {
   const { confirm } = useConfirm();
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
+  const [viewMode, setViewMode] = useState<'table' | 'cards'>(() => {
+    try {
+      const saved = localStorage.getItem('admission_data_view_mode');
+      return saved === 'cards' ? 'cards' : 'table';
+    } catch {
+      return 'table';
+    }
+  });
   const [viewingAdmission, setViewingAdmission] = useState<OnlineAdmissionForm | null>(null);
   const [editDraft, setEditDraft] = useState<AdmissionDraft | null>(null);
   const [isEditing, setIsEditing] = useState(false);
   const [modalNotice, setModalNotice] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
   const [actionFeedback, setActionFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
   const [previewDoc, setPreviewDoc] = useState<{ title: string; url: string } | null>(null);
+
+  const handleViewModeChange = (mode: 'table' | 'cards') => {
+    setViewMode(mode);
+    try {
+      localStorage.setItem('admission_data_view_mode', mode);
+    } catch {
+      // Ignore storage failures
+    }
+  };
   const photoInputRef = useRef<HTMLInputElement | null>(null);
   const dobDocInputRef = useRef<HTMLInputElement | null>(null);
   const aadhaarDocInputRef = useRef<HTMLInputElement | null>(null);
@@ -485,9 +505,9 @@ export default function AdmissionData() {
               onChange={(e) => setSearchTerm(e.target.value)}
             />
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap items-center gap-2.5">
             <select 
-              className="bg-white border border-slate-200 text-slate-700 text-sm rounded-xl px-4 py-2 focus:outline-none focus:border-blue-500"
+              className="bg-white border border-slate-200 text-slate-700 text-sm rounded-xl px-4 py-2 min-h-[40px] focus:outline-none focus:border-blue-500 cursor-pointer"
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
             >
@@ -496,9 +516,235 @@ export default function AdmissionData() {
               <option value="Approved">Approved</option>
               <option value="Rejected">Rejected</option>
             </select>
+
+            <div
+              className="inline-flex items-center p-1 bg-slate-200/75 rounded-xl border border-slate-200"
+              role="group"
+              aria-label="View layout"
+            >
+              <button
+                type="button"
+                onClick={() => handleViewModeChange('table')}
+                className={`min-h-[34px] inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  viewMode === 'table'
+                    ? 'bg-white text-slate-900 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <Table2 className="w-3.5 h-3.5" />
+                <span>Table</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleViewModeChange('cards')}
+                className={`min-h-[34px] inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  viewMode === 'cards'
+                    ? 'bg-white text-slate-900 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <LayoutGrid className="w-3.5 h-3.5" />
+                <span>Card View</span>
+              </button>
+            </div>
           </div>
         </div>
 
+        {viewMode === 'cards' ? (
+          filteredAdmissions.length === 0 ? (
+            <div className="px-4 py-12 text-center space-y-3 bg-slate-50/30">
+              <p className="text-sm text-slate-500">No admission requests found.</p>
+              {(searchTerm || statusFilter !== 'All') && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchTerm('');
+                    setStatusFilter('All');
+                  }}
+                  className="min-h-[38px] inline-flex items-center px-4 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                >
+                  Clear Filters
+                </button>
+              )}
+            </div>
+          ) : (
+            <div className="p-4 sm:p-5 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 bg-slate-50/40">
+              {filteredAdmissions.map((admission) => {
+                const reqNo = requestNoMap.get(admission.id) || admission.id;
+                const fallbackAvatar = `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(
+                  admission.name || 'Student'
+                )}`;
+                const attachedDocs = [
+                  admission.dobDocumentUrl
+                    ? { label: 'DOB Doc', title: 'Date of Birth Document', url: admission.dobDocumentUrl }
+                    : null,
+                  admission.aadhaarDocumentUrl
+                    ? { label: 'Aadhaar', title: 'Aadhaar Document', url: admission.aadhaarDocumentUrl }
+                    : null,
+                  admission.admitCardUrl
+                    ? { label: 'Admit Card', title: 'Admit Card', url: admission.admitCardUrl }
+                    : null,
+                  admission.passCertificateUrl
+                    ? { label: 'Pass Cert', title: 'Pass Certificate', url: admission.passCertificateUrl }
+                    : null,
+                ].filter((d): d is { label: string; title: string; url: string } => d !== null);
+
+                return (
+                  <article
+                    key={admission.id}
+                    className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs hover:border-indigo-300 transition-colors flex flex-col justify-between gap-3.5"
+                  >
+                    <div className="space-y-3">
+                      {/* Unboxed Top Kicker + Semantic Status */}
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <span className="font-mono tabular-nums text-slate-500 truncate">
+                          REQ #{reqNo} <span aria-hidden="true">·</span> {ensureDDMMYYYY(admission.submitDate)}
+                        </span>
+                        <span
+                          className={`inline-flex items-center gap-1 font-semibold whitespace-nowrap shrink-0 ${
+                            admission.status === 'Approved'
+                              ? 'text-emerald-700'
+                              : admission.status === 'Rejected'
+                                ? 'text-rose-700'
+                                : 'text-amber-700'
+                          }`}
+                        >
+                          {admission.status === 'Approved' ? (
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                          ) : admission.status === 'Rejected' ? (
+                            <AlertCircle className="w-3.5 h-3.5" />
+                          ) : (
+                            <Clock className="w-3.5 h-3.5" />
+                          )}
+                          <span>{admission.status}</span>
+                        </span>
+                      </div>
+
+                      {/* Applicant Identity */}
+                      <div className="flex items-center gap-3 min-w-0">
+                        <img
+                          src={admission.photoUrl || fallbackAvatar}
+                          alt={admission.name || 'Applicant'}
+                          referrerPolicy="no-referrer"
+                          onError={(e) => {
+                            if (e.currentTarget.src !== fallbackAvatar) {
+                              e.currentTarget.src = fallbackAvatar;
+                            }
+                          }}
+                          className="w-14 h-14 rounded-xl object-cover border border-slate-200 bg-slate-50 shrink-0"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <h3 className="text-sm sm:text-base font-bold text-slate-900 uppercase truncate">
+                            {admission.name || '-'}
+                          </h3>
+                          <p className="text-xs text-slate-600 mt-0.5 truncate">
+                            <span className="font-semibold text-indigo-700">
+                              {admission.class || '-'}
+                            </span>
+                            <span aria-hidden="true"> · </span>
+                            <span>{admission.gender || 'Male'}</span>
+                          </p>
+                        </div>
+                      </div>
+
+                      {/* Hairline-Separated Structured Fields */}
+                      <dl className="border-t border-slate-100 pt-3 grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
+                        <div className="min-w-0">
+                          <dt className="text-[11px] text-slate-400">Father&apos;s Name</dt>
+                          <dd className="font-semibold text-slate-800 uppercase truncate mt-0.5">
+                            {admission.parentName || '-'}
+                          </dd>
+                        </div>
+                        <div className="min-w-0">
+                          <dt className="text-[11px] text-slate-400">Mother&apos;s Name</dt>
+                          <dd className="font-semibold text-slate-800 uppercase truncate mt-0.5">
+                            {admission.motherName || '-'}
+                          </dd>
+                        </div>
+                        <div className="min-w-0">
+                          <dt className="text-[11px] text-slate-400">Date of Birth</dt>
+                          <dd className="font-semibold text-slate-800 tabular-nums mt-0.5">
+                            {ensureDDMMYYYY(admission.dob)}
+                          </dd>
+                        </div>
+                        <div className="min-w-0">
+                          <dt className="text-[11px] text-slate-400">Mobile No</dt>
+                          <dd className="font-semibold text-slate-800 tabular-nums mt-0.5">
+                            {admission.phone || '-'}
+                          </dd>
+                        </div>
+                        {(admission.hsRoll || admission.hsNumber) && (
+                          <div className="col-span-2 min-w-0">
+                            <dt className="text-[11px] text-slate-400">HS Roll &amp; Number</dt>
+                            <dd className="font-semibold font-mono tabular-nums text-slate-800 uppercase truncate mt-0.5">
+                              Roll: {admission.hsRoll || '-'} <span aria-hidden="true">·</span> No: {admission.hsNumber || '-'}
+                            </dd>
+                          </div>
+                        )}
+                        <div className="col-span-2 min-w-0">
+                          <dt className="text-[11px] text-slate-400">Address</dt>
+                          <dd className="font-medium text-slate-700 uppercase truncate mt-0.5">
+                            {admission.address || '-'}
+                          </dd>
+                        </div>
+                      </dl>
+
+                      {attachedDocs.length > 0 && (
+                        <div className="border-t border-slate-100 pt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+                          <span className="text-[11px] text-slate-400">Docs:</span>
+                          {attachedDocs.map((doc) => (
+                            <button
+                              key={doc.label}
+                              type="button"
+                              onClick={() => setPreviewDoc({ title: `${admission.name} — ${doc.title}`, url: doc.url })}
+                              className="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-600 hover:text-indigo-800 hover:underline cursor-pointer whitespace-nowrap"
+                            >
+                              <FileText className="w-3 h-3" />
+                              <span>{doc.label}</span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Card Footer Actions */}
+                    <div className="border-t border-slate-100 pt-3 flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => openAdmissionModal(admission, false)}
+                        className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                        <span>View / Edit</span>
+                      </button>
+
+                      {admission.status === 'Pending' && (
+                        <button
+                          type="button"
+                          onClick={() => openAdmissionModal(admission, true)}
+                          className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                        >
+                          <Check className="w-3.5 h-3.5" />
+                          <span>Enroll</span>
+                        </button>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteAdmission(admission.id)}
+                        className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl border border-slate-200 text-slate-400 hover:text-rose-600 hover:bg-rose-50 hover:border-rose-200 transition-colors ml-auto cursor-pointer shrink-0"
+                        title="Delete Request"
+                        aria-label="Delete Request"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )
+        ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm text-slate-600">
             <thead className="bg-slate-50 text-slate-500 border-b border-slate-200">
@@ -589,6 +835,7 @@ export default function AdmissionData() {
             </tbody>
           </table>
         </div>
+        )}
       </div>
 
       {viewingAdmission && activeRecord && createPortal(

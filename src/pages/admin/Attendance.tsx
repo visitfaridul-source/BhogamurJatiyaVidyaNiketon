@@ -2599,184 +2599,215 @@ export default function Attendance() {
               </button>
             </div>
 
-            {/* KPI Cards: Present, Absent, Late, Early Leave, Pending — Colorful Economical 2-col Grid on Mobile, Classic on sm+ */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-4">
-              {/* Total Present */}
-              <div
-                onClick={() => {
-                  setStatusFilter(statusFilter === "Present" ? "All" : "Present");
-                  setShowAbsenteesOnly(false);
-                }}
-                className={cn(
-                  "rounded-2xl sm:rounded-3xl p-3 sm:p-5 border shadow-sm sm:shadow-xs relative overflow-hidden group hover:border-emerald-300 hover:shadow-md transition-all duration-300 cursor-pointer bg-gradient-to-br from-emerald-600 via-teal-600 to-cyan-600 text-white sm:bg-none sm:bg-white sm:text-slate-800",
-                  statusFilter === "Present" ? "border-emerald-300 ring-2 ring-emerald-400/60 sm:border-emerald-500 sm:bg-emerald-50/50 sm:ring-emerald-500/20 shadow-inner" : "border-emerald-400/40 sm:border-slate-200/80"
-                )}
-              >
-                <div className="hidden sm:block absolute -right-4 -top-4 w-20 h-20 bg-emerald-50 rounded-full blur-2xl group-hover:bg-emerald-100 transition-colors"></div>
-                <div className="flex items-center justify-between gap-1.5 relative z-10">
-                  <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-                    <div className="w-8 h-8 sm:w-10 sm:h-10 bg-white/20 sm:bg-emerald-50 rounded-xl sm:rounded-2xl flex items-center justify-center text-white sm:text-emerald-600 border border-white/25 sm:border-emerald-100 shadow-xs shrink-0">
-                      <CheckCircle className="w-4 h-4" />
+            {/* KPI Cards: Colorized Present, Absent, Late, Early Leave, Pending Section */}
+            <div className="rounded-2xl sm:rounded-3xl p-2.5 sm:p-4 bg-gradient-to-r from-emerald-500/15 via-indigo-500/15 to-fuchsia-500/15 border border-indigo-200/80 shadow-xs">
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-3.5">
+                {/* Total Present */}
+                <div
+                  onClick={() => {
+                    setStatusFilter(statusFilter === "Present" ? "All" : "Present");
+                    setShowAbsenteesOnly(false);
+                  }}
+                  className={cn(
+                    "rounded-2xl p-3.5 sm:p-4 border shadow-sm relative overflow-hidden group hover:-translate-y-0.5 hover:shadow-md transition-all duration-200 cursor-pointer bg-gradient-to-br from-emerald-600 via-teal-600 to-cyan-700 text-white",
+                    statusFilter === "Present"
+                      ? "border-white ring-2 ring-emerald-500 shadow-md"
+                      : "border-emerald-300/40"
+                  )}
+                >
+                  <div className="pointer-events-none absolute -right-5 -top-5 w-20 h-20 bg-white/15 rounded-full blur-xl group-hover:bg-white/25 transition-colors" />
+                  <div className="flex items-center justify-between gap-2 relative z-10">
+                    <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                      <div className="w-9 h-9 sm:w-10 sm:h-10 bg-white/20 rounded-xl flex items-center justify-center text-white border border-white/30 shadow-xs shrink-0">
+                        <CheckCircle className="w-4 h-4 sm:w-5 sm:h-5" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-[10px] sm:text-[11px] font-bold text-emerald-50 tracking-wide truncate">
+                          Total Present
+                        </p>
+                        <h3 className="text-xl sm:text-2xl font-extrabold text-white mt-0.5 tabular-nums leading-none">
+                          {currentLevelStats.present}
+                        </h3>
+                      </div>
                     </div>
-                    <div className="min-w-0">
-                      <p className="text-[9px] sm:text-[10px] font-black text-emerald-100 sm:text-slate-400 uppercase tracking-wider truncate">
-                        Total Present
-                      </p>
-                      <h3 className="text-lg sm:text-xl font-black text-white sm:text-slate-800 mt-0.5 tabular-nums leading-none">
-                        {currentLevelStats.present}
-                      </h3>
-                    </div>
+                    <span
+                      className={cn(
+                        "text-[10px] font-bold px-2 py-0.5 rounded-md border shrink-0 whitespace-nowrap",
+                        statusFilter === "Present"
+                          ? "bg-white text-emerald-800 border-white"
+                          : "bg-white/15 text-white border-white/25"
+                      )}
+                    >
+                      {statusFilter === "Present" ? "Active" : "On-Time"}
+                    </span>
                   </div>
-                  <span className={cn(
-                    "text-[8px] sm:text-[9px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full border shrink-0",
-                    statusFilter === "Present" ? "bg-white text-emerald-700 border-white sm:bg-emerald-600 sm:text-white sm:border-emerald-600" : "bg-white/15 text-white border-white/25 sm:text-emerald-700 sm:bg-emerald-50 sm:border-emerald-100"
-                  )}>
-                    {statusFilter === "Present" ? "ACTIVE" : "On-Time"}
-                  </span>
                 </div>
-              </div>
 
-              {/* Total Absent */}
-              <div 
-                onClick={() => {
-                  const nextVal = statusFilter === "Absent" ? "All" : "Absent";
-                  setStatusFilter(nextVal);
-                  setShowAbsenteesOnly(nextVal === "Absent");
-                }}
-                className={cn(
-                  "rounded-2xl sm:rounded-3xl p-3 sm:p-5 border shadow-sm sm:shadow-xs relative overflow-hidden group hover:border-rose-300 hover:shadow-md transition-all duration-300 cursor-pointer bg-gradient-to-br from-rose-600 via-pink-600 to-orange-500 text-white sm:bg-none sm:bg-white sm:text-slate-800",
-                  statusFilter === "Absent" || showAbsenteesOnly ? "border-rose-300 ring-2 ring-rose-400/60 sm:border-rose-500 sm:bg-rose-50/60 sm:ring-rose-500/20 shadow-inner" : "border-rose-400/40 sm:border-slate-200/80"
-                )}
-              >
-                <div className="hidden sm:block absolute -right-4 -top-4 w-20 h-20 bg-rose-50 rounded-full blur-2xl group-hover:bg-rose-100/50 transition-colors"></div>
-                <div className="flex items-center justify-between gap-1.5 relative z-10">
-                  <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-                    <div className={cn(
-                       "w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl flex items-center justify-center border transition-all duration-300 shadow-xs shrink-0",
-                       statusFilter === "Absent" ? "bg-white/25 text-white border-white/30 sm:bg-rose-100 sm:text-rose-700 sm:border-rose-200" : "bg-white/20 text-white border-white/25 sm:bg-rose-50 sm:text-rose-600 sm:border-rose-100"
-                    )}>
-                      <XCircle className="w-4 h-4" />
+                {/* Total Absent */}
+                <div
+                  onClick={() => {
+                    const nextVal = statusFilter === "Absent" ? "All" : "Absent";
+                    setStatusFilter(nextVal);
+                    setShowAbsenteesOnly(nextVal === "Absent");
+                  }}
+                  className={cn(
+                    "rounded-2xl p-3.5 sm:p-4 border shadow-sm relative overflow-hidden group hover:-translate-y-0.5 hover:shadow-md transition-all duration-200 cursor-pointer bg-gradient-to-br from-rose-600 via-pink-600 to-red-600 text-white",
+                    statusFilter === "Absent" || showAbsenteesOnly
+                      ? "border-white ring-2 ring-rose-500 shadow-md"
+                      : "border-rose-300/40"
+                  )}
+                >
+                  <div className="pointer-events-none absolute -right-5 -top-5 w-20 h-20 bg-white/15 rounded-full blur-xl group-hover:bg-white/25 transition-colors" />
+                  <div className="flex items-center justify-between gap-2 relative z-10">
+                    <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                      <div className="w-9 h-9 sm:w-10 sm:h-10 bg-white/20 rounded-xl flex items-center justify-center text-white border border-white/30 shadow-xs shrink-0">
+                        <XCircle className="w-4 h-4 sm:w-5 sm:h-5" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-[10px] sm:text-[11px] font-bold text-rose-50 tracking-wide truncate">
+                          Total Absent
+                        </p>
+                        <h3 className="text-xl sm:text-2xl font-extrabold text-white mt-0.5 tabular-nums leading-none">
+                          {currentLevelStats.absent}
+                        </h3>
+                      </div>
                     </div>
-                    <div className="min-w-0">
-                      <p className="text-[9px] sm:text-[10px] font-black text-rose-100 sm:text-slate-400 uppercase tracking-wider truncate">
-                        Total Absent
-                      </p>
-                      <h3 className="text-lg sm:text-xl font-black text-white sm:text-slate-800 mt-0.5 tabular-nums leading-none">
-                        {currentLevelStats.absent}
-                      </h3>
-                    </div>
+                    <span
+                      className={cn(
+                        "text-[10px] font-bold px-2 py-0.5 rounded-md border shrink-0 whitespace-nowrap",
+                        statusFilter === "Absent" || showAbsenteesOnly
+                          ? "bg-white text-rose-800 border-white"
+                          : "bg-white/15 text-white border-white/25"
+                      )}
+                    >
+                      {statusFilter === "Absent" ? "Active" : "Absent"}
+                    </span>
                   </div>
-                  <span className={cn(
-                    "text-[8px] sm:text-[9px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full border shrink-0",
-                    statusFilter === "Absent" ? "bg-white text-rose-700 border-white sm:bg-rose-600 sm:text-white sm:border-rose-600" : "bg-white/15 text-white border-white/25 sm:text-rose-700 sm:bg-rose-50 sm:border-rose-100"
-                  )}>
-                    {statusFilter === "Absent" ? "ACTIVE" : "Absent"}
-                  </span>
                 </div>
-              </div>
 
-              {/* Late Arrivals */}
-              <div 
-                onClick={() => {
-                  setStatusFilter(statusFilter === "Late" ? "All" : "Late");
-                  setShowAbsenteesOnly(false);
-                }}
-                className={cn(
-                  "rounded-2xl sm:rounded-3xl p-3 sm:p-5 border shadow-sm sm:shadow-xs relative overflow-hidden group hover:border-amber-300 hover:shadow-md transition-all duration-300 cursor-pointer bg-gradient-to-br from-amber-500 via-orange-500 to-rose-500 text-white sm:bg-none sm:bg-white sm:text-slate-800",
-                  statusFilter === "Late" ? "border-amber-200 ring-2 ring-amber-300/60 sm:border-amber-500 sm:bg-amber-50/60 sm:ring-amber-500/20 shadow-inner" : "border-amber-300/40 sm:border-slate-200/80"
-                )}
-              >
-                <div className="hidden sm:block absolute -right-4 -top-4 w-20 h-20 bg-amber-50 rounded-full blur-2xl group-hover:bg-amber-100 transition-colors"></div>
-                <div className="flex items-center justify-between gap-1.5 relative z-10">
-                  <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-                    <div className="w-8 h-8 sm:w-10 sm:h-10 bg-white/20 sm:bg-amber-50 rounded-xl sm:rounded-2xl flex items-center justify-center text-white sm:text-amber-600 border border-white/25 sm:border-amber-100 shadow-xs shrink-0">
-                      <Clock className="w-4 h-4" />
+                {/* Late Arrivals */}
+                <div
+                  onClick={() => {
+                    setStatusFilter(statusFilter === "Late" ? "All" : "Late");
+                    setShowAbsenteesOnly(false);
+                  }}
+                  className={cn(
+                    "rounded-2xl p-3.5 sm:p-4 border shadow-sm relative overflow-hidden group hover:-translate-y-0.5 hover:shadow-md transition-all duration-200 cursor-pointer bg-gradient-to-br from-amber-600 via-orange-600 to-rose-600 text-white",
+                    statusFilter === "Late"
+                      ? "border-white ring-2 ring-amber-500 shadow-md"
+                      : "border-amber-200/40"
+                  )}
+                >
+                  <div className="pointer-events-none absolute -right-5 -top-5 w-20 h-20 bg-white/15 rounded-full blur-xl group-hover:bg-white/25 transition-colors" />
+                  <div className="flex items-center justify-between gap-2 relative z-10">
+                    <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                      <div className="w-9 h-9 sm:w-10 sm:h-10 bg-white/20 rounded-xl flex items-center justify-center text-white border border-white/30 shadow-xs shrink-0">
+                        <Clock className="w-4 h-4 sm:w-5 sm:h-5" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-[10px] sm:text-[11px] font-bold text-amber-50 tracking-wide truncate">
+                          Late Arrivals
+                        </p>
+                        <h3 className="text-xl sm:text-2xl font-extrabold text-white mt-0.5 tabular-nums leading-none">
+                          {currentLevelStats.late}
+                        </h3>
+                      </div>
                     </div>
-                    <div className="min-w-0">
-                      <p className="text-[9px] sm:text-[10px] font-black text-amber-100 sm:text-slate-400 uppercase tracking-wider truncate">
-                        Late Arrivals
-                      </p>
-                      <h3 className="text-lg sm:text-xl font-black text-white sm:text-slate-800 mt-0.5 tabular-nums leading-none">
-                        {currentLevelStats.late}
-                      </h3>
-                    </div>
+                    <span
+                      className={cn(
+                        "text-[10px] font-bold px-2 py-0.5 rounded-md border shrink-0 whitespace-nowrap",
+                        statusFilter === "Late"
+                          ? "bg-white text-orange-800 border-white"
+                          : "bg-white/15 text-white border-white/25"
+                      )}
+                    >
+                      {statusFilter === "Late" ? "Active" : "Delayed"}
+                    </span>
                   </div>
-                  <span className={cn(
-                    "text-[8px] sm:text-[9px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full border shrink-0",
-                    statusFilter === "Late" ? "bg-white text-amber-700 border-white sm:bg-amber-500 sm:text-white sm:border-amber-500" : "bg-white/15 text-white border-white/25 sm:text-amber-700 sm:bg-amber-50 sm:border-amber-100"
-                  )}>
-                    {statusFilter === "Late" ? "ACTIVE" : "Delayed"}
-                  </span>
                 </div>
-              </div>
 
-              {/* Early Leave */}
-              <div 
-                onClick={() => {
-                  setStatusFilter(statusFilter === "Early Leave" ? "All" : "Early Leave");
-                  setShowAbsenteesOnly(false);
-                }}
-                className={cn(
-                  "rounded-2xl sm:rounded-3xl p-3 sm:p-5 border shadow-sm sm:shadow-xs relative overflow-hidden group hover:border-purple-300 hover:shadow-md transition-all duration-300 cursor-pointer bg-gradient-to-br from-purple-600 via-violet-600 to-fuchsia-600 text-white sm:bg-none sm:bg-white sm:text-slate-800",
-                  statusFilter === "Early Leave" ? "border-fuchsia-300 ring-2 ring-fuchsia-400/60 sm:border-purple-500 sm:bg-purple-50/60 sm:ring-purple-500/20 shadow-inner" : "border-fuchsia-400/40 sm:border-slate-200/80"
-                )}
-              >
-                <div className="hidden sm:block absolute -right-4 -top-4 w-20 h-20 bg-purple-50 rounded-full blur-2xl group-hover:bg-purple-100 transition-colors"></div>
-                <div className="flex items-center justify-between gap-1.5 relative z-10">
-                  <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-                    <div className="w-8 h-8 sm:w-10 sm:h-10 bg-white/20 sm:bg-purple-50 rounded-xl sm:rounded-2xl flex items-center justify-center text-white sm:text-purple-600 border border-white/25 sm:border-purple-100 shadow-xs shrink-0">
-                      <Clock className="w-4 h-4" />
+                {/* Early Leave */}
+                <div
+                  onClick={() => {
+                    setStatusFilter(statusFilter === "Early Leave" ? "All" : "Early Leave");
+                    setShowAbsenteesOnly(false);
+                  }}
+                  className={cn(
+                    "rounded-2xl p-3.5 sm:p-4 border shadow-sm relative overflow-hidden group hover:-translate-y-0.5 hover:shadow-md transition-all duration-200 cursor-pointer bg-gradient-to-br from-purple-700 via-violet-600 to-fuchsia-600 text-white",
+                    statusFilter === "Early Leave"
+                      ? "border-white ring-2 ring-purple-500 shadow-md"
+                      : "border-fuchsia-300/40"
+                  )}
+                >
+                  <div className="pointer-events-none absolute -right-5 -top-5 w-20 h-20 bg-white/15 rounded-full blur-xl group-hover:bg-white/25 transition-colors" />
+                  <div className="flex items-center justify-between gap-2 relative z-10">
+                    <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                      <div className="w-9 h-9 sm:w-10 sm:h-10 bg-white/20 rounded-xl flex items-center justify-center text-white border border-white/30 shadow-xs shrink-0">
+                        <Clock className="w-4 h-4 sm:w-5 sm:h-5" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-[10px] sm:text-[11px] font-bold text-purple-50 tracking-wide truncate">
+                          Early Leave
+                        </p>
+                        <h3 className="text-xl sm:text-2xl font-extrabold text-white mt-0.5 tabular-nums leading-none">
+                          {currentLevelStats.earlyLeave}
+                        </h3>
+                      </div>
                     </div>
-                    <div className="min-w-0">
-                      <p className="text-[9px] sm:text-[10px] font-black text-purple-100 sm:text-slate-400 uppercase tracking-wider truncate">
-                        Early Leave
-                      </p>
-                      <h3 className="text-lg sm:text-xl font-black text-white sm:text-slate-800 mt-0.5 tabular-nums leading-none">
-                        {currentLevelStats.earlyLeave}
-                      </h3>
-                    </div>
+                    <span
+                      className={cn(
+                        "text-[10px] font-bold px-2 py-0.5 rounded-md border shrink-0 whitespace-nowrap",
+                        statusFilter === "Early Leave"
+                          ? "bg-white text-purple-800 border-white"
+                          : "bg-white/15 text-white border-white/25"
+                      )}
+                    >
+                      {statusFilter === "Early Leave" ? "Active" : "Departed"}
+                    </span>
                   </div>
-                  <span className={cn(
-                    "text-[8px] sm:text-[9px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full border shrink-0",
-                    statusFilter === "Early Leave" ? "bg-white text-purple-700 border-white sm:bg-purple-600 sm:text-white sm:border-purple-600" : "bg-white/15 text-white border-white/25 sm:text-purple-700 sm:bg-purple-50 sm:border-purple-100"
-                  )}>
-                    {statusFilter === "Early Leave" ? "ACTIVE" : "Departed"}
-                  </span>
                 </div>
-              </div>
 
-              {/* Unscanned / Presence Rate */}
-              <div 
-                onClick={() => {
-                  setStatusFilter(statusFilter === "Not Recorded" ? "All" : "Not Recorded");
-                  setShowAbsenteesOnly(false);
-                }}
-                className={cn(
-                  "col-span-2 sm:col-span-1 rounded-2xl sm:rounded-3xl p-3 sm:p-5 border shadow-sm sm:shadow-xs relative overflow-hidden group hover:border-indigo-300 hover:shadow-md transition-all duration-300 cursor-pointer bg-gradient-to-r from-indigo-600 via-blue-600 to-cyan-500 text-white sm:bg-none sm:bg-white sm:text-slate-800",
-                  statusFilter === "Not Recorded" ? "border-cyan-300 ring-2 ring-cyan-400/60 sm:border-indigo-500 sm:bg-indigo-50/60 sm:ring-indigo-500/20 shadow-inner" : "border-cyan-400/40 sm:border-slate-200/80"
-                )}
-              >
-                <div className="hidden sm:block absolute -right-4 -top-4 w-20 h-20 bg-indigo-50 rounded-full blur-2xl group-hover:bg-indigo-100 transition-colors"></div>
-                <div className="flex items-center justify-between gap-1.5 relative z-10">
-                  <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-                    <div className="w-8 h-8 sm:w-10 sm:h-10 bg-white/20 sm:bg-indigo-50 rounded-xl sm:rounded-2xl flex items-center justify-center text-white sm:text-indigo-600 border border-white/25 sm:border-indigo-100 shadow-xs shrink-0">
-                      <Users className="w-4 h-4" />
+                {/* Unscanned / Presence Rate */}
+                <div
+                  onClick={() => {
+                    setStatusFilter(statusFilter === "Not Recorded" ? "All" : "Not Recorded");
+                    setShowAbsenteesOnly(false);
+                  }}
+                  className={cn(
+                    "col-span-2 sm:col-span-1 rounded-2xl p-3.5 sm:p-4 border shadow-sm relative overflow-hidden group hover:-translate-y-0.5 hover:shadow-md transition-all duration-200 cursor-pointer bg-gradient-to-br from-indigo-700 via-blue-600 to-cyan-600 text-white",
+                    statusFilter === "Not Recorded"
+                      ? "border-white ring-2 ring-cyan-400 shadow-md"
+                      : "border-cyan-300/40"
+                  )}
+                >
+                  <div className="pointer-events-none absolute -right-5 -top-5 w-20 h-20 bg-white/15 rounded-full blur-xl group-hover:bg-white/25 transition-colors" />
+                  <div className="flex items-center justify-between gap-2 relative z-10">
+                    <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                      <div className="w-9 h-9 sm:w-10 sm:h-10 bg-white/20 rounded-xl flex items-center justify-center text-white border border-white/30 shadow-xs shrink-0">
+                        <Users className="w-4 h-4 sm:w-5 sm:h-5" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-[10px] sm:text-[11px] font-bold text-cyan-50 tracking-wide truncate">
+                          Unscanned / Pen.
+                        </p>
+                        <h3 className="text-xl sm:text-2xl font-extrabold text-white mt-0.5 tabular-nums leading-none">
+                          {currentLevelStats.notRecorded}
+                        </h3>
+                      </div>
                     </div>
-                    <div className="min-w-0">
-                      <p className="text-[9px] sm:text-[10px] font-black text-cyan-100 sm:text-slate-400 uppercase tracking-wider truncate">
-                        Unscanned / Pen.
-                      </p>
-                      <h3 className="text-lg sm:text-xl font-black text-white sm:text-indigo-950 mt-0.5 tabular-nums leading-none">
-                        {currentLevelStats.notRecorded}
-                      </h3>
-                    </div>
+                    <span
+                      className={cn(
+                        "text-[10px] font-bold px-2 py-0.5 rounded-md border shrink-0 tabular-nums whitespace-nowrap",
+                        statusFilter === "Not Recorded"
+                          ? "bg-white text-indigo-800 border-white"
+                          : "bg-white/15 text-white border-white/25"
+                      )}
+                    >
+                      {currentLevelStats.total > 0
+                        ? `${Math.round(((currentLevelStats.present + currentLevelStats.late) / currentLevelStats.total) * 100)}%`
+                        : "100%"}
+                    </span>
                   </div>
-                  <span className={cn(
-                    "text-[9px] font-bold px-2 py-0.5 rounded-full border shrink-0 tabular-nums",
-                    statusFilter === "Not Recorded" ? "bg-white text-indigo-700 border-white sm:bg-indigo-600 sm:text-white sm:border-indigo-600" : "bg-white/15 text-white border-white/25 sm:text-indigo-700 sm:bg-indigo-50 sm:border-indigo-100"
-                  )}>
-                    {currentLevelStats.total > 0 ? `${Math.round(((currentLevelStats.present + currentLevelStats.late) / currentLevelStats.total) * 100)}%` : "100%"}
-                  </span>
                 </div>
               </div>
             </div>
