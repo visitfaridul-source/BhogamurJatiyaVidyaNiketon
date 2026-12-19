@@ -3809,58 +3809,58 @@ export default function Attendance() {
 
                   <div className="hidden sm:block overflow-x-auto">
                     <table className="w-full text-left text-sm whitespace-nowrap">
-                    <thead className="bg-slate-100 text-slate-600 border-b border-slate-200">
+                    <thead className="bg-gradient-to-r from-indigo-700 via-violet-700 to-cyan-700 text-white border-b border-indigo-600 shadow-xs">
                       {selectedClass || viewMode === "detailed" ? (
-                        <tr>
-                          <th className="px-6 py-4 font-bold uppercase tracking-wider text-xs">
+                        <tr className="divide-x divide-white/10">
+                          <th className="px-6 py-4 font-bold uppercase tracking-wider text-xs text-white">
                             {memberType === "Student" ? "Roll No" : "ID"}
                           </th>
-                          <th className="px-6 py-4 font-bold uppercase tracking-wider text-xs">
+                          <th className="px-6 py-4 font-bold uppercase tracking-wider text-xs text-white">
                             {memberType === "Student" ? "Student Name" : "Teacher Name"}
                           </th>
-                          <th className="px-6 py-4 font-bold uppercase tracking-wider text-xs">
+                          <th className="px-6 py-4 font-bold uppercase tracking-wider text-xs text-white">
                             {memberType === "Student" ? "Class / Section" : "Role / Subject"}
                           </th>
-                          <th className="px-6 py-4 font-bold uppercase tracking-wider text-xs">
+                          <th className="px-6 py-4 font-bold uppercase tracking-wider text-xs text-white">
                             Status
                           </th>
-                          <th className="px-6 py-4 font-bold uppercase tracking-wider text-xs">
+                          <th className="px-6 py-4 font-bold uppercase tracking-wider text-xs text-white">
                             In Time
                           </th>
-                          <th className="px-6 py-4 font-bold uppercase tracking-wider text-xs">
+                          <th className="px-6 py-4 font-bold uppercase tracking-wider text-xs text-white">
                             Out Time
                           </th>
-                          <th className="px-6 py-4 font-bold uppercase tracking-wider text-xs">
+                          <th className="px-6 py-4 font-bold uppercase tracking-wider text-xs text-white">
                             Early Out Reason / Remarks
                           </th>
                         </tr>
                       ) : (
-                        <tr>
-                          <th className="px-6 py-4 font-bold uppercase tracking-wider text-xs">
+                        <tr className="divide-x divide-white/10">
+                          <th className="px-6 py-4 font-bold uppercase tracking-wider text-xs text-white">
                             Class / Section
                           </th>
-                          <th className="px-6 py-4 font-bold uppercase tracking-wider text-xs">
+                          <th className="px-6 py-4 font-bold uppercase tracking-wider text-xs text-white">
                             Date
                           </th>
-                          <th className="px-6 py-4 font-bold uppercase tracking-wider text-xs">
+                          <th className="px-6 py-4 font-bold uppercase tracking-wider text-xs text-white">
                             Present
                           </th>
-                          <th className="px-6 py-4 font-bold uppercase tracking-wider text-xs">
+                          <th className="px-6 py-4 font-bold uppercase tracking-wider text-xs text-white">
                             Absent
                           </th>
-                          <th className="px-6 py-4 font-bold uppercase tracking-wider text-xs">
+                          <th className="px-6 py-4 font-bold uppercase tracking-wider text-xs text-white">
                             Late
                           </th>
-                          <th className="px-6 py-4 font-bold uppercase tracking-wider text-xs">
+                          <th className="px-6 py-4 font-bold uppercase tracking-wider text-xs text-white">
                             Marked By
                           </th>
-                          <th className="px-6 py-4 font-bold uppercase tracking-wider text-xs text-right">
+                          <th className="px-6 py-4 font-bold uppercase tracking-wider text-xs text-white text-right">
                             Status / Action
                           </th>
                         </tr>
                       )}
                     </thead>
-                    <tbody className="divide-y divide-slate-100 bg-white">
+                    <tbody className="divide-y divide-indigo-100/70 bg-white">
                       {selectedClass || viewMode === "detailed" ? (
                         memberType === "Student" ? (
                           filteredStudents.length === 0 ? (
@@ -3881,7 +3881,18 @@ export default function Attendance() {
                               return (
                                 <tr
                                   key={student.id}
-                                  className="hover:bg-slate-50 transition-colors group"
+                                  className={cn(
+                                    "transition-colors group",
+                                    status === "Present"
+                                      ? "bg-emerald-50/30 hover:bg-emerald-50/70"
+                                      : status === "Absent"
+                                        ? "bg-rose-50/30 hover:bg-rose-50/70"
+                                        : status === "Late"
+                                          ? "bg-amber-50/30 hover:bg-amber-50/70"
+                                          : status === "Early Leave"
+                                            ? "bg-purple-50/30 hover:bg-purple-50/70"
+                                            : "bg-indigo-50/15 even:bg-cyan-50/20 hover:bg-indigo-50/55"
+                                  )}
                                 >
                                   <td className="px-6 py-4 font-bold text-slate-900">
                                     {student.roll || "-"}
@@ -4072,7 +4083,18 @@ export default function Attendance() {
                             return (
                               <tr
                                 key={teacher.id}
-                                className="hover:bg-slate-50 transition-colors group"
+                                className={cn(
+                                  "transition-colors group",
+                                  status === "Present"
+                                    ? "bg-emerald-50/30 hover:bg-emerald-50/70"
+                                    : status === "Absent"
+                                      ? "bg-rose-50/30 hover:bg-rose-50/70"
+                                      : status === "Late"
+                                        ? "bg-amber-50/30 hover:bg-amber-50/70"
+                                        : status === "Early Leave"
+                                          ? "bg-purple-50/30 hover:bg-purple-50/70"
+                                          : "bg-purple-50/15 even:bg-indigo-50/20 hover:bg-purple-50/50"
+                                )}
                               >
                                 <td className="px-6 py-4 font-bold text-slate-900">
                                   {teacher.id || "-"}
