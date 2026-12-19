@@ -137,9 +137,11 @@ export default function Attendance() {
   const categoryMenuRef = useRef<HTMLDivElement>(null);
   const [isTimingMenuOpen, setIsTimingMenuOpen] = useState(false);
   const timingMenuRef = useRef<HTMLDivElement>(null);
+  const [isBatchActionsOpen, setIsBatchActionsOpen] = useState(false);
+  const batchActionsRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!isToolsMenuOpen && !isCategoryMenuOpen && !isTimingMenuOpen) return;
+    if (!isToolsMenuOpen && !isCategoryMenuOpen && !isTimingMenuOpen && !isBatchActionsOpen) return;
     const handleOutsideClick = (event: MouseEvent) => {
       if (
         isToolsMenuOpen &&
@@ -162,12 +164,20 @@ export default function Attendance() {
       ) {
         setIsTimingMenuOpen(false);
       }
+      if (
+        isBatchActionsOpen &&
+        batchActionsRef.current &&
+        !batchActionsRef.current.contains(event.target as Node)
+      ) {
+        setIsBatchActionsOpen(false);
+      }
     };
     const handleEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setIsToolsMenuOpen(false);
         setIsCategoryMenuOpen(false);
         setIsTimingMenuOpen(false);
+        setIsBatchActionsOpen(false);
       }
     };
     document.addEventListener("mousedown", handleOutsideClick);
@@ -176,7 +186,7 @@ export default function Attendance() {
       document.removeEventListener("mousedown", handleOutsideClick);
       document.removeEventListener("keydown", handleEscape);
     };
-  }, [isToolsMenuOpen, isCategoryMenuOpen, isTimingMenuOpen]);
+  }, [isToolsMenuOpen, isCategoryMenuOpen, isTimingMenuOpen, isBatchActionsOpen]);
 
   useEffect(() => {
     if (location.state) {
@@ -3026,7 +3036,7 @@ export default function Attendance() {
               <div className="h-1 bg-gradient-to-r from-cyan-500 via-indigo-500 to-fuchsia-500 rounded-t-2xl sm:hidden" />
               {/* Context Header with Compact Category Button */}
               <div className={cn(
-                "p-3.5 sm:p-5 border-b border-slate-200 flex flex-col gap-3 sm:gap-4 rounded-t-2xl sm:rounded-t-[2rem]",
+                "p-3 sm:px-5 sm:py-3.5 border-b border-slate-200 flex flex-col gap-2.5 rounded-t-2xl sm:rounded-t-[2rem]",
                 memberType === "Student" ? "bg-indigo-50/15" : "bg-purple-50/15"
               )}>
                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
@@ -3222,12 +3232,12 @@ export default function Attendance() {
                     )}
                  </div>
 
-                 {/* Categorized Filter inputs */}
-                 <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 sm:gap-3 items-center">
+                 {/* Economical Categorized Filter Inputs */}
+                 <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 items-center">
                     {memberType === "Student" && (
-                      <div className="relative sm:min-w-[180px]">
+                      <div className="relative sm:min-w-[155px]">
                         <select
-                          className="w-full px-3 sm:px-4 min-h-[38px] sm:min-h-0 py-1.5 sm:py-2 bg-indigo-50/60 sm:bg-white border border-indigo-200/80 sm:border-slate-200 rounded-xl text-xs font-bold text-slate-700 outline-none focus:ring-2 focus:ring-indigo-500/20 cursor-pointer"
+                          className="w-full px-3 min-h-[36px] py-1.5 bg-indigo-50/60 sm:bg-white border border-indigo-200/80 sm:border-slate-200 rounded-xl text-xs font-bold text-slate-700 outline-none focus:ring-2 focus:ring-indigo-500/20 cursor-pointer"
                           value={selectedClass}
                           onChange={(e) => {
                             setSelectedClass(e.target.value);
@@ -3246,9 +3256,9 @@ export default function Attendance() {
                     )}
 
                     {memberType === "Student" && selectedClass && availableSections.length > 0 && (
-                      <div className="relative sm:min-w-[124px]">
+                      <div className="relative sm:min-w-[116px]">
                         <select
-                          className="w-full px-3 sm:px-4 min-h-[38px] sm:min-h-0 py-1.5 sm:py-2 bg-indigo-50/60 sm:bg-white border border-indigo-200/80 sm:border-slate-200 rounded-xl text-xs font-bold text-slate-700 outline-none focus:ring-2 focus:ring-indigo-500/20 cursor-pointer"
+                          className="w-full px-3 min-h-[36px] py-1.5 bg-indigo-50/60 sm:bg-white border border-indigo-200/80 sm:border-slate-200 rounded-xl text-xs font-bold text-slate-700 outline-none focus:ring-2 focus:ring-indigo-500/20 cursor-pointer"
                           value={selectedSection}
                           onChange={(e) => setSelectedSection(e.target.value)}
                         >
@@ -3262,17 +3272,17 @@ export default function Attendance() {
                       </div>
                     )}
 
-                    <div className="relative sm:min-w-[180px] col-span-2 sm:col-span-1 w-full sm:w-auto">
+                    <div className="relative sm:min-w-[150px] col-span-2 sm:col-span-1 w-full sm:w-auto">
                       <input
                         type="date"
                         value={date}
                         onChange={(e) => setDate(e.target.value)}
-                        className="w-full px-3 sm:px-4 min-h-[38px] sm:min-h-0 py-1.5 sm:py-2 bg-indigo-50/60 sm:bg-white border border-indigo-200/80 sm:border-slate-200 rounded-xl text-xs text-slate-700 font-bold focus:outline-none focus:ring-2 focus:ring-indigo-500/20 cursor-pointer tabular-nums"
+                        className="w-full px-3 min-h-[36px] py-1.5 bg-indigo-50/60 sm:bg-white border border-indigo-200/80 sm:border-slate-200 rounded-xl text-xs text-slate-700 font-bold focus:outline-none focus:ring-2 focus:ring-indigo-500/20 cursor-pointer tabular-nums"
                       />
                     </div>
 
                     <div className="relative sm:min-w-[200px] flex-1 col-span-2 sm:col-span-1">
-                      <Search className="w-4 h-4 text-indigo-400 sm:text-slate-400 absolute left-3 sm:left-3.5 top-1/2 -translate-y-1/2" />
+                      <Search className="w-3.5 h-3.5 text-indigo-400 sm:text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                       <input
                         type="text"
                         placeholder={
@@ -3280,15 +3290,11 @@ export default function Attendance() {
                             ? "Search students or summaries..."
                             : "Search teachers register..."
                         }
-                        className="w-full pl-9 sm:pl-10 pr-3 sm:pr-4 min-h-[38px] sm:min-h-0 py-1.5 sm:py-2 bg-white border border-indigo-200/80 sm:border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-400 sm:focus:border-slate-400 transition-all font-medium placeholder:text-slate-400"
+                        className="w-full pl-8.5 pr-3 min-h-[36px] py-1.5 bg-white border border-indigo-200/80 sm:border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-400 sm:focus:border-slate-400 transition-all font-medium placeholder:text-slate-400"
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
                       />
                     </div>
-
-                    <button className="hidden sm:flex items-center gap-1.5 p-2 border border-slate-200 rounded-xl bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-800 text-xs font-bold px-4 transition-colors">
-                      <Filter className="w-3.5 h-3.5" /> <span>Filter</span>
-                    </button>
                  </div>
               </div>
 
@@ -3409,16 +3415,16 @@ export default function Attendance() {
                 </div>
               ) : (
                 <div>
-                  {/* Status Categorized Navigation Toolbar */}
-                  <div className="p-2.5 sm:p-4 bg-slate-50/90 border-t border-b border-slate-200 flex flex-col xl:flex-row xl:items-center justify-between gap-2.5 sm:gap-3">
-                    <div className="flex items-center gap-1.5 overflow-x-auto pb-1 xl:pb-0 scrollbar-none">
+                  {/* Economical Status Filter + Consolidated Batch Actions Bar */}
+                  <div className="px-2.5 py-2 sm:px-4 sm:py-2.5 bg-slate-50/90 border-t border-b border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 lg:pb-0 scrollbar-none">
                       {[
-                        { id: 'All', label: 'All Registered', count: currentLevelStats.total, icon: Users, activeCls: 'bg-slate-900 text-white shadow-xs' },
-                        { id: 'Present', label: 'Present (On-Time)', count: currentLevelStats.present, icon: CheckCircle, activeCls: 'bg-emerald-600 text-white shadow-xs' },
-                        { id: 'Absent', label: 'Absent List', count: currentLevelStats.absent, icon: XCircle, activeCls: 'bg-rose-600 text-white shadow-xs ring-2 ring-rose-300' },
-                        { id: 'Late', label: 'Late Arrivals', count: currentLevelStats.late, icon: Clock, activeCls: 'bg-amber-500 text-white shadow-xs' },
-                        { id: 'Early Leave', label: 'Early Leave', count: currentLevelStats.earlyLeave, icon: Clock, activeCls: 'bg-purple-600 text-white shadow-xs' },
-                        { id: 'Not Recorded', label: 'Unscanned / Pending', count: currentLevelStats.notRecorded, icon: AlertCircle, activeCls: 'bg-indigo-600 text-white shadow-xs' },
+                        { id: 'All', label: 'All', count: currentLevelStats.total, icon: Users, activeCls: 'bg-slate-900 text-white border-slate-900 shadow-xs' },
+                        { id: 'Present', label: 'Present', count: currentLevelStats.present, icon: CheckCircle, activeCls: 'bg-emerald-600 text-white border-emerald-600 shadow-xs' },
+                        { id: 'Absent', label: 'Absent', count: currentLevelStats.absent, icon: XCircle, activeCls: 'bg-rose-600 text-white border-rose-600 shadow-xs' },
+                        { id: 'Late', label: 'Late', count: currentLevelStats.late, icon: Clock, activeCls: 'bg-amber-500 text-white border-amber-500 shadow-xs' },
+                        { id: 'Early Leave', label: 'Early Leave', count: currentLevelStats.earlyLeave, icon: Clock, activeCls: 'bg-purple-600 text-white border-purple-600 shadow-xs' },
+                        { id: 'Not Recorded', label: 'Pending', count: currentLevelStats.notRecorded, icon: AlertCircle, activeCls: 'bg-indigo-600 text-white border-indigo-600 shadow-xs' },
                       ].map((tab) => {
                         const isActive = statusFilter === tab.id;
                         const Icon = tab.icon;
@@ -3431,17 +3437,17 @@ export default function Attendance() {
                               setShowAbsenteesOnly(tab.id === 'Absent');
                             }}
                             className={cn(
-                              "flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold transition-all whitespace-nowrap border cursor-pointer",
+                              "flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all whitespace-nowrap border cursor-pointer shrink-0",
                               isActive
                                 ? tab.activeCls
                                 : "bg-white text-slate-600 border-slate-200 hover:bg-slate-100"
                             )}
                           >
-                            <Icon className="w-3.5 h-3.5" />
+                            <Icon className="w-3.5 h-3.5 shrink-0" />
                             <span>{tab.label}</span>
                             <span className={cn(
-                              "px-1.5 py-0.5 rounded-md text-[10px] font-black",
-                              isActive ? "bg-white/20 text-white" : "bg-slate-100 text-slate-600"
+                              "px-1.5 py-0.5 rounded-md text-[10px] font-black tabular-nums",
+                              isActive ? "bg-white/20 text-white" : "bg-slate-100 text-slate-700"
                             )}>
                               {tab.count}
                             </span>
@@ -3450,56 +3456,114 @@ export default function Attendance() {
                       })}
                     </div>
 
-                    {/* Quick Batch Actions for Scanning Sessions */}
-                    <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-1.5 sm:gap-2 w-full xl:w-auto xl:self-center shrink-0">
+                    {/* Single Consolidated Batch Actions Button */}
+                    <div ref={batchActionsRef} className="relative self-stretch sm:self-end lg:self-center shrink-0">
                       <button
                         type="button"
-                        onClick={() => printSpecificList("Current")}
-                        title="Print this list with school header and signatures"
-                        className="flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 rounded-xl text-[11px] sm:text-xs font-bold transition-all shadow-2xs cursor-pointer"
+                        onClick={() => setIsBatchActionsOpen((prev) => !prev)}
+                        aria-expanded={isBatchActionsOpen}
+                        className="w-full sm:w-auto min-h-[36px] inline-flex items-center justify-between sm:justify-center gap-2 px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-600 hover:from-indigo-700 hover:to-cyan-700 text-white text-xs font-bold shadow-xs transition-all cursor-pointer whitespace-nowrap"
                       >
-                        <Printer className="w-3.5 h-3.5 shrink-0" />
-                        <span className="truncate">Print {statusFilter === "All" ? "List" : `${statusFilter}`}</span>
+                        <span className="inline-flex items-center gap-1.5">
+                          <SlidersHorizontal className="w-3.5 h-3.5 text-cyan-200 shrink-0" />
+                          <span>List &amp; Batch Actions</span>
+                        </span>
+                        <ChevronDown
+                          className={cn(
+                            "w-3.5 h-3.5 transition-transform duration-150",
+                            isBatchActionsOpen ? "rotate-180" : ""
+                          )}
+                        />
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => exportSpecificListPDF("Current")}
-                        disabled={isGeneratingPdf}
-                        title="Download this list as PDF document"
-                        className="flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 rounded-xl text-[11px] sm:text-xs font-bold transition-all shadow-2xs cursor-pointer disabled:opacity-50"
-                      >
-                        <FileText className="w-3.5 h-3.5 text-rose-600 shrink-0" />
-                        <span className="truncate">Download PDF</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => exportSpecificList("Current")}
-                        title="Export this list to CSV spreadsheet"
-                        className="flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 rounded-xl text-[11px] sm:text-xs font-bold transition-all shadow-2xs cursor-pointer"
-                      >
-                        <FileSpreadsheet className="w-3.5 h-3.5 shrink-0" />
-                        <span className="truncate">Export {statusFilter === "All" ? "CSV" : `${statusFilter}`}</span>
-                      </button>
-                      <button
-                        type="button"
-                        disabled={isAutoMarking}
-                        onClick={handleAutoMarkUnrecordedAbsent}
-                        title="Mark all students who have not scanned in as Absent"
-                        className="flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 rounded-xl text-[11px] sm:text-xs font-bold transition-all shadow-2xs disabled:opacity-50 cursor-pointer"
-                      >
-                        {isAutoMarking ? <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" /> : <UserX className="w-3.5 h-3.5 shrink-0" />}
-                        <span className="truncate">⚡ Auto-Mark Absent</span>
-                      </button>
-                      <button
-                        type="button"
-                        disabled={isAutoMarking}
-                        onClick={handleMarkAllPresent}
-                        title="Mark all students in current view as Present"
-                        className="col-span-2 sm:col-span-1 flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 bg-emerald-500 sm:bg-emerald-50 hover:bg-emerald-600 sm:hover:bg-emerald-100 border border-emerald-500 sm:border-emerald-200 text-white sm:text-emerald-700 rounded-xl text-[11px] sm:text-xs font-bold transition-all shadow-2xs disabled:opacity-50 cursor-pointer"
-                      >
-                        <CheckCircle className="w-3.5 h-3.5 shrink-0" />
-                        <span>Mark All Present</span>
-                      </button>
+
+                      {isBatchActionsOpen && (
+                        <div className="absolute right-0 mt-1.5 w-full sm:w-64 rounded-2xl bg-white border border-slate-200 shadow-2xl z-40 overflow-hidden animate-fade-in">
+                          <div className="px-3.5 py-2 bg-slate-900 text-white flex items-center justify-between">
+                            <span className="text-[11px] font-bold tracking-wide">
+                              List &amp; Batch Actions
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setIsBatchActionsOpen(false)}
+                              className="p-0.5 rounded hover:bg-white/15 text-slate-300 cursor-pointer"
+                              aria-label="Close actions"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+
+                          <div className="p-2 space-y-1.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                printSpecificList("Current");
+                                setIsBatchActionsOpen(false);
+                              }}
+                              className="w-full min-h-[36px] flex items-center gap-2 px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-800 text-xs font-bold transition-colors cursor-pointer text-left"
+                            >
+                              <Printer className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                              <span>Print {statusFilter === "All" ? "List" : statusFilter}</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              disabled={isGeneratingPdf}
+                              onClick={() => {
+                                exportSpecificListPDF("Current");
+                                setIsBatchActionsOpen(false);
+                              }}
+                              className="w-full min-h-[36px] flex items-center gap-2 px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-800 text-xs font-bold transition-colors cursor-pointer disabled:opacity-50 text-left"
+                            >
+                              <FileText className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+                              <span>Download PDF</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => {
+                                exportSpecificList("Current");
+                                setIsBatchActionsOpen(false);
+                              }}
+                              className="w-full min-h-[36px] flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-700 text-xs font-bold transition-colors cursor-pointer text-left"
+                            >
+                              <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                              <span>Export {statusFilter === "All" ? "CSV" : `${statusFilter} CSV`}</span>
+                            </button>
+
+                            <div className="border-t border-slate-100 my-1" />
+
+                            <button
+                              type="button"
+                              disabled={isAutoMarking}
+                              onClick={() => {
+                                setIsBatchActionsOpen(false);
+                                handleAutoMarkUnrecordedAbsent();
+                              }}
+                              className="w-full min-h-[36px] flex items-center gap-2 px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-bold transition-colors cursor-pointer disabled:opacity-50 text-left"
+                            >
+                              {isAutoMarking ? (
+                                <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                              ) : (
+                                <UserX className="w-3.5 h-3.5 shrink-0" />
+                              )}
+                              <span>⚡ Auto-Mark Absent</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              disabled={isAutoMarking}
+                              onClick={() => {
+                                setIsBatchActionsOpen(false);
+                                handleMarkAllPresent();
+                              }}
+                              className="w-full min-h-[36px] flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors cursor-pointer disabled:opacity-50 text-left shadow-2xs"
+                            >
+                              <CheckCircle className="w-3.5 h-3.5 shrink-0" />
+                              <span>Mark All Present</span>
+                            </button>
+                          </div>
+                        </div>
+                      )}
                     </div>
                   </div>
 
