@@ -3146,11 +3146,11 @@ export default function Attendance() {
                            </div>
                          );
                        })()}
-                       <h3 className="text-sm sm:text-base font-extrabold text-slate-800 tracking-tight">
-                          {memberType === "Student"
-                            ? "Classroom Registers (कक्षावार छात्र रजिस्टर)"
-                            : "Teacher Records (शिक्षक उपस्थिति विवरण)"}
-                       </h3>
+                       {memberType === "Teacher" && (
+                         <h3 className="text-sm sm:text-base font-extrabold text-slate-800 tracking-tight">
+                           Teacher Records (शिक्षक उपस्थिति विवरण)
+                         </h3>
+                       )}
                     </div>
                     {memberType === "Teacher" && (
                        <div className="flex bg-slate-100 p-1 rounded-xl whitespace-nowrap self-start sm:self-center gap-1">
