@@ -2328,7 +2328,7 @@ export default function Attendance() {
             >
               <span className="inline-flex items-center gap-2">
                 <Clock className="w-4 h-4 text-cyan-300 shrink-0" />
-                <span>Active Timing Schedule</span>
+                <span>Timing</span>
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="px-2 py-0.5 rounded-md bg-indigo-900/70 border border-indigo-500/40 text-[10px] font-semibold tabular-nums text-cyan-200">
@@ -2350,7 +2350,7 @@ export default function Attendance() {
                 <div className="px-4 py-3 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 border-b border-indigo-800/60 flex items-center justify-between gap-2">
                   <div className="min-w-0">
                     <div className="text-[10px] uppercase font-black tracking-wider text-cyan-300">
-                      Active Timing Schedule
+                      Timing
                     </div>
                     <div className="text-xs font-bold text-white truncate">
                       {timingConfig.activeSessionName}
@@ -2669,19 +2669,21 @@ export default function Attendance() {
       )}
 
       {activeTab !== "qr" && (
-      <div className="order-1 grid grid-cols-2 sm:flex sm:flex-wrap lg:flex-nowrap gap-1.5 sm:gap-2 bg-gradient-to-br from-slate-950 via-indigo-950 to-violet-950 sm:bg-none sm:bg-white p-2 sm:p-1.5 rounded-2xl border border-indigo-500/40 sm:border-slate-200 w-full sm:w-fit shadow-lg shadow-indigo-950/20 sm:shadow-sm relative overflow-hidden">
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-cyan-400 via-fuchsia-500 to-emerald-400 sm:hidden" />
+      <div className="order-1 grid grid-cols-2 sm:inline-flex sm:flex-wrap lg:flex-nowrap items-center gap-1.5 bg-gradient-to-r from-slate-950 via-indigo-950 to-violet-950 p-1.5 rounded-2xl border border-indigo-400/35 w-full sm:w-fit shadow-lg shadow-indigo-950/20 relative overflow-hidden">
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-cyan-400 via-fuchsia-500 to-emerald-400" />
         <TabButton
           active={activeTab === "overview"}
           onClick={() => setActiveTab("overview")}
           icon={ListOrdered}
           label="Overview"
-          activeGradient="from-cyan-500 to-blue-600"
+          activeGradient="from-cyan-500 to-blue-600 shadow-cyan-500/30"
+          inactiveClass="bg-cyan-500/12 text-cyan-100 border-cyan-400/25 hover:bg-cyan-500/25"
+          iconClass="text-cyan-300"
         />
         <div className={cn(
-          "flex items-stretch rounded-xl sm:bg-white",
+          "flex items-stretch rounded-xl",
           activeTab === "qr" && settings.enableQrAttendance !== false
-            ? "col-span-2 sm:col-span-1 flex-wrap sm:flex-nowrap gap-1 bg-white/10 sm:bg-white p-1 sm:p-0"
+            ? "col-span-2 sm:col-span-1 flex-wrap sm:flex-nowrap gap-1 bg-white/10 p-1 sm:p-0"
             : ""
         )}>
           <TabButton
@@ -2690,30 +2692,32 @@ export default function Attendance() {
             icon={QrCode}
             label="QR Scanner"
             disabled={settings.enableQrAttendance === false}
-            activeGradient="from-indigo-500 to-violet-600"
+            activeGradient="from-indigo-500 to-violet-600 shadow-indigo-500/30"
+            inactiveClass="bg-indigo-500/15 text-indigo-100 border-indigo-400/25 hover:bg-indigo-500/25"
+            iconClass="text-indigo-300"
             className={activeTab === "qr" && settings.enableQrAttendance !== false ? "flex-1 sm:flex-none" : "w-full sm:w-auto"}
           />
           {activeTab === "qr" && settings.enableQrAttendance !== false && (
-            <div className="flex items-center gap-1 sm:border-l border-white/15 sm:border-slate-100 sm:pl-1 py-0.5 sm:py-1 sm:mr-1">
+            <div className="flex items-center gap-1 border-l border-white/15 pl-1 py-0.5 mr-1">
               <div className="relative">
                 <select 
-                  className="bg-slate-900 sm:bg-slate-50 border border-indigo-400/40 sm:border-slate-200 hover:bg-slate-800 sm:hover:bg-slate-100 text-[11px] font-bold tracking-tight text-white sm:text-slate-700 py-1.5 pl-2.5 pr-6 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer appearance-none transition-colors"
+                  className="bg-slate-900 border border-indigo-400/40 hover:bg-slate-800 text-[11px] font-bold tracking-tight text-white py-1.5 pl-2.5 pr-6 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer appearance-none transition-colors"
                   value={memberType}
                   onChange={(e) => setMemberType(e.target.value as any)}
                   title="QR Scanner Role Target"
                 >
-                  <option value="Student" className="bg-slate-900 text-white sm:bg-white sm:text-slate-800">Students (छात्र)</option>
-                  <option value="Teacher" className="bg-slate-900 text-white sm:bg-white sm:text-slate-800">Teachers (शिक्षक)</option>
+                  <option value="Student" className="bg-slate-900 text-white">Students (छात्र)</option>
+                  <option value="Teacher" className="bg-slate-900 text-white">Teachers (शिक्षक)</option>
                 </select>
-                <ChevronDown className="w-3 h-3 text-cyan-300 sm:text-slate-400 absolute right-1.5 top-2 pointer-events-none" />
+                <ChevronDown className="w-3 h-3 text-cyan-300 absolute right-1.5 top-2 pointer-events-none" />
               </div>
             </div>
           )}
         </div>
         <div className={cn(
-          "flex items-stretch rounded-xl sm:bg-white",
+          "flex items-stretch rounded-xl",
           activeTab === "face" && settings.enableFaceAttendance !== false
-            ? "col-span-2 sm:col-span-1 flex-wrap sm:flex-nowrap gap-1 bg-white/10 sm:bg-white p-1 sm:p-0"
+            ? "col-span-2 sm:col-span-1 flex-wrap sm:flex-nowrap gap-1 bg-white/10 p-1 sm:p-0"
             : ""
         )}>
           <TabButton
@@ -2722,14 +2726,16 @@ export default function Attendance() {
             icon={ScanFace}
             label="Face Recognition"
             disabled={settings.enableFaceAttendance === false}
-            activeGradient="from-fuchsia-500 to-purple-600"
+            activeGradient="from-fuchsia-500 to-purple-600 shadow-fuchsia-500/30"
+            inactiveClass="bg-fuchsia-500/15 text-fuchsia-100 border-fuchsia-400/25 hover:bg-fuchsia-500/25"
+            iconClass="text-fuchsia-300"
             className={activeTab === "face" && settings.enableFaceAttendance !== false ? "flex-1 sm:flex-none" : "w-full sm:w-auto"}
           />
           {activeTab === "face" && settings.enableFaceAttendance !== false && (
-            <div className="flex items-center gap-1 sm:border-l border-white/15 sm:border-slate-100 sm:pl-1 py-0.5 sm:py-1 sm:mr-1">
+            <div className="flex items-center gap-1 border-l border-white/15 pl-1 py-0.5 mr-1">
               <div className="relative">
                 <select 
-                  className="bg-slate-900 sm:bg-slate-50 border border-fuchsia-400/40 sm:border-slate-200 hover:bg-slate-800 sm:hover:bg-slate-100 text-[11px] font-bold tracking-tight text-white sm:text-slate-700 py-1.5 pl-2.5 pr-6 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer appearance-none transition-colors"
+                  className="bg-slate-900 border border-fuchsia-400/40 hover:bg-slate-800 text-[11px] font-bold tracking-tight text-white py-1.5 pl-2.5 pr-6 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer appearance-none transition-colors"
                   value={faceScannerFilterType}
                   onChange={(e) => {
                     setFaceScannerFilterType(e.target.value as any);
@@ -2737,23 +2743,23 @@ export default function Attendance() {
                   }}
                   title="Dictionary Filter Type"
                 >
-                  <option value="All" className="bg-slate-900 text-white sm:bg-white sm:text-slate-800">All Profiles</option>
-                  <option value="Student" className="bg-slate-900 text-white sm:bg-white sm:text-slate-800">Students Only</option>
-                  <option value="Teacher" className="bg-slate-900 text-white sm:bg-white sm:text-slate-800">Staff Only</option>
+                  <option value="All" className="bg-slate-900 text-white">All Profiles</option>
+                  <option value="Student" className="bg-slate-900 text-white">Students Only</option>
+                  <option value="Teacher" className="bg-slate-900 text-white">Staff Only</option>
                 </select>
-                <ChevronDown className="w-3 h-3 text-fuchsia-300 sm:text-slate-400 absolute right-1.5 top-2 pointer-events-none" />
+                <ChevronDown className="w-3 h-3 text-fuchsia-300 absolute right-1.5 top-2 pointer-events-none" />
               </div>
               {faceScannerFilterType === "Student" && (
                 <div className="relative">
                   <select 
-                    className="bg-slate-900 sm:bg-slate-50 border border-fuchsia-400/40 sm:border-slate-200 hover:bg-slate-800 sm:hover:bg-slate-100 text-[11px] font-bold tracking-tight text-white sm:text-slate-700 py-1.5 pl-2.5 pr-6 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer max-w-[100px] appearance-none transition-colors"
+                    className="bg-slate-900 border border-fuchsia-400/40 hover:bg-slate-800 text-[11px] font-bold tracking-tight text-white py-1.5 pl-2.5 pr-6 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer max-w-[100px] appearance-none transition-colors"
                     value={faceScannerFilterClass}
                     onChange={(e) => setFaceScannerFilterClass(e.target.value)}
                     title="Dictionary Class Filter"
                   >
-                    {classes.map(c => <option key={c} value={c} className="bg-slate-900 text-white sm:bg-white sm:text-slate-800">{c}</option>)}
+                    {classes.map(c => <option key={c} value={c} className="bg-slate-900 text-white">{c}</option>)}
                   </select>
-                  <ChevronDown className="w-3 h-3 text-fuchsia-300 sm:text-slate-400 absolute right-1.5 top-2 pointer-events-none" />
+                  <ChevronDown className="w-3 h-3 text-fuchsia-300 absolute right-1.5 top-2 pointer-events-none" />
                 </div>
               )}
             </div>
@@ -2764,7 +2770,9 @@ export default function Attendance() {
           onClick={() => setActiveTab("absent-manager")}
           icon={UserX}
           label="Live Monitor"
-          activeGradient="from-rose-500 to-orange-500"
+          activeGradient="from-rose-500 to-orange-500 shadow-rose-500/30"
+          inactiveClass="bg-rose-500/15 text-rose-100 border-rose-400/25 hover:bg-rose-500/25"
+          iconClass="text-amber-300"
         />
         <TabButton
           active={activeTab === "monthly-ledger"}
@@ -2772,7 +2780,9 @@ export default function Attendance() {
           icon={CalendarIcon}
           label="Monthly Register Ledger"
           mobileSpanFull={true}
-          activeGradient="from-emerald-500 to-teal-600"
+          activeGradient="from-emerald-500 to-teal-600 shadow-emerald-500/30"
+          inactiveClass="bg-emerald-500/15 text-emerald-100 border-emerald-400/25 hover:bg-emerald-500/25"
+          iconClass="text-emerald-300"
         />
       </div>
       )}
@@ -6095,6 +6105,8 @@ function TabButton({
   disabled,
   mobileSpanFull,
   activeGradient,
+  inactiveClass,
+  iconClass,
   className,
 }: {
   active: boolean;
@@ -6104,33 +6116,38 @@ function TabButton({
   disabled?: boolean;
   mobileSpanFull?: boolean;
   activeGradient?: string;
+  inactiveClass?: string;
+  iconClass?: string;
   className?: string;
 }) {
   return (
     <button
       onClick={onClick}
       className={cn(
-        "flex items-center gap-1.5 sm:gap-2 px-2.5 py-2 sm:px-5 sm:py-2.5 rounded-xl text-[11px] sm:text-sm font-bold transition-all shrink-0 whitespace-nowrap cursor-pointer",
+        "flex items-center gap-1.5 px-2.5 py-1.5 sm:px-3.5 sm:py-2 min-h-[36px] rounded-xl text-[11px] sm:text-xs font-bold transition-all shrink-0 whitespace-nowrap cursor-pointer border",
         mobileSpanFull && "col-span-2 sm:col-span-1 justify-center sm:justify-start",
         active
           ? cn(
-              "bg-gradient-to-r text-white shadow-md sm:bg-none sm:bg-slate-900 sm:shadow-sm",
+              "bg-gradient-to-r text-white shadow-md border-white/30",
               activeGradient || "from-cyan-500 to-indigo-600"
             )
-          : "bg-white/10 text-slate-200 hover:bg-white/15 sm:bg-none sm:bg-transparent sm:text-slate-600 sm:hover:bg-slate-50 sm:hover:text-slate-900",
-        disabled && "border border-amber-300/50 sm:border-amber-200/50",
+          : cn(
+              "bg-white/10 text-slate-100 border-white/15 hover:bg-white/20",
+              inactiveClass
+            ),
+        disabled && "border-amber-300/60",
         className
       )}
     >
       <Icon
         className={cn(
-          "w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0",
-          active ? "text-white" : "text-cyan-300 sm:text-slate-400"
+          "w-3.5 h-3.5 shrink-0",
+          active ? "text-white" : iconClass || "text-cyan-300"
         )}
       />
       <span className="truncate">{label}</span>
       {disabled && (
-        <span className="ml-1 px-1.5 py-0.5 text-[8px] font-extrabold tracking-wider bg-rose-500/20 sm:bg-rose-50 text-rose-200 sm:text-rose-600 uppercase rounded-md border border-rose-400/30 sm:border-rose-100">
+        <span className="ml-1 px-1.5 py-0.5 text-[8px] font-extrabold tracking-wider bg-rose-500/25 text-rose-200 uppercase rounded-md border border-rose-400/35">
           OFF
         </span>
       )}
