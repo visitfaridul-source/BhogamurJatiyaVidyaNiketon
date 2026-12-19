@@ -135,9 +135,11 @@ export default function Attendance() {
   const toolsMenuRef = useRef<HTMLDivElement>(null);
   const [isCategoryMenuOpen, setIsCategoryMenuOpen] = useState(false);
   const categoryMenuRef = useRef<HTMLDivElement>(null);
+  const [isTimingMenuOpen, setIsTimingMenuOpen] = useState(false);
+  const timingMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!isToolsMenuOpen && !isCategoryMenuOpen) return;
+    if (!isToolsMenuOpen && !isCategoryMenuOpen && !isTimingMenuOpen) return;
     const handleOutsideClick = (event: MouseEvent) => {
       if (
         isToolsMenuOpen &&
@@ -153,11 +155,19 @@ export default function Attendance() {
       ) {
         setIsCategoryMenuOpen(false);
       }
+      if (
+        isTimingMenuOpen &&
+        timingMenuRef.current &&
+        !timingMenuRef.current.contains(event.target as Node)
+      ) {
+        setIsTimingMenuOpen(false);
+      }
     };
     const handleEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setIsToolsMenuOpen(false);
         setIsCategoryMenuOpen(false);
+        setIsTimingMenuOpen(false);
       }
     };
     document.addEventListener("mousedown", handleOutsideClick);
@@ -166,7 +176,7 @@ export default function Attendance() {
       document.removeEventListener("mousedown", handleOutsideClick);
       document.removeEventListener("keydown", handleEscape);
     };
-  }, [isToolsMenuOpen, isCategoryMenuOpen]);
+  }, [isToolsMenuOpen, isCategoryMenuOpen, isTimingMenuOpen]);
 
   useEffect(() => {
     if (location.state) {
@@ -2304,11 +2314,132 @@ export default function Attendance() {
   return (
     <div className="flex flex-col gap-3 sm:gap-5 animate-fade-in">
       {activeTab !== "qr" && (
-      <div className="order-2 flex justify-end">
+      <div className="order-2 flex flex-wrap items-center justify-end gap-2">
+        {activeTab === "overview" && (
+          <div ref={timingMenuRef} className="relative w-full sm:w-auto">
+            <button
+              type="button"
+              onClick={() => {
+                setIsToolsMenuOpen(false);
+                setIsTimingMenuOpen((prev) => !prev);
+              }}
+              aria-expanded={isTimingMenuOpen}
+              className="w-full sm:w-auto min-h-[42px] inline-flex items-center justify-between sm:justify-center gap-2.5 px-4 py-2 rounded-xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 hover:from-slate-800 hover:to-indigo-900 text-white text-xs sm:text-sm font-bold shadow-sm border border-indigo-700/60 transition-all cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <span className="inline-flex items-center gap-2">
+                <Clock className="w-4 h-4 text-cyan-300 shrink-0" />
+                <span>Active Timing Schedule</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="px-2 py-0.5 rounded-md bg-indigo-900/70 border border-indigo-500/40 text-[10px] font-semibold tabular-nums text-cyan-200">
+                  {timingConfig.isExamMode
+                    ? "Exam Mode"
+                    : `${formatTime12h(timingConfig.schoolStartTime)} – ${formatTime12h(timingConfig.closingTime)}`}
+                </span>
+                <ChevronDown
+                  className={cn(
+                    "w-4 h-4 text-cyan-300 transition-transform duration-200",
+                    isTimingMenuOpen ? "rotate-180" : ""
+                  )}
+                />
+              </span>
+            </button>
+
+            {isTimingMenuOpen && (
+              <div className="absolute right-0 mt-2 w-full sm:w-[370px] rounded-2xl bg-slate-950 text-white border border-indigo-500/40 shadow-2xl z-50 overflow-hidden animate-fade-in">
+                <div className="px-4 py-3 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 border-b border-indigo-800/60 flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="text-[10px] uppercase font-black tracking-wider text-cyan-300">
+                      Active Timing Schedule
+                    </div>
+                    <div className="text-xs font-bold text-white truncate">
+                      {timingConfig.activeSessionName}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {timingConfig.isExamMode && (
+                      <span className="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-amber-400/20 text-amber-300 border border-amber-400/30 inline-flex items-center gap-1">
+                        <Sparkles className="w-3 h-3 text-amber-300" />
+                        Exam
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setIsTimingMenuOpen(false)}
+                      className="p-1 rounded-lg hover:bg-white/10 text-indigo-200 cursor-pointer"
+                      aria-label="Close timing schedule"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="p-3.5 space-y-3">
+                  <div className="grid grid-cols-2 gap-2.5 text-xs">
+                    <div className="rounded-xl bg-slate-900/90 border border-indigo-900/60 px-3 py-2">
+                      <div className="text-[10px] uppercase font-bold tracking-wide text-indigo-300/80">
+                        Entry Starts
+                      </div>
+                      <div className="text-sm font-bold font-mono tabular-nums text-white mt-0.5">
+                        {formatTime12h(timingConfig.schoolStartTime)}
+                      </div>
+                    </div>
+                    <div className="rounded-xl bg-slate-900/90 border border-indigo-900/60 px-3 py-2">
+                      <div className="text-[10px] uppercase font-bold tracking-wide text-indigo-300/80">
+                        Late After
+                      </div>
+                      <div className="text-sm font-bold font-mono tabular-nums text-amber-300 mt-0.5">
+                        {formatTime12h(timingConfig.lateCutoff)}
+                      </div>
+                    </div>
+                    <div className="rounded-xl bg-slate-900/90 border border-indigo-900/60 px-3 py-2">
+                      <div className="text-[10px] uppercase font-bold tracking-wide text-indigo-300/80">
+                        Early Leave Cutoff
+                      </div>
+                      <div className="text-sm font-bold font-mono tabular-nums text-purple-300 mt-0.5">
+                        {formatTime12h(timingConfig.earlyLeaveCutoff)}
+                      </div>
+                    </div>
+                    <div className="rounded-xl bg-slate-900/90 border border-indigo-900/60 px-3 py-2">
+                      <div className="text-[10px] uppercase font-bold tracking-wide text-indigo-300/80">
+                        Official Dismissal
+                      </div>
+                      <div className="text-sm font-bold font-mono tabular-nums text-white mt-0.5">
+                        {formatTime12h(timingConfig.closingTime)}
+                      </div>
+                    </div>
+                  </div>
+
+                  {timingConfig.classOverrides.length > 0 && (
+                    <div className="px-3 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-[11px] font-bold text-emerald-300">
+                      {timingConfig.classOverrides.length} Class Shifts Active
+                    </div>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsTimingMenuOpen(false);
+                      setIsTimeManagerModalOpen(true);
+                    }}
+                    className="w-full min-h-[40px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 text-white text-xs font-bold transition-all cursor-pointer border border-cyan-400/40 shadow-sm"
+                  >
+                    <Clock className="w-4 h-4" />
+                    <span>Adjust Timings</span>
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
         <div ref={toolsMenuRef} className="relative w-full sm:w-auto">
           <button
             type="button"
-            onClick={() => setIsToolsMenuOpen((prev) => !prev)}
+            onClick={() => {
+              setIsTimingMenuOpen(false);
+              setIsToolsMenuOpen((prev) => !prev);
+            }}
             aria-expanded={isToolsMenuOpen}
             className="w-full sm:w-auto min-h-[42px] inline-flex items-center justify-between sm:justify-center gap-2.5 px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 via-violet-600 to-fuchsia-600 hover:from-indigo-700 hover:to-fuchsia-700 text-white text-xs sm:text-sm font-bold shadow-sm transition-all cursor-pointer whitespace-nowrap shrink-0"
           >
@@ -2666,53 +2797,6 @@ export default function Attendance() {
                 </button>
               </div>
             )}
-
-            {/* Active Timing Schedule Futuristic Banner */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white px-3.5 py-3 sm:px-5 sm:py-3.5 rounded-2xl shadow-sm border border-indigo-900/40">
-              <div className="flex items-start sm:items-center gap-2.5 sm:gap-3">
-                <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-cyan-500/30 to-indigo-500/30 border border-cyan-400/30 flex items-center justify-center shrink-0">
-                  <Clock className="w-4 h-4 sm:w-5 sm:h-5 text-cyan-300" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-[10px] uppercase font-black tracking-wider text-cyan-300 bg-indigo-900/60 px-2 py-0.5 rounded-md border border-indigo-700/50">
-                      Active Timing Schedule
-                    </span>
-                    <span className="text-xs sm:text-sm font-bold text-white tracking-tight">{timingConfig.activeSessionName}</span>
-                    {timingConfig.isExamMode && (
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-400/20 text-amber-300 border border-amber-400/30 flex items-center gap-1">
-                        <Sparkles className="w-3 h-3 text-amber-300" />
-                        Examination Mode Active
-                      </span>
-                    )}
-                  </div>
-                  <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-x-3 gap-y-1 text-[11px] sm:text-xs text-indigo-200/85 mt-1.5 sm:mt-1 font-mono tabular-nums">
-                    <span>Entry Starts: <strong className="text-white">{formatTime12h(timingConfig.schoolStartTime)}</strong></span>
-                    <span className="hidden sm:inline">•</span>
-                    <span>Late After: <strong className="text-amber-300">{formatTime12h(timingConfig.lateCutoff)}</strong></span>
-                    <span className="hidden sm:inline">•</span>
-                    <span>Early Leave Cutoff: <strong className="text-purple-300">{formatTime12h(timingConfig.earlyLeaveCutoff)}</strong></span>
-                    <span className="hidden sm:inline">•</span>
-                    <span>Official Dismissal: <strong className="text-white">{formatTime12h(timingConfig.closingTime)}</strong></span>
-                    {timingConfig.classOverrides.length > 0 && (
-                      <>
-                        <span className="hidden sm:inline">•</span>
-                        <span className="col-span-2 sm:col-span-1 text-emerald-300 font-sans font-bold">({timingConfig.classOverrides.length} Class Shifts Active)</span>
-                      </>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setIsTimeManagerModalOpen(true)}
-                className="flex items-center justify-center gap-1.5 px-3.5 min-h-[38px] sm:min-h-0 py-1.5 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-600 sm:bg-none sm:bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition-all cursor-pointer border border-cyan-400/40 sm:border-indigo-400/40 shadow-sm shrink-0"
-              >
-                <Clock className="w-3.5 h-3.5 text-white sm:text-indigo-200" />
-                <span>Adjust Timings</span>
-              </button>
-            </div>
 
             {/* KPI Cards: Colorized Present, Absent, Late, Early Leave, Pending Section */}
             <div className="rounded-2xl sm:rounded-3xl p-2.5 sm:p-4 bg-gradient-to-r from-emerald-500/15 via-indigo-500/15 to-fuchsia-500/15 border border-indigo-200/80 shadow-xs">
