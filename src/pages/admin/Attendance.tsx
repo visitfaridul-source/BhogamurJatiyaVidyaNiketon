@@ -3891,11 +3891,11 @@ export default function Attendance() {
                     )}
                   </div>
 
-                  <div className="hidden sm:block overflow-x-auto">
-                    <table className="w-full text-left text-sm whitespace-nowrap">
-                    <thead className="bg-gradient-to-r from-indigo-700 via-violet-700 to-cyan-700 text-white border-b border-indigo-600 shadow-xs">
+                  <div className="hidden sm:block overflow-x-auto p-1">
+                    <table className="w-full text-left text-sm whitespace-nowrap border-collapse border border-slate-300 [&_th]:border [&_th]:border-indigo-300/50 [&_td]:border [&_td]:border-slate-300">
+                    <thead className="bg-gradient-to-r from-indigo-700 via-violet-700 to-cyan-700 text-white shadow-xs">
                       {selectedClass || viewMode === "detailed" ? (
-                        <tr className="divide-x divide-white/10">
+                        <tr>
                           <th className="px-6 py-4 font-bold uppercase tracking-wider text-xs text-white">
                             {memberType === "Student" ? "Roll No" : "ID"}
                           </th>
@@ -3919,7 +3919,7 @@ export default function Attendance() {
                           </th>
                         </tr>
                       ) : (
-                        <tr className="divide-x divide-white/10">
+                        <tr>
                           <th className="px-6 py-4 font-bold uppercase tracking-wider text-xs text-white">
                             Class / Section
                           </th>
@@ -3981,18 +3981,20 @@ export default function Attendance() {
                                   <td className="px-6 py-4 font-bold text-slate-900">
                                     {student.roll || "-"}
                                   </td>
-                                  <td className="px-6 py-4 font-bold text-slate-800 flex items-center gap-3">
-                                    <img
-                                      src={getMemberPhotoUrl(student)}
-                                      alt={student.name}
-                                      onError={(e) => {
-                                        const fallback = `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(student.name)}`;
-                                        if (e.currentTarget.src !== fallback) e.currentTarget.src = fallback;
-                                      }}
-                                      className="w-9 h-9 rounded-full border border-slate-200 bg-white object-cover shrink-0 shadow-2xs"
-                                      referrerPolicy="no-referrer"
-                                    />
-                                    <span>{student.name}</span>
+                                  <td className="px-6 py-4 font-bold text-slate-800">
+                                    <div className="flex items-center gap-3">
+                                      <img
+                                        src={getMemberPhotoUrl(student)}
+                                        alt={student.name}
+                                        onError={(e) => {
+                                          const fallback = `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(student.name)}`;
+                                          if (e.currentTarget.src !== fallback) e.currentTarget.src = fallback;
+                                        }}
+                                        className="w-9 h-9 rounded-full border border-slate-200 bg-white object-cover shrink-0 shadow-2xs"
+                                        referrerPolicy="no-referrer"
+                                      />
+                                      <span>{student.name}</span>
+                                    </div>
                                   </td>
                                   <td className="px-6 py-4 font-bold text-slate-600">
                                     {student.class} - {student.section || "A"}
@@ -4183,20 +4185,22 @@ export default function Attendance() {
                                 <td className="px-6 py-4 font-bold text-slate-900">
                                   {teacher.id || "-"}
                                 </td>
-                                <td className="px-6 py-4 font-bold text-slate-800 flex items-center gap-3">
-                                  <img
-                                    src={getMemberPhotoUrl(teacher)}
-                                    alt={teacher.name}
-                                    onError={(e) => {
-                                      const fallback = `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(teacher.name)}`;
-                                      if (e.currentTarget.src !== fallback) e.currentTarget.src = fallback;
-                                    }}
-                                    className="w-9 h-9 rounded-full border border-slate-200 bg-white object-cover shrink-0 shadow-2xs"
-                                    referrerPolicy="no-referrer"
-                                  />
-                                  <span>
-                                    {teacher.name}
-                                  </span>
+                                <td className="px-6 py-4 font-bold text-slate-800">
+                                  <div className="flex items-center gap-3">
+                                    <img
+                                      src={getMemberPhotoUrl(teacher)}
+                                      alt={teacher.name}
+                                      onError={(e) => {
+                                        const fallback = `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(teacher.name)}`;
+                                        if (e.currentTarget.src !== fallback) e.currentTarget.src = fallback;
+                                      }}
+                                      className="w-9 h-9 rounded-full border border-slate-200 bg-white object-cover shrink-0 shadow-2xs"
+                                      referrerPolicy="no-referrer"
+                                    />
+                                    <span>
+                                      {teacher.name}
+                                    </span>
+                                  </div>
                                 </td>
                                 <td className="px-6 py-4 font-bold text-slate-600">
                                   {teacher.subject || "Educator"}
@@ -4374,20 +4378,22 @@ export default function Attendance() {
                           <td className="px-6 py-4 text-amber-600 font-black text-base">
                             {record.late}
                           </td>
-                          <td className="px-6 py-4 text-slate-700 font-medium flex items-center gap-2">
-                            {record.markedBy === "Face ID System" ? (
-                              <span className="flex items-center gap-1.5 text-indigo-700 bg-indigo-50 border border-indigo-100 px-2 py-1 rounded-md mt-1.5 font-bold text-xs">
-                                <ScanFace className="w-3.5 h-3.5" /> AI Verified
-                              </span>
-                            ) : record.markedBy === "QR Scanner" ? (
-                              <span className="flex items-center gap-1.5 text-blue-700 bg-blue-50 border border-blue-100 px-2 py-1 rounded-md mt-1.5 font-bold text-xs">
-                                <QrCode className="w-3.5 h-3.5" /> QR Scanned
-                              </span>
-                            ) : (
-                              <span className="mt-1.5 block font-bold text-slate-700">
-                                {record.markedBy}
-                              </span>
-                            )}
+                          <td className="px-6 py-4 text-slate-700 font-medium">
+                            <div className="flex items-center gap-2">
+                              {record.markedBy === "Face ID System" ? (
+                                <span className="flex items-center gap-1.5 text-indigo-700 bg-indigo-50 border border-indigo-100 px-2 py-1 rounded-md font-bold text-xs">
+                                  <ScanFace className="w-3.5 h-3.5" /> AI Verified
+                                </span>
+                              ) : record.markedBy === "QR Scanner" ? (
+                                <span className="flex items-center gap-1.5 text-blue-700 bg-blue-50 border border-blue-100 px-2 py-1 rounded-md font-bold text-xs">
+                                  <QrCode className="w-3.5 h-3.5" /> QR Scanned
+                                </span>
+                              ) : (
+                                <span className="block font-bold text-slate-700">
+                                  {record.markedBy}
+                                </span>
+                              )}
+                            </div>
                           </td>
                           <td className="px-6 py-4 text-right">
                             <div className="flex items-center justify-end gap-3">

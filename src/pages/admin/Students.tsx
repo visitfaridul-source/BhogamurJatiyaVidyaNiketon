@@ -845,9 +845,9 @@ export default function Students() {
           </div>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm whitespace-nowrap">
-            <thead className="bg-slate-100 text-slate-600 border-b border-slate-200">
+        <div className="overflow-x-auto p-1">
+          <table className="w-full text-left text-sm whitespace-nowrap border-collapse border border-slate-300 [&_th]:border [&_th]:border-slate-300 [&_td]:border [&_td]:border-slate-300">
+            <thead className="bg-slate-100 text-slate-700">
               <tr>
                 <th className="px-6 py-4 font-bold uppercase tracking-wider text-xs w-10">
                   <input 
