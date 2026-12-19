@@ -1,4 +1,4 @@
-import { useState, lazy, Suspense, useMemo } from "react";
+import { useState, lazy, Suspense, useMemo, useRef, useEffect } from "react";
 import { useLocation, Link } from "react-router-dom";
 import {
   Search,
@@ -27,6 +27,7 @@ import {
   ChevronDown,
   MessageSquare,
   FileText,
+  SlidersHorizontal,
 } from "lucide-react";
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
@@ -35,7 +36,6 @@ import { cn } from "@/lib/utils";
 import { useSchool } from "@/context/SchoolContext";
 import { useWebsite } from "@/context/WebsiteContext";
 import { useAuth } from "@/context/AuthContext";
-import { useEffect } from "react";
 import { useAttendanceTiming, formatTime12h } from "@/lib/attendanceTiming";
 import AttendanceTimeManagerModal from "@/components/attendance/AttendanceTimeManagerModal";
 
@@ -131,6 +131,26 @@ export default function Attendance() {
   const { timingConfig, updateTimingConfig, resolveForClass } = useAttendanceTiming();
   const [monitorCategoryFilter, setMonitorCategoryFilter] = useState<"All" | "Student" | "Teacher">("Teacher");
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
+  const [isToolsMenuOpen, setIsToolsMenuOpen] = useState(false);
+  const toolsMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!isToolsMenuOpen) return;
+    const handleOutsideClick = (event: MouseEvent) => {
+      if (toolsMenuRef.current && !toolsMenuRef.current.contains(event.target as Node)) {
+        setIsToolsMenuOpen(false);
+      }
+    };
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setIsToolsMenuOpen(false);
+    };
+    document.addEventListener("mousedown", handleOutsideClick);
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("mousedown", handleOutsideClick);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [isToolsMenuOpen]);
 
   useEffect(() => {
     if (location.state) {
@@ -2268,156 +2288,235 @@ export default function Attendance() {
   return (
     <div className="flex flex-col gap-3 sm:gap-5 animate-fade-in">
       {activeTab !== "qr" && (
-      <div className="order-2 flex flex-col sm:flex-row justify-end items-stretch sm:items-center gap-2 sm:gap-4 bg-gradient-to-br from-slate-950 via-indigo-950 to-violet-950 sm:bg-none p-2.5 sm:p-0 rounded-2xl sm:rounded-none border border-indigo-500/30 sm:border-0 shadow-md sm:shadow-none">
-        <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-1.5 sm:gap-3 w-full sm:w-auto">
-          <Link
-            to="/admin/whatsapp-messages"
-            className="flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 bg-gradient-to-r from-emerald-500 to-teal-600 sm:bg-none sm:bg-emerald-600 hover:bg-emerald-500 text-white px-2.5 sm:px-4 min-h-[40px] sm:min-h-0 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold sm:font-semibold transition-all shadow-sm cursor-pointer"
-          >
-            <MessageSquare className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-            <span className="truncate">WhatsApp SMS</span>
-          </Link>
+      <div className="order-2 flex justify-end">
+        <div ref={toolsMenuRef} className="relative w-full sm:w-auto">
           <button
-            onClick={() => {
-              if (selectedClass) {
-                setRegisterClass(selectedClass);
-              }
-              if (teachers.length > 0 && !registerTeacher) {
-                setRegisterTeacher(teachers[0].name);
-              }
-              setRegisterTargetType(memberType === "Teacher" ? "Teacher" : "Student");
-              setIsMonthlyModalOpen(true);
-            }}
-            className="flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 bg-gradient-to-r from-cyan-500 to-teal-500 sm:bg-none sm:bg-emerald-50 border border-cyan-300/40 sm:border-emerald-200 text-white sm:text-emerald-700 px-2.5 sm:px-4 min-h-[40px] sm:min-h-0 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold sm:font-semibold hover:bg-emerald-100 transition-colors shadow-sm cursor-pointer"
+            type="button"
+            onClick={() => setIsToolsMenuOpen((prev) => !prev)}
+            aria-expanded={isToolsMenuOpen}
+            className="w-full sm:w-auto min-h-[42px] inline-flex items-center justify-between sm:justify-center gap-2.5 px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 via-violet-600 to-fuchsia-600 hover:from-indigo-700 hover:to-fuchsia-700 text-white text-xs sm:text-sm font-bold shadow-sm transition-all cursor-pointer whitespace-nowrap shrink-0"
           >
-            <CalendarIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-            <span className="truncate">Monthly Register</span>
-          </button>
-          <button
-            onClick={printClassList}
-            className="flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 bg-white/10 sm:bg-indigo-50 border border-white/20 sm:border-indigo-200 text-white sm:text-indigo-700 px-2.5 sm:px-4 min-h-[40px] sm:min-h-0 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold sm:font-semibold hover:bg-white/20 sm:hover:bg-indigo-100 transition-colors shadow-sm cursor-pointer"
-          >
-            <Printer className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 text-cyan-300 sm:text-indigo-700" />
-            <span className="sm:hidden">Print List</span>
-            <span className="hidden sm:inline">Print Blank List</span>
-          </button>
-          <button
-            onClick={exportAttendanceDetails}
-            className="flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 bg-white/10 sm:bg-white border border-white/20 sm:border-slate-200 text-white sm:text-slate-700 px-2.5 sm:px-4 min-h-[40px] sm:min-h-0 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold sm:font-semibold hover:bg-white/20 sm:hover:bg-slate-50 transition-colors shadow-sm cursor-pointer"
-          >
-            <FileSpreadsheet className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 text-emerald-300 sm:text-slate-700" />
-            <span className="sm:hidden">Export CSV</span>
-            <span className="hidden sm:inline">Export Report</span>
-          </button>
-          <button
-            onClick={() => setIsTimeManagerModalOpen(true)}
-            className="flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 bg-gradient-to-r from-indigo-500 via-violet-600 to-fuchsia-600 sm:from-indigo-600 sm:via-indigo-700 sm:to-purple-700 hover:from-indigo-700 hover:to-purple-800 text-white px-2.5 sm:px-4 min-h-[40px] sm:min-h-0 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold transition-all shadow-md shadow-indigo-600/25 cursor-pointer ring-1 sm:ring-2 ring-cyan-400/40 sm:ring-indigo-400/30 group"
-            title="Configure Attendance Timing, School Closing Hours (e.g. 4:00 or 4:30 PM), Exam Sessions, Morning/Evening Shifts"
-          >
-            <Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-cyan-200 sm:text-indigo-200 group-hover:rotate-12 transition-transform shrink-0" />
-            <span className="truncate">Time Management</span>
-            {timingConfig.isExamMode ? (
-              <span className="hidden sm:inline px-1.5 py-0.5 text-[9px] font-extrabold uppercase bg-amber-400 text-amber-950 rounded-md shadow-xs">
-                Exam 4:30 PM
+            <span className="inline-flex items-center gap-2">
+              <SlidersHorizontal className="w-4 h-4 text-cyan-200 shrink-0" />
+              <span>Tools, Lists &amp; Exports</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="px-2 py-0.5 rounded-md bg-white/15 border border-white/25 text-[10px] font-semibold tabular-nums text-indigo-50">
+                {timingConfig.isExamMode ? "Exam 4:30 PM" : formatTime12h(timingConfig.closingTime)}
               </span>
-            ) : (
-              <span className="hidden xl:inline px-1.5 py-0.5 text-[9px] font-bold bg-white/20 text-indigo-100 rounded-md">
-                {formatTime12h(timingConfig.closingTime)}
-              </span>
-            )}
-          </button>
-          <button
-            onClick={() => setIsSeparateListsModalOpen(true)}
-            className="flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 bg-gradient-to-r from-purple-500 to-pink-600 sm:bg-none sm:bg-purple-50 border border-fuchsia-300/40 sm:border-purple-200 text-white sm:text-purple-700 px-2.5 sm:px-4 min-h-[40px] sm:min-h-0 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold sm:font-semibold hover:bg-purple-100 transition-colors shadow-sm cursor-pointer"
-            title="Open separate lists dashboard for Absent, Late, Early Leave & Present"
-          >
-            <ListOrdered className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-white sm:text-purple-600 shrink-0" />
-            <span className="truncate">Separate Lists</span>
+              <ChevronDown
+                className={cn(
+                  "w-4 h-4 transition-transform duration-200",
+                  isToolsMenuOpen ? "rotate-180" : ""
+                )}
+              />
+            </span>
           </button>
 
-          {/* Compact 3-Split PDF/CSV Status Downloads on Mobile */}
-          <div className="col-span-2 grid grid-cols-1 sm:contents gap-1.5">
-            {/* Absent Pill: PDF & CSV */}
-            <div className="inline-flex items-stretch justify-between rounded-xl border border-rose-400/40 sm:border-rose-200 bg-rose-500/20 sm:bg-rose-50 shadow-2xs hover:border-rose-300 transition-all overflow-hidden">
-              <button
-                type="button"
-                onClick={() => exportSpecificListPDF("Absent")}
-                disabled={isGeneratingPdf}
-                className="flex-1 flex items-center gap-1.5 text-rose-100 sm:text-rose-700 pl-3 pr-2 py-2 text-xs sm:text-sm font-semibold hover:bg-rose-500/30 sm:hover:bg-rose-100/90 transition-colors cursor-pointer disabled:opacity-50"
-                title="Download Absent List as PDF (.pdf)"
-              >
-                <UserX className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-rose-300 sm:text-rose-600 shrink-0" />
-                <span className="tabular-nums">Absent ({currentLevelStats.absent})</span>
-                <span className="inline-flex items-center gap-0.5 text-[10px] font-extrabold uppercase tracking-wide bg-rose-500 sm:bg-rose-200/90 text-white sm:text-rose-900 px-1.5 py-0.5 rounded shadow-2xs ml-auto sm:ml-0">
-                  <FileText className="w-3 h-3" /> PDF
+          {isToolsMenuOpen && (
+            <div className="absolute right-0 mt-2 w-full sm:w-[410px] rounded-2xl bg-white border border-slate-200 shadow-2xl z-50 overflow-hidden animate-fade-in">
+              {/* Compact Header Strip */}
+              <div className="px-4 py-2.5 bg-gradient-to-r from-slate-900 via-indigo-950 to-violet-950 text-white flex items-center justify-between gap-2">
+                <span className="text-xs font-bold tracking-wide">
+                  Attendance Tools &amp; Quick Exports
                 </span>
-              </button>
-              <span className="w-px bg-rose-400/30 sm:bg-rose-200 self-stretch my-1" />
-              <button
-                type="button"
-                onClick={() => exportSpecificList("Absent")}
-                className="flex items-center gap-1 text-rose-100 sm:text-rose-700 px-3 sm:px-2.5 py-2 text-xs font-bold hover:bg-rose-500/30 sm:hover:bg-rose-100/90 transition-colors cursor-pointer"
-                title="Download Absent List as CSV (.csv)"
-              >
-                <FileSpreadsheet className="w-3.5 h-3.5 text-rose-300 sm:text-rose-600" />
-                <span>CSV</span>
-              </button>
-            </div>
+                <button
+                  type="button"
+                  onClick={() => setIsToolsMenuOpen(false)}
+                  className="p-1 rounded-lg hover:bg-white/15 text-slate-300 hover:text-white transition-colors cursor-pointer"
+                  aria-label="Close menu"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
 
-            {/* Late Pill: PDF & CSV */}
-            <div className="inline-flex items-stretch justify-between rounded-xl border border-amber-400/40 sm:border-amber-200 bg-amber-500/20 sm:bg-amber-50 shadow-2xs hover:border-amber-300 transition-all overflow-hidden">
-              <button
-                type="button"
-                onClick={() => exportSpecificListPDF("Late")}
-                disabled={isGeneratingPdf}
-                className="flex-1 flex items-center gap-1.5 text-amber-100 sm:text-amber-700 pl-3 pr-2 py-2 text-xs sm:text-sm font-semibold hover:bg-amber-500/30 sm:hover:bg-amber-100/90 transition-colors cursor-pointer disabled:opacity-50"
-                title="Download Late Arrivals List as PDF (.pdf)"
-              >
-                <Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-300 sm:text-amber-600 shrink-0" />
-                <span className="tabular-nums">Late ({currentLevelStats.late})</span>
-                <span className="inline-flex items-center gap-0.5 text-[10px] font-extrabold uppercase tracking-wide bg-amber-500 sm:bg-amber-200/90 text-white sm:text-amber-900 px-1.5 py-0.5 rounded shadow-2xs ml-auto sm:ml-0">
-                  <FileText className="w-3 h-3" /> PDF
-                </span>
-              </button>
-              <span className="w-px bg-amber-400/30 sm:bg-amber-200 self-stretch my-1" />
-              <button
-                type="button"
-                onClick={() => exportSpecificList("Late")}
-                className="flex items-center gap-1 text-amber-100 sm:text-amber-700 px-3 sm:px-2.5 py-2 text-xs font-bold hover:bg-amber-500/30 sm:hover:bg-amber-100/90 transition-colors cursor-pointer"
-                title="Download Late Arrivals List as CSV (.csv)"
-              >
-                <FileSpreadsheet className="w-3.5 h-3.5 text-amber-300 sm:text-amber-600" />
-                <span>CSV</span>
-              </button>
-            </div>
+              {/* Economical 2-Col Quick Actions Grid */}
+              <div className="p-3 bg-slate-50/70 grid grid-cols-2 gap-2">
+                <Link
+                  to="/admin/whatsapp-messages"
+                  onClick={() => setIsToolsMenuOpen(false)}
+                  className="min-h-[40px] flex items-center gap-2 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-2xs transition-colors"
+                >
+                  <MessageSquare className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">WhatsApp SMS</span>
+                </Link>
 
-            {/* Early Leave Pill: PDF & CSV */}
-            <div className="inline-flex items-stretch justify-between rounded-xl border border-purple-400/40 sm:border-purple-200 bg-purple-500/20 sm:bg-purple-50 shadow-2xs hover:border-purple-300 transition-all overflow-hidden">
-              <button
-                type="button"
-                onClick={() => exportSpecificListPDF("Early Leave")}
-                disabled={isGeneratingPdf}
-                className="flex-1 flex items-center gap-1.5 text-purple-100 sm:text-purple-700 pl-3 pr-2 py-2 text-xs sm:text-sm font-semibold hover:bg-purple-500/30 sm:hover:bg-purple-100/90 transition-colors cursor-pointer disabled:opacity-50"
-                title="Download Early Leave List as PDF (.pdf)"
-              >
-                <Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-purple-300 sm:text-purple-600 shrink-0" />
-                <span className="tabular-nums">Early Leave ({currentLevelStats.earlyLeave})</span>
-                <span className="inline-flex items-center gap-0.5 text-[10px] font-extrabold uppercase tracking-wide bg-purple-500 sm:bg-purple-200/90 text-white sm:text-purple-900 px-1.5 py-0.5 rounded shadow-2xs ml-auto sm:ml-0">
-                  <FileText className="w-3 h-3" /> PDF
-                </span>
-              </button>
-              <span className="w-px bg-purple-400/30 sm:bg-purple-200 self-stretch my-1" />
-              <button
-                type="button"
-                onClick={() => exportSpecificList("Early Leave")}
-                className="flex items-center gap-1 text-purple-100 sm:text-purple-700 px-3 sm:px-2.5 py-2 text-xs font-bold hover:bg-purple-500/30 sm:hover:bg-purple-100/90 transition-colors cursor-pointer"
-                title="Download Early Leave List as CSV (.csv)"
-              >
-                <FileSpreadsheet className="w-3.5 h-3.5 text-purple-300 sm:text-purple-600" />
-                <span>CSV</span>
-              </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (selectedClass) {
+                      setRegisterClass(selectedClass);
+                    }
+                    if (teachers.length > 0 && !registerTeacher) {
+                      setRegisterTeacher(teachers[0].name);
+                    }
+                    setRegisterTargetType(memberType === "Teacher" ? "Teacher" : "Student");
+                    setIsMonthlyModalOpen(true);
+                    setIsToolsMenuOpen(false);
+                  }}
+                  className="min-h-[40px] flex items-center gap-2 px-3 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold shadow-2xs transition-colors cursor-pointer text-left"
+                >
+                  <CalendarIcon className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">Monthly Register</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsTimeManagerModalOpen(true);
+                    setIsToolsMenuOpen(false);
+                  }}
+                  className="min-h-[40px] flex items-center justify-between gap-1.5 px-3 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-800 text-xs font-bold transition-colors cursor-pointer text-left"
+                >
+                  <span className="inline-flex items-center gap-1.5 min-w-0">
+                    <Clock className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                    <span className="truncate">Time Mgmt</span>
+                  </span>
+                  <span className="text-[10px] font-bold text-indigo-600 tabular-nums shrink-0">
+                    {timingConfig.isExamMode ? "4:30 PM" : formatTime12h(timingConfig.closingTime)}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsSeparateListsModalOpen(true);
+                    setIsToolsMenuOpen(false);
+                  }}
+                  className="min-h-[40px] flex items-center gap-2 px-3 py-2 rounded-xl bg-purple-50 hover:bg-purple-100 border border-purple-200 text-purple-800 text-xs font-bold transition-colors cursor-pointer text-left"
+                >
+                  <ListOrdered className="w-3.5 h-3.5 text-purple-600 shrink-0" />
+                  <span className="truncate">Separate Lists</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    printClassList();
+                    setIsToolsMenuOpen(false);
+                  }}
+                  className="min-h-[40px] flex items-center gap-2 px-3 py-2 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 text-xs font-semibold transition-colors cursor-pointer text-left"
+                >
+                  <Printer className="w-3.5 h-3.5 text-sky-600 shrink-0" />
+                  <span className="truncate">Print Blank List</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    exportAttendanceDetails();
+                    setIsToolsMenuOpen(false);
+                  }}
+                  className="min-h-[40px] flex items-center gap-2 px-3 py-2 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 text-xs font-semibold transition-colors cursor-pointer text-left"
+                >
+                  <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                  <span className="truncate">Export Report</span>
+                </button>
+              </div>
+
+              {/* Compact Status PDF / CSV Quick Downloads */}
+              <div className="border-t border-slate-200 divide-y divide-slate-100 bg-white">
+                {/* Absent */}
+                <div className="px-3.5 py-2 flex items-center justify-between gap-2 hover:bg-rose-50/40 transition-colors">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <UserX className="w-4 h-4 text-rose-600 shrink-0" />
+                    <span className="text-xs font-bold text-slate-800 tabular-nums">
+                      Absent ({currentLevelStats.absent})
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      disabled={isGeneratingPdf}
+                      onClick={() => {
+                        exportSpecificListPDF("Absent");
+                        setIsToolsMenuOpen(false);
+                      }}
+                      className="min-h-[32px] inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-[11px] font-bold cursor-pointer"
+                    >
+                      <FileText className="w-3 h-3" /> PDF
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        exportSpecificList("Absent");
+                        setIsToolsMenuOpen(false);
+                      }}
+                      className="min-h-[32px] inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-bold cursor-pointer"
+                    >
+                      <FileSpreadsheet className="w-3 h-3" /> CSV
+                    </button>
+                  </div>
+                </div>
+
+                {/* Late */}
+                <div className="px-3.5 py-2 flex items-center justify-between gap-2 hover:bg-amber-50/40 transition-colors">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Clock className="w-4 h-4 text-amber-600 shrink-0" />
+                    <span className="text-xs font-bold text-slate-800 tabular-nums">
+                      Late ({currentLevelStats.late})
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      disabled={isGeneratingPdf}
+                      onClick={() => {
+                        exportSpecificListPDF("Late");
+                        setIsToolsMenuOpen(false);
+                      }}
+                      className="min-h-[32px] inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white text-[11px] font-bold cursor-pointer"
+                    >
+                      <FileText className="w-3 h-3" /> PDF
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        exportSpecificList("Late");
+                        setIsToolsMenuOpen(false);
+                      }}
+                      className="min-h-[32px] inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-[11px] font-bold cursor-pointer"
+                    >
+                      <FileSpreadsheet className="w-3 h-3" /> CSV
+                    </button>
+                  </div>
+                </div>
+
+                {/* Early Leave */}
+                <div className="px-3.5 py-2 flex items-center justify-between gap-2 hover:bg-purple-50/40 transition-colors">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Clock className="w-4 h-4 text-purple-600 shrink-0" />
+                    <span className="text-xs font-bold text-slate-800 tabular-nums">
+                      Early Leave ({currentLevelStats.earlyLeave})
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      disabled={isGeneratingPdf}
+                      onClick={() => {
+                        exportSpecificListPDF("Early Leave");
+                        setIsToolsMenuOpen(false);
+                      }}
+                      className="min-h-[32px] inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-purple-600 hover:bg-purple-700 disabled:opacity-50 text-white text-[11px] font-bold cursor-pointer"
+                    >
+                      <FileText className="w-3 h-3" /> PDF
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        exportSpecificList("Early Leave");
+                        setIsToolsMenuOpen(false);
+                      }}
+                      className="min-h-[32px] inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-800 border border-purple-200 text-[11px] font-bold cursor-pointer"
+                    >
+                      <FileSpreadsheet className="w-3 h-3" /> CSV
+                    </button>
+                  </div>
+                </div>
+              </div>
             </div>
-          </div>
+          )}
         </div>
       </div>
       )}
