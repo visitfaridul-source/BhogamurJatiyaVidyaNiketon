@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useSchool, StudentResult, SubjectMark } from '../../context/SchoolContext';
 import { useAuth } from '../../context/AuthContext';
 import { useConfirm } from '../../context/ConfirmationContext';
@@ -106,6 +107,7 @@ export function getStudentsInResultSeries<T extends { id: string; name: string; 
 }
 
 export default function ResultsManagement() {
+  const navigate = useNavigate();
   const { user } = useAuth();
   const isStudentOrParent = user?.role === 'Student' || user?.role === 'Parent';
   const { results, setResults, students } = useSchool();
@@ -1408,8 +1410,9 @@ export default function ResultsManagement() {
                   <span>Excel</span>
                 </button>
                 <button
-                  onClick={() => setShowBulkModal(true)}
+                  onClick={() => navigate('/admin/results/import')}
                   className="h-7 flex items-center gap-1 bg-gradient-to-r from-emerald-600 to-green-600 hover:from-emerald-500 hover:to-green-500 text-white px-2 rounded-lg transition-all font-bold text-[11px] shadow-sm whitespace-nowrap shrink-0 cursor-pointer"
+                  title="Open Result Import Studio"
                 >
                   <FileSpreadsheet className="w-3 h-3" />
                   <span>Import</span>
