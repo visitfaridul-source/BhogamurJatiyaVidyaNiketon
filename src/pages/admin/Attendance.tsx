@@ -133,16 +133,32 @@ export default function Attendance() {
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
   const [isToolsMenuOpen, setIsToolsMenuOpen] = useState(false);
   const toolsMenuRef = useRef<HTMLDivElement>(null);
+  const [isCategoryMenuOpen, setIsCategoryMenuOpen] = useState(false);
+  const categoryMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!isToolsMenuOpen) return;
+    if (!isToolsMenuOpen && !isCategoryMenuOpen) return;
     const handleOutsideClick = (event: MouseEvent) => {
-      if (toolsMenuRef.current && !toolsMenuRef.current.contains(event.target as Node)) {
+      if (
+        isToolsMenuOpen &&
+        toolsMenuRef.current &&
+        !toolsMenuRef.current.contains(event.target as Node)
+      ) {
         setIsToolsMenuOpen(false);
+      }
+      if (
+        isCategoryMenuOpen &&
+        categoryMenuRef.current &&
+        !categoryMenuRef.current.contains(event.target as Node)
+      ) {
+        setIsCategoryMenuOpen(false);
       }
     };
     const handleEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setIsToolsMenuOpen(false);
+      if (event.key === "Escape") {
+        setIsToolsMenuOpen(false);
+        setIsCategoryMenuOpen(false);
+      }
     };
     document.addEventListener("mousedown", handleOutsideClick);
     document.addEventListener("keydown", handleEscape);
@@ -150,7 +166,7 @@ export default function Attendance() {
       document.removeEventListener("mousedown", handleOutsideClick);
       document.removeEventListener("keydown", handleEscape);
     };
-  }, [isToolsMenuOpen]);
+  }, [isToolsMenuOpen, isCategoryMenuOpen]);
 
   useEffect(() => {
     if (location.state) {
@@ -2911,155 +2927,135 @@ export default function Attendance() {
               </div>
             </div>
 
-            {/* Categorical Directory Hub */}
-            <div className="space-y-2.5 sm:space-y-4">
-              <div className="flex items-center gap-2">
-                <div className="w-1.5 h-5 sm:h-6 bg-gradient-to-b from-cyan-500 to-indigo-600 sm:bg-none sm:bg-indigo-600 rounded-full"></div>
-                <h2 className="text-[11px] sm:text-xs font-extrabold text-slate-700 tracking-wider uppercase">
-                  Interactive Categorical Registry Division
-                </h2>
-              </div>
-
-              {(() => {
-                const canShowStudents = !user?.attendanceScope || user.attendanceScope === "All" || user.attendanceScope === "Only Students";
-                const canShowTeachers = !user?.attendanceScope || user.attendanceScope === "All" || user.attendanceScope === "Teachers";
-                const columnsCount = [canShowStudents, canShowTeachers].filter(Boolean).length;
-
-                return (
-                  <div className={cn(
-                    "grid gap-2.5 sm:gap-5 w-full",
-                    columnsCount === 2 ? "grid-cols-2" : "grid-cols-1"
-                  )}>
-                    {/* Academic Students Card */}
-                    {canShowStudents && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setMemberType("Student");
-                          setViewMode("detailed");
-                        }}
-                        className={cn(
-                          "flex flex-col text-left p-3 sm:p-6 rounded-2xl sm:rounded-3xl border transition-all duration-300 relative overflow-hidden cursor-pointer group",
-                          memberType === "Student"
-                            ? "bg-gradient-to-br from-indigo-600 to-cyan-600 text-white border-cyan-300/60 shadow-md ring-2 ring-cyan-400/40 sm:bg-none sm:bg-indigo-50/50 sm:text-slate-800 sm:border-indigo-300 sm:ring-indigo-500/10"
-                            : "bg-white border-slate-200/85 hover:border-indigo-200 hover:bg-slate-50/50 hover:shadow-xs"
-                        )}
-                      >
-                        <div className="flex justify-between items-start w-full gap-1.5 sm:gap-3">
-                          <div className={cn(
-                            "w-8 h-8 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl flex items-center justify-center transition-colors shrink-0",
-                            memberType === "Student" ? "bg-white/20 text-white sm:bg-indigo-600" : "bg-indigo-50 text-indigo-600 sm:bg-slate-100 sm:text-slate-500"
-                          )}>
-                            <Users className="w-4 h-4 sm:w-5 sm:h-5" />
-                          </div>
-                          <span className={cn(
-                            "text-[9px] sm:text-[10px] font-black px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full uppercase tracking-wider tabular-nums",
-                            memberType === "Student" ? "bg-white/20 text-white sm:bg-indigo-600" : "bg-slate-100 text-slate-600"
-                          )}>
-                            {students.length} Pupils
-                          </span>
-                        </div>
-                        <div className="mt-2.5 sm:mt-5">
-                          <h4 className={cn(
-                            "font-extrabold text-xs sm:text-[15px] tracking-tight flex flex-col sm:flex-row sm:items-center sm:gap-1.5",
-                            memberType === "Student" ? "text-white sm:text-slate-800" : "text-slate-800"
-                          )}>
-                            <span>Academic Cohort</span>
-                            <span className={cn(
-                              "text-[10px] sm:text-xs font-medium",
-                              memberType === "Student" ? "text-cyan-100 sm:text-slate-400" : "text-slate-400"
-                            )}>(छात्र प्रभाग)</span>
-                          </h4>
-                          <p className={cn(
-                            "text-[10px] sm:text-xs mt-1 sm:mt-1.5 leading-snug sm:leading-relaxed line-clamp-2 sm:line-clamp-none",
-                            memberType === "Student" ? "text-indigo-100 sm:text-slate-500" : "text-slate-500"
-                          )}>
-                            Classrooms and rolling student rosters. Choose class tiers, register daily logs, and generate PDF register sheets.
-                          </p>
-                        </div>
-                        {memberType === "Student" && (
-                          <div className="hidden sm:block absolute right-4 bottom-4 w-1.5 h-1.5 bg-indigo-600 rounded-full"></div>
-                        )}
-                      </button>
-                    )}
-
-                    {/* Faculty & Teachers Card */}
-                    {canShowTeachers && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setMemberType("Teacher");
-                          setViewMode("detailed");
-                          setSelectedClass("");
-                        }}
-                        className={cn(
-                          "flex flex-col text-left p-3 sm:p-6 rounded-2xl sm:rounded-3xl border transition-all duration-300 relative overflow-hidden cursor-pointer group",
-                          memberType === "Teacher"
-                            ? "bg-gradient-to-br from-violet-600 to-fuchsia-600 text-white border-fuchsia-300/60 shadow-md ring-2 ring-fuchsia-400/40 sm:bg-none sm:bg-purple-50/50 sm:text-slate-800 sm:border-purple-300 sm:ring-purple-500/10"
-                            : "bg-white border-slate-200/85 hover:border-purple-200 hover:bg-slate-50/50 hover:shadow-xs"
-                        )}
-                      >
-                        <div className="flex justify-between items-start w-full gap-1.5 sm:gap-3">
-                          <div className={cn(
-                            "w-8 h-8 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl flex items-center justify-center transition-colors shrink-0",
-                            memberType === "Teacher" ? "bg-white/20 text-white sm:bg-purple-600" : "bg-purple-50 text-purple-600 sm:bg-slate-100 sm:text-slate-500"
-                          )}>
-                            <Briefcase className="w-4 h-4 sm:w-5 sm:h-5" />
-                          </div>
-                          <span className={cn(
-                            "text-[9px] sm:text-[10px] font-black px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full uppercase tracking-wider tabular-nums",
-                            memberType === "Teacher" ? "bg-white/20 text-white sm:bg-purple-600" : "bg-slate-100 text-slate-600"
-                          )}>
-                            {teachers.length} Members
-                          </span>
-                        </div>
-                        <div className="mt-2.5 sm:mt-5">
-                          <h4 className={cn(
-                            "font-extrabold text-xs sm:text-[15px] tracking-tight flex flex-col sm:flex-row sm:items-center sm:gap-1.5",
-                            memberType === "Teacher" ? "text-white sm:text-slate-800" : "text-slate-800"
-                          )}>
-                            <span>Teacher Faculty</span>
-                            <span className={cn(
-                              "text-[10px] sm:text-xs font-medium",
-                              memberType === "Teacher" ? "text-fuchsia-100 sm:text-slate-400" : "text-slate-400"
-                            )}>(शिक्षक प्रभाग)</span>
-                          </h4>
-                          <p className={cn(
-                            "text-[10px] sm:text-xs mt-1 sm:mt-1.5 leading-snug sm:leading-relaxed line-clamp-2 sm:line-clamp-none",
-                            memberType === "Teacher" ? "text-fuchsia-100 sm:text-slate-500" : "text-slate-500"
-                          )}>
-                            School educators and instructors. Check checking-in details, delays, and generate landscape ledger cards.
-                          </p>
-                        </div>
-                        {memberType === "Teacher" && (
-                          <div className="hidden sm:block absolute right-4 bottom-4 w-1.5 h-1.5 bg-purple-600 rounded-full"></div>
-                        )}
-                      </button>
-                    )}
-                  </div>
-                );
-              })()}
-            </div>
-
-            {/* Table Block */}
-            <div className="bg-white rounded-2xl sm:rounded-[2rem] border border-indigo-200/70 sm:border-slate-200 shadow-sm sm:shadow-xs overflow-hidden">
-              <div className="h-1 bg-gradient-to-r from-cyan-500 via-indigo-500 to-fuchsia-500 sm:hidden" />
-              {/* Context Header with Division Label */}
+            {/* Table Block with Economical Single-Button Category Switcher */}
+            <div className="bg-white rounded-2xl sm:rounded-[2rem] border border-indigo-200/70 sm:border-slate-200 shadow-sm sm:shadow-xs">
+              <div className="h-1 bg-gradient-to-r from-cyan-500 via-indigo-500 to-fuchsia-500 rounded-t-2xl sm:hidden" />
+              {/* Context Header with Compact Category Button */}
               <div className={cn(
-                "p-3.5 sm:p-6 border-b border-slate-200 flex flex-col gap-3 sm:gap-4",
-                memberType === "Student" ? "bg-indigo-50/10" : "bg-purple-50/10"
+                "p-3.5 sm:p-5 border-b border-slate-200 flex flex-col gap-3 sm:gap-4 rounded-t-2xl sm:rounded-t-[2rem]",
+                memberType === "Student" ? "bg-indigo-50/15" : "bg-purple-50/15"
               )}>
-                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div>
-                       <span className={cn(
-                          "text-[9px] font-black tracking-widest uppercase px-2.5 py-1 rounded-full border",
-                          memberType === "Student" ? "bg-indigo-50 text-indigo-700 border-indigo-150" : "bg-purple-50 text-purple-700 border-purple-150"
-                       )}>
-                          ACTIVE CATEGORY: {memberType === "Teacher" ? "TEACHERS ONLY" : "STUDENTS"}
-                       </span>
-                       <h3 className="text-base font-black text-slate-800 mt-1.5 tracking-tight">
-                          {memberType === "Student" && "Academic Classroom Registers (कक्षावार छात्र रजिस्टर)"}
-                          {memberType === "Teacher" && "Institutional Teacher Records (शिक्षक उपस्थिति विवरण)"}
+                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
+                    <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+                       {(() => {
+                         const canShowStudents = !user?.attendanceScope || user.attendanceScope === "All" || user.attendanceScope === "Only Students";
+                         const canShowTeachers = !user?.attendanceScope || user.attendanceScope === "All" || user.attendanceScope === "Teachers";
+                         const canSwitch = canShowStudents && canShowTeachers;
+
+                         return (
+                           <div ref={categoryMenuRef} className="relative">
+                             <button
+                               type="button"
+                               onClick={() => {
+                                 if (canSwitch) setIsCategoryMenuOpen((prev) => !prev);
+                               }}
+                               aria-expanded={canSwitch ? isCategoryMenuOpen : undefined}
+                               className={cn(
+                                 "min-h-[40px] inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold border shadow-2xs transition-all whitespace-nowrap shrink-0",
+                                 canSwitch ? "cursor-pointer" : "cursor-default",
+                                 memberType === "Student"
+                                   ? "bg-gradient-to-r from-indigo-600 to-cyan-600 text-white border-indigo-500/60 hover:from-indigo-700 hover:to-cyan-700"
+                                   : "bg-gradient-to-r from-purple-600 to-fuchsia-600 text-white border-purple-500/60 hover:from-purple-700 hover:to-fuchsia-700"
+                               )}
+                             >
+                               {memberType === "Student" ? (
+                                 <Users className="w-3.5 h-3.5 shrink-0" />
+                               ) : (
+                                 <Briefcase className="w-3.5 h-3.5 shrink-0" />
+                               )}
+                               <span>
+                                 {memberType === "Student"
+                                   ? "Academic Cohort (छात्र)"
+                                   : "Teacher Faculty (शिक्षक)"}
+                               </span>
+                               <span className="px-1.5 py-0.5 rounded-md bg-white/20 text-[10px] font-bold tabular-nums">
+                                 {memberType === "Student" ? students.length : teachers.length}
+                               </span>
+                               {canSwitch && (
+                                 <ChevronDown
+                                   className={cn(
+                                     "w-3.5 h-3.5 transition-transform duration-150",
+                                     isCategoryMenuOpen ? "rotate-180" : ""
+                                   )}
+                                 />
+                               )}
+                             </button>
+
+                             {canSwitch && isCategoryMenuOpen && (
+                               <div className="absolute left-0 mt-1.5 w-72 rounded-xl bg-white border border-slate-200 shadow-xl z-40 overflow-hidden animate-fade-in divide-y divide-slate-100">
+                                 <button
+                                   type="button"
+                                   onClick={() => {
+                                     setMemberType("Student");
+                                     setViewMode("detailed");
+                                     setIsCategoryMenuOpen(false);
+                                   }}
+                                   className={cn(
+                                     "w-full px-3.5 py-2.5 flex items-center justify-between gap-2 text-left transition-colors cursor-pointer",
+                                     memberType === "Student"
+                                       ? "bg-indigo-50/80 text-indigo-900"
+                                       : "hover:bg-slate-50 text-slate-700"
+                                   )}
+                                 >
+                                   <div className="flex items-center gap-2.5 min-w-0">
+                                     <div className="w-8 h-8 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0">
+                                       <Users className="w-4 h-4" />
+                                     </div>
+                                     <div className="min-w-0">
+                                       <p className="text-xs font-bold truncate">
+                                         Academic Cohort (छात्र प्रभाग)
+                                       </p>
+                                       <p className="text-[11px] text-slate-500 tabular-nums">
+                                         {students.length} Pupils
+                                       </p>
+                                     </div>
+                                   </div>
+                                   {memberType === "Student" && (
+                                     <CheckCircle className="w-4 h-4 text-indigo-600 shrink-0" />
+                                   )}
+                                 </button>
+
+                                 <button
+                                   type="button"
+                                   onClick={() => {
+                                     setMemberType("Teacher");
+                                     setViewMode("detailed");
+                                     setSelectedClass("");
+                                     setIsCategoryMenuOpen(false);
+                                   }}
+                                   className={cn(
+                                     "w-full px-3.5 py-2.5 flex items-center justify-between gap-2 text-left transition-colors cursor-pointer",
+                                     memberType === "Teacher"
+                                       ? "bg-purple-50/80 text-purple-900"
+                                       : "hover:bg-slate-50 text-slate-700"
+                                   )}
+                                 >
+                                   <div className="flex items-center gap-2.5 min-w-0">
+                                     <div className="w-8 h-8 rounded-lg bg-purple-100 text-purple-700 flex items-center justify-center shrink-0">
+                                       <Briefcase className="w-4 h-4" />
+                                     </div>
+                                     <div className="min-w-0">
+                                       <p className="text-xs font-bold truncate">
+                                         Teacher Faculty (शिक्षक प्रभाग)
+                                       </p>
+                                       <p className="text-[11px] text-slate-500 tabular-nums">
+                                         {teachers.length} Members
+                                       </p>
+                                     </div>
+                                   </div>
+                                   {memberType === "Teacher" && (
+                                     <CheckCircle className="w-4 h-4 text-purple-600 shrink-0" />
+                                   )}
+                                 </button>
+                               </div>
+                             )}
+                           </div>
+                         );
+                       })()}
+                       <h3 className="text-sm sm:text-base font-extrabold text-slate-800 tracking-tight">
+                          {memberType === "Student"
+                            ? "Classroom Registers (कक्षावार छात्र रजिस्टर)"
+                            : "Teacher Records (शिक्षक उपस्थिति विवरण)"}
                        </h3>
                     </div>
                     {memberType === "Teacher" && (
