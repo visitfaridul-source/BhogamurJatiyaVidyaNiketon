@@ -24,7 +24,9 @@ import {
   AlertCircle, 
   Wrench, 
   DollarSign,
-  RefreshCcw
+  RefreshCcw,
+  LayoutGrid,
+  List
 } from 'lucide-react';
 import { db, handleFirestoreError, OperationType } from '@/firebase';
 import { collection, onSnapshot, doc, setDoc, deleteDoc } from 'firebase/firestore';
@@ -220,6 +222,21 @@ export default function OtherStaff() {
   const [roleFilter, setRoleFilter] = useState<string>('All');
   const [departmentFilter, setDepartmentFilter] = useState<string>('All');
   const [statusFilter, setStatusFilter] = useState<string>('All');
+  const [viewMode, setViewMode] = useState<'table' | 'cards'>(() => {
+    try {
+      return localStorage.getItem('other_staff_view_mode') === 'cards' ? 'cards' : 'table';
+    } catch {
+      return 'table';
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('other_staff_view_mode', viewMode);
+    } catch {
+      // ignore storage errors
+    }
+  }, [viewMode]);
 
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -267,10 +284,9 @@ export default function OtherStaff() {
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
       }
-    } catch (err) {
-      console.error("Camera access denied:", err);
+    } catch {
       setIsCameraActive(false);
-      alert("Camera access denied or not available. Please allow camera permissions in your browser.");
+      setErrorMsg('Camera access denied or unavailable. Please allow camera permissions.');
     }
   };
 
@@ -350,8 +366,8 @@ export default function OtherStaff() {
           setStaffList(DEFAULT_STAFF_LIST);
           safeSaveRosterCache('school_other_staff_v1', DEFAULT_STAFF_LIST);
         }
-      }, (err) => {
-        console.warn('Silent fallback to local staff list:', err);
+      }, () => {
+        // Silent fallback to local cached staff list
       });
     }
     return () => unsub();
@@ -539,127 +555,162 @@ export default function OtherStaff() {
     window.print();
   };
 
+  const activeCount = staffList.filter((s) => s.status === 'Active').length;
+  const guardCount = staffList.filter((s) => (s.role || '').toLowerCase().includes('guard')).length;
+  const facilitiesCount = staffList.filter(
+    (s) => s.department === 'Facilities' || (s.department || '').includes('IT')
+  ).length;
+
+  const ROLE_FILTERS = [
+    { label: 'All', key: 'All', active: 'from-slate-800 to-slate-900', inactive: 'bg-slate-100 text-slate-700 hover:bg-slate-200 border-slate-200' },
+    { label: 'Guards', key: 'Guards', active: 'from-blue-600 to-indigo-600', inactive: 'bg-blue-50 text-blue-700 hover:bg-blue-100 border-blue-200' },
+    { label: 'Accountant', key: 'Accountant', active: 'from-emerald-600 to-teal-600', inactive: 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border-emerald-200' },
+    { label: 'Clerks', key: 'Clerks', active: 'from-cyan-600 to-sky-600', inactive: 'bg-cyan-50 text-cyan-700 hover:bg-cyan-100 border-cyan-200' },
+    { label: 'Receptionist', key: 'Receptionist', active: 'from-pink-600 to-rose-600', inactive: 'bg-pink-50 text-pink-700 hover:bg-pink-100 border-pink-200' },
+    { label: 'Sweepers', key: 'Sweepers', active: 'from-amber-500 to-orange-600', inactive: 'bg-amber-50 text-amber-800 hover:bg-amber-100 border-amber-200' },
+    { label: 'Technicians', key: 'Technicians', active: 'from-violet-600 to-purple-600', inactive: 'bg-violet-50 text-violet-700 hover:bg-violet-100 border-violet-200' },
+    { label: 'Caretakers', key: 'Caretakers', active: 'from-teal-600 to-emerald-600', inactive: 'bg-teal-50 text-teal-700 hover:bg-teal-100 border-teal-200' }
+  ];
+
+  const getRoleColorClass = (role: string) => {
+    const r = (role || '').toLowerCase();
+    if (r.includes('guard')) return 'text-blue-700';
+    if (r.includes('accountant')) return 'text-emerald-700';
+    if (r.includes('clerk')) return 'text-cyan-700';
+    if (r.includes('receptionist')) return 'text-rose-700';
+    if (r.includes('technician')) return 'text-violet-700';
+    if (r.includes('caretaker')) return 'text-teal-700';
+    return 'text-amber-700';
+  };
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-2.5 sm:space-y-3 animate-fade-in">
       
-      {/* Header Bar */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-6 rounded-3xl border border-slate-200/80 shadow-xs">
-        <div className="flex items-center gap-4">
-          <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-amber-500 to-orange-500 flex items-center justify-center text-white shadow-md shadow-orange-500/20">
-            <Briefcase className="w-6 h-6" />
+      {/* Ultra-Compact Colorized Header Bar */}
+      <div className="relative overflow-hidden flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-gradient-to-r from-slate-950 via-indigo-950 to-violet-950 text-white px-3.5 py-2.5 rounded-2xl border border-indigo-400/30 shadow-sm print:hidden">
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-amber-400 via-orange-500 to-cyan-400" />
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center text-white shadow-xs shrink-0">
+            <Briefcase className="w-4 h-4" />
           </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-2xl font-black text-slate-900 tracking-tight">Other Staff Management</h1>
-              <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-200">
-                Non-Teaching & Support
-              </span>
-            </div>
-            <p className="text-sm text-slate-500 mt-0.5">
-              Manage Security Guards, Accountants, Clerks, Receptionists, Sweepers, Technicians, Caretakers, etc.
+          <div className="min-w-0">
+            <h1 className="text-base sm:text-lg font-extrabold tracking-tight truncate leading-tight">
+              Other Staff
+            </h1>
+            <p className="text-[11px] text-indigo-200/85 tabular-nums truncate">
+              Non-Teaching &amp; Support · {staffList.length} Total · {activeCount} Active
             </p>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
           <button
+            type="button"
             onClick={handleExportCSV}
-            className="flex items-center gap-2 px-4 py-2.5 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer"
+            className="min-h-[34px] inline-flex items-center gap-1.5 px-3 py-1.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white rounded-lg text-xs font-bold transition-all shadow-xs cursor-pointer whitespace-nowrap"
             title="Download CSV Spreadsheet"
           >
-            <Download className="w-4 h-4 text-slate-500" />
-            <span>Export CSV</span>
+            <Download className="w-3.5 h-3.5 shrink-0" />
+            <span>CSV</span>
           </button>
           
           <button
+            type="button"
             onClick={handlePrint}
-            className="flex items-center gap-2 px-4 py-2.5 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer"
+            className="min-h-[34px] inline-flex items-center gap-1.5 px-3 py-1.5 bg-gradient-to-r from-sky-600 to-cyan-600 hover:from-sky-700 hover:to-cyan-700 text-white rounded-lg text-xs font-bold transition-all shadow-xs cursor-pointer whitespace-nowrap"
             title="Print Staff Directory"
           >
-            <Printer className="w-4 h-4 text-slate-500" />
-            <span>Print List</span>
+            <Printer className="w-3.5 h-3.5 shrink-0" />
+            <span>Print</span>
           </button>
 
           <button
+            type="button"
             onClick={handleOpenAdd}
-            className="flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-700 hover:to-orange-700 text-white rounded-xl text-xs font-bold transition-all shadow-md shadow-orange-500/20 cursor-pointer"
+            className="min-h-[34px] inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-white rounded-lg text-xs font-bold transition-all shadow-xs cursor-pointer whitespace-nowrap"
           >
-            <Plus className="w-4 h-4" />
-            <span>Add New Staff</span>
+            <Plus className="w-3.5 h-3.5 shrink-0" />
+            <span>Add Staff</span>
           </button>
         </div>
       </div>
 
-      {/* KPI Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center font-bold">
-            <Users className="w-5 h-5" />
+      {/* Compact Colorized Interactive KPI Strip */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 print:hidden">
+        <button
+          type="button"
+          onClick={() => {
+            setRoleFilter('All');
+            setDepartmentFilter('All');
+            setStatusFilter('All');
+          }}
+          className="text-left bg-gradient-to-br from-amber-500 via-orange-500 to-orange-600 hover:brightness-105 text-white px-3 py-2 rounded-xl shadow-xs flex items-center justify-between gap-2 transition-all cursor-pointer"
+        >
+          <div className="min-w-0">
+            <p className="text-[10px] font-bold text-amber-50 tracking-wide truncate">Total Staff</p>
+            <p className="text-lg font-extrabold tabular-nums leading-tight">{staffList.length}</p>
           </div>
-          <div>
-            <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Total Staff</p>
-            <h3 className="text-xl font-extrabold text-slate-800">{staffList.length}</h3>
-          </div>
-        </div>
+          <Users className="w-5 h-5 text-white/80 shrink-0" />
+        </button>
 
-        <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold">
-            <CheckCircle2 className="w-5 h-5" />
+        <button
+          type="button"
+          onClick={() => setStatusFilter(statusFilter === 'Active' ? 'All' : 'Active')}
+          className="text-left bg-gradient-to-br from-emerald-500 via-teal-600 to-cyan-700 hover:brightness-105 text-white px-3 py-2 rounded-xl shadow-xs flex items-center justify-between gap-2 transition-all cursor-pointer"
+        >
+          <div className="min-w-0">
+            <p className="text-[10px] font-bold text-emerald-50 tracking-wide truncate">Active</p>
+            <p className="text-lg font-extrabold tabular-nums leading-tight">{activeCount}</p>
           </div>
-          <div>
-            <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Active Staff</p>
-            <h3 className="text-xl font-extrabold text-emerald-700">
-              {staffList.filter((s) => s.status === 'Active').length}
-            </h3>
-          </div>
-        </div>
+          <CheckCircle2 className="w-5 h-5 text-white/80 shrink-0" />
+        </button>
 
-        <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center font-bold">
-            <Shield className="w-5 h-5" />
+        <button
+          type="button"
+          onClick={() => setRoleFilter(roleFilter === 'Guards' ? 'All' : 'Guards')}
+          className="text-left bg-gradient-to-br from-blue-600 via-indigo-600 to-violet-700 hover:brightness-105 text-white px-3 py-2 rounded-xl shadow-xs flex items-center justify-between gap-2 transition-all cursor-pointer"
+        >
+          <div className="min-w-0">
+            <p className="text-[10px] font-bold text-blue-50 tracking-wide truncate">Security Guards</p>
+            <p className="text-lg font-extrabold tabular-nums leading-tight">{guardCount}</p>
           </div>
-          <div>
-            <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Security & Guards</p>
-            <h3 className="text-xl font-extrabold text-slate-800">
-              {staffList.filter((s) => s.role.toLowerCase().includes('guard')).length}
-            </h3>
-          </div>
-        </div>
+          <Shield className="w-5 h-5 text-white/80 shrink-0" />
+        </button>
 
-        <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center font-bold">
-            <Wrench className="w-5 h-5" />
+        <button
+          type="button"
+          onClick={() => setDepartmentFilter(departmentFilter === 'Facilities' ? 'All' : 'Facilities')}
+          className="text-left bg-gradient-to-br from-purple-600 via-fuchsia-600 to-pink-600 hover:brightness-105 text-white px-3 py-2 rounded-xl shadow-xs flex items-center justify-between gap-2 transition-all cursor-pointer"
+        >
+          <div className="min-w-0">
+            <p className="text-[10px] font-bold text-purple-50 tracking-wide truncate">Facilities &amp; Tech</p>
+            <p className="text-lg font-extrabold tabular-nums leading-tight">{facilitiesCount}</p>
           </div>
-          <div>
-            <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Facilities & Tech</p>
-            <h3 className="text-xl font-extrabold text-slate-800">
-              {staffList.filter((s) => s.department === 'Facilities' || s.department.includes('IT')).length}
-            </h3>
-          </div>
-        </div>
+          <Wrench className="w-5 h-5 text-white/80 shrink-0" />
+        </button>
       </div>
 
-      {/* Filter and Search Bar */}
-      <div className="bg-white p-4 rounded-3xl border border-slate-200/80 shadow-xs space-y-3">
-        <div className="flex flex-col md:flex-row gap-3 items-center justify-between">
-          <div className="relative w-full md:w-80">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+      {/* Ultra-Compact Search, Filter & View Mode Toolbar */}
+      <div className="bg-white p-2.5 rounded-xl border border-slate-200 shadow-xs space-y-2 print:hidden">
+        <div className="flex flex-col md:flex-row gap-2 items-stretch md:items-center justify-between">
+          <div className="relative flex-1 md:max-w-xs">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
-              placeholder="Search by name, ID, role, or phone..."
+              placeholder="Search name, ID, role, phone..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 text-slate-800"
+              className="w-full min-h-[34px] pl-8 pr-3 py-1 bg-slate-50 border border-slate-200 rounded-lg text-xs outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-400 text-slate-800"
             />
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
+          <div className="flex flex-wrap items-center gap-1.5">
             <select
               value={departmentFilter}
               onChange={(e) => setDepartmentFilter(e.target.value)}
-              className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-amber-500"
+              className="min-h-[34px] px-2.5 py-1 bg-indigo-50/50 border border-indigo-200 rounded-lg text-xs font-semibold text-slate-800 outline-none focus:ring-2 focus:ring-indigo-500/20 cursor-pointer"
             >
-              <option value="All">All Departments</option>
+              <option value="All">All Depts</option>
               {PRESET_DEPARTMENTS.map((dept) => (
                 <option key={dept} value={dept}>{dept}</option>
               ))}
@@ -668,148 +719,269 @@ export default function OtherStaff() {
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-amber-500"
+              className="min-h-[34px] px-2.5 py-1 bg-emerald-50/50 border border-emerald-200 rounded-lg text-xs font-semibold text-slate-800 outline-none focus:ring-2 focus:ring-emerald-500/20 cursor-pointer"
             >
-              <option value="All">All Statuses</option>
+              <option value="All">All Status</option>
               <option value="Active">Active</option>
               <option value="On Leave">On Leave</option>
               <option value="Inactive">Inactive</option>
             </select>
+
+            <div className="inline-flex items-center p-0.5 rounded-lg bg-slate-100 border border-slate-200">
+              <button
+                type="button"
+                onClick={() => setViewMode('table')}
+                className={cn(
+                  "min-h-[30px] inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-bold transition-all cursor-pointer whitespace-nowrap",
+                  viewMode === 'table'
+                    ? "bg-gradient-to-r from-indigo-600 to-cyan-600 text-white shadow-2xs"
+                    : "text-slate-600 hover:text-slate-900"
+                )}
+              >
+                <List className="w-3.5 h-3.5" />
+                <span>Table</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('cards')}
+                className={cn(
+                  "min-h-[30px] inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-bold transition-all cursor-pointer whitespace-nowrap",
+                  viewMode === 'cards'
+                    ? "bg-gradient-to-r from-amber-500 to-orange-600 text-white shadow-2xs"
+                    : "text-slate-600 hover:text-slate-900"
+                )}
+              >
+                <LayoutGrid className="w-3.5 h-3.5" />
+                <span>Cards</span>
+              </button>
+            </div>
           </div>
         </div>
 
-        {/* Quick Role Filter Pills */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 pt-1 text-xs">
-          {[
-            { label: 'All Staff', key: 'All' },
-            { label: '🛡️ Guards', key: 'Guards' },
-            { label: '💰 Accountant', key: 'Accountant' },
-            { label: '📋 Clerks', key: 'Clerks' },
-            { label: '📞 Receptionists', key: 'Receptionist' },
-            { label: '🧹 Sweepers', key: 'Sweepers' },
-            { label: '🔧 Technicians', key: 'Technicians' },
-            { label: '🏫 Caretakers', key: 'Caretakers' }
-          ].map((item) => (
+        {/* Colorized Role Filter Buttons */}
+        <div className="flex items-center gap-1 overflow-x-auto pb-0.5 scrollbar-none">
+          {ROLE_FILTERS.map((item) => {
+            const isActive = roleFilter === item.key;
+            return (
+              <button
+                key={item.key}
+                type="button"
+                onClick={() => setRoleFilter(item.key)}
+                className={cn(
+                  "px-2.5 py-1 rounded-lg font-bold whitespace-nowrap transition-all cursor-pointer text-[11px] border shrink-0",
+                  isActive
+                    ? cn("bg-gradient-to-r text-white border-transparent shadow-2xs", item.active)
+                    : item.inactive
+                )}
+              >
+                {item.label}
+              </button>
+            );
+          })}
+          {(searchQuery || roleFilter !== 'All' || departmentFilter !== 'All' || statusFilter !== 'All') && (
             <button
-              key={item.key}
-              onClick={() => setRoleFilter(item.key)}
-              className={cn(
-                "px-3 py-1.5 rounded-xl font-bold whitespace-nowrap transition-all cursor-pointer text-xs",
-                roleFilter === item.key
-                  ? "bg-amber-600 text-white shadow-xs"
-                  : "bg-slate-100 hover:bg-slate-200 text-slate-600"
-              )}
+              type="button"
+              onClick={() => {
+                setSearchQuery('');
+                setRoleFilter('All');
+                setDepartmentFilter('All');
+                setStatusFilter('All');
+              }}
+              className="px-2.5 py-1 rounded-lg font-bold whitespace-nowrap cursor-pointer text-[11px] bg-rose-500 hover:bg-rose-600 text-white shrink-0 ml-auto"
             >
-              {item.label}
+              Reset
             </button>
-          ))}
+          )}
         </div>
       </div>
 
-      {/* Staff Grid Cards */}
+      {/* Staff Content */}
       {filteredStaff.length === 0 ? (
-        <div className="bg-white rounded-3xl p-12 text-center border border-slate-200/80">
-          <Briefcase className="w-12 h-12 text-slate-300 mx-auto mb-3" />
-          <h3 className="text-base font-bold text-slate-700">No staff members found</h3>
-          <p className="text-xs text-slate-400 mt-1">Try adjusting your search query or role filter.</p>
+        <div className="bg-white rounded-xl p-10 text-center border border-dashed border-slate-300">
+          <Briefcase className="w-8 h-8 text-slate-300 mx-auto mb-2" />
+          <h3 className="text-sm font-bold text-slate-700">No staff members found</h3>
+          <p className="text-xs text-slate-500 mt-0.5">Try adjusting your search or filter.</p>
+        </div>
+      ) : viewMode === 'table' ? (
+        <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
+          <div className="overflow-x-auto p-1">
+            <table className="w-full text-left text-xs whitespace-nowrap border-collapse border border-slate-300 [&_th]:border [&_th]:border-indigo-300/50 [&_td]:border [&_td]:border-slate-300">
+              <thead className="bg-gradient-to-r from-indigo-700 via-violet-700 to-cyan-700 text-white">
+                <tr>
+                  <th className="px-2.5 py-2 font-bold">ID</th>
+                  <th className="px-2.5 py-2 font-bold">Staff Name</th>
+                  <th className="px-2.5 py-2 font-bold">Role</th>
+                  <th className="px-2.5 py-2 font-bold">Department</th>
+                  <th className="px-2.5 py-2 font-bold">Phone</th>
+                  <th className="px-2.5 py-2 font-bold">Shift</th>
+                  <th className="px-2.5 py-2 font-bold">Salary</th>
+                  <th className="px-2.5 py-2 font-bold">Joined</th>
+                  <th className="px-2.5 py-2 font-bold">Status</th>
+                  <th className="px-2.5 py-2 font-bold text-right print:hidden">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="bg-white">
+                {filteredStaff.map((staff) => (
+                  <tr
+                    key={staff.id}
+                    className={cn(
+                      "transition-colors",
+                      staff.status === 'On Leave'
+                        ? "bg-amber-50/40 hover:bg-amber-50/80"
+                        : staff.status === 'Inactive'
+                        ? "bg-slate-100/70 hover:bg-slate-100"
+                        : "odd:bg-white even:bg-indigo-50/20 hover:bg-cyan-50/45"
+                    )}
+                  >
+                    <td className="px-2.5 py-1.5 font-mono tabular-nums font-bold text-slate-700">
+                      {staff.id}
+                    </td>
+                    <td className="px-2.5 py-1.5">
+                      <div className="flex items-center gap-2">
+                        <img
+                          src={staff.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${staff.id}`}
+                          alt={staff.name || 'Staff'}
+                          referrerPolicy="no-referrer"
+                          className="w-7 h-7 rounded-md object-cover border border-slate-200 bg-white shrink-0"
+                        />
+                        <span className="font-bold text-slate-900">{staff.name || ''}</span>
+                      </div>
+                    </td>
+                    <td className={cn("px-2.5 py-1.5 font-bold", getRoleColorClass(staff.role))}>
+                      {staff.role || ''}
+                    </td>
+                    <td className="px-2.5 py-1.5 text-slate-700 font-medium">
+                      {staff.department || ''}
+                    </td>
+                    <td className="px-2.5 py-1.5 font-mono tabular-nums text-slate-800">
+                      {staff.phone || '-'}
+                    </td>
+                    <td className="px-2.5 py-1.5 text-slate-600 max-w-[180px] truncate" title={staff.shift || ''}>
+                      {staff.shift || '-'}
+                    </td>
+                    <td className="px-2.5 py-1.5 font-semibold tabular-nums text-emerald-700">
+                      {staff.salary || '-'}
+                    </td>
+                    <td className="px-2.5 py-1.5 tabular-nums text-slate-600">
+                      {staff.joiningDate || '-'}
+                    </td>
+                    <td className="px-2.5 py-1.5">
+                      <span className={cn(
+                        "text-[11px] font-bold",
+                        staff.status === 'Active'
+                          ? "text-emerald-700"
+                          : staff.status === 'On Leave'
+                          ? "text-amber-700"
+                          : "text-slate-500"
+                      )}>
+                        {staff.status}
+                      </span>
+                    </td>
+                    <td className="px-2.5 py-1.5 text-right print:hidden">
+                      <div className="inline-flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => handleOpenEdit(staff)}
+                          className="p-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-md transition-colors cursor-pointer"
+                          title="Edit Staff Member"
+                        >
+                          <Edit2 className="w-3 h-3" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteStaff(staff.id, staff.name)}
+                          className="p-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-md transition-colors cursor-pointer"
+                          title="Delete Staff"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5">
           {filteredStaff.map((staff) => (
             <div
               key={staff.id}
-              className="bg-white rounded-3xl border border-slate-200/80 p-5 shadow-xs hover:shadow-md hover:border-amber-200 transition-all flex flex-col justify-between group"
+              className="bg-white rounded-xl border border-slate-200 hover:border-indigo-300 transition-colors p-3 flex flex-col gap-2 shadow-2xs"
             >
-              <div>
-                {/* Top Badge & Actions */}
-                <div className="flex items-start justify-between gap-2 mb-3">
-                  <span className="px-2.5 py-0.5 rounded-lg text-[10px] font-extrabold uppercase tracking-wider bg-slate-100 text-slate-700 font-mono">
-                    {staff.id}
-                  </span>
-                  <div className="flex items-center gap-1">
-                    <button
-                      onClick={() => handleOpenEdit(staff)}
-                      className="p-1.5 text-slate-400 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-colors cursor-pointer"
-                      title="Edit Staff Member"
-                    >
-                      <Edit2 className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      onClick={() => handleDeleteStaff(staff.id, staff.name)}
-                      className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
-                      title="Delete Staff"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                </div>
-
-                {/* Profile Avatar & Info */}
-                <div className="flex items-center gap-3.5 mb-4">
-                  <img
-                    src={staff.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${staff.id}`}
-                    alt={staff.name}
-                    className="w-14 h-14 rounded-2xl object-cover border border-slate-100 shadow-xs bg-slate-50"
-                  />
-                  <div>
-                    <h4 className="text-sm font-black text-slate-900 tracking-tight leading-snug">
-                      {staff.name}
-                    </h4>
-                    <p className="text-xs font-bold text-amber-700 mt-0.5 flex items-center gap-1">
-                      <span>{staff.role}</span>
-                    </p>
-                    <span className="inline-block text-[10px] text-slate-400 font-medium">
-                      {staff.department}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Details Pills */}
-                <div className="space-y-1.5 text-xs text-slate-600 bg-slate-50/70 p-3 rounded-2xl border border-slate-100 font-medium">
-                  <div className="flex items-center gap-2">
-                    <Phone className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                    <span className="font-mono text-slate-800">{staff.phone}</span>
-                  </div>
-                  
-                  {staff.shift && (
-                    <div className="flex items-center gap-2">
-                      <Clock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                      <span className="text-[11px] truncate text-slate-600">{staff.shift}</span>
-                    </div>
-                  )}
-
-                  {staff.salary && (
-                    <div className="flex items-center gap-2">
-                      <DollarSign className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                      <span className="text-[11px] font-bold text-slate-700">{staff.salary}</span>
-                    </div>
-                  )}
-
-                  {staff.joiningDate && (
-                    <div className="flex items-center gap-2">
-                      <Calendar className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                      <span className="text-[11px] text-slate-500">Joined: {staff.joiningDate}</span>
-                    </div>
-                  )}
+              <div className="flex items-start gap-2.5 min-w-0">
+                <img
+                  src={staff.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${staff.id}`}
+                  alt={staff.name || 'Staff'}
+                  referrerPolicy="no-referrer"
+                  className="w-10 h-10 rounded-lg object-cover border border-slate-200 bg-slate-50 shrink-0"
+                />
+                <div className="min-w-0 flex-1">
+                  <h4 className="text-xs font-extrabold text-slate-900 leading-tight truncate">
+                    {staff.name || ''}
+                  </h4>
+                  <p className={cn("text-[11px] font-bold truncate mt-0.5", getRoleColorClass(staff.role))}>
+                    {staff.role || ''}
+                  </p>
+                  <p className="text-[10px] text-slate-500 truncate tabular-nums">
+                    {staff.id} · {staff.department || ''}
+                  </p>
                 </div>
               </div>
 
-              {/* Status Footer */}
-              <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
-                <span className={cn(
-                  "px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase",
-                  staff.status === 'Active'
-                    ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                    : staff.status === 'On Leave'
-                    ? "bg-amber-50 text-amber-700 border border-amber-200"
-                    : "bg-slate-100 text-slate-600"
-                )}>
-                  ● {staff.status}
-                </span>
+              <div className="border-t border-slate-100 pt-2 space-y-1 text-[11px] text-slate-600">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1 text-slate-500 shrink-0">
+                    <Phone className="w-3 h-3" /> Phone
+                  </span>
+                  <span className="font-mono tabular-nums font-semibold text-slate-800 truncate">{staff.phone || '-'}</span>
+                </div>
+                {staff.salary && (
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1 text-slate-500 shrink-0">
+                      <DollarSign className="w-3 h-3" /> Salary
+                    </span>
+                    <span className="font-bold tabular-nums text-emerald-700 truncate">{staff.salary}</span>
+                  </div>
+                )}
+                {staff.shift && (
+                  <div className="flex items-center gap-1.5 text-[10px] text-slate-500 truncate" title={staff.shift}>
+                    <Clock className="w-3 h-3 shrink-0" />
+                    <span className="truncate">{staff.shift}</span>
+                  </div>
+                )}
+              </div>
 
-                <span className="text-[11px] text-slate-400 font-mono">
-                  {staff.gender}
+              <div className="border-t border-slate-100 pt-2 flex items-center justify-between gap-2">
+                <span className={cn(
+                  "text-[10px] font-bold",
+                  staff.status === 'Active'
+                    ? "text-emerald-700"
+                    : staff.status === 'On Leave'
+                    ? "text-amber-700"
+                    : "text-slate-500"
+                )}>
+                  {staff.status} · {staff.gender}
                 </span>
+                <div className="flex items-center gap-1 print:hidden">
+                  <button
+                    type="button"
+                    onClick={() => handleOpenEdit(staff)}
+                    className="p-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-md transition-colors cursor-pointer"
+                    title="Edit Staff Member"
+                  >
+                    <Edit2 className="w-3 h-3" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteStaff(staff.id, staff.name)}
+                    className="p-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-md transition-colors cursor-pointer"
+                    title="Delete Staff"
+                  >
+                    <Trash2 className="w-3 h-3" />
+                  </button>
+                </div>
               </div>
             </div>
           ))}
@@ -818,28 +990,29 @@ export default function OtherStaff() {
 
       {/* Add / Edit Modal */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150">
-          <div className="bg-white rounded-3xl shadow-2xl border border-slate-200 w-full max-w-xl max-h-[92vh] flex flex-col overflow-hidden">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150 print:hidden">
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-xl max-h-[92vh] flex flex-col overflow-hidden">
             
             {/* Modal Header */}
-            <div className="px-6 py-5 border-b border-slate-100 flex items-center justify-between bg-gradient-to-r from-amber-50 to-orange-50">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-amber-500 text-white flex items-center justify-center shadow-sm">
-                  <Briefcase className="w-5 h-5" />
+            <div className="px-4 py-3 border-b border-indigo-800/30 flex items-center justify-between bg-gradient-to-r from-slate-900 via-indigo-950 to-violet-950 text-white">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-amber-500 to-orange-600 text-white flex items-center justify-center shadow-xs shrink-0">
+                  <Briefcase className="w-4 h-4" />
                 </div>
-                <div>
-                  <h3 className="text-base font-bold text-slate-900">
+                <div className="min-w-0">
+                  <h3 className="text-sm font-bold truncate">
                     {editingStaff ? 'Edit Staff Member' : 'Add Non-Teaching Staff'}
                   </h3>
-                  <p className="text-xs text-slate-500">
-                    Guard, Accountant, Clerk, Receptionist, Sweeper, Technician, etc.
+                  <p className="text-[11px] text-indigo-200/80 truncate">
+                    Guard, Accountant, Clerk, Receptionist, Technician, etc.
                   </p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={closeModal}
-                className="w-8 h-8 rounded-xl bg-white hover:bg-slate-100 text-slate-500 flex items-center justify-center transition-colors cursor-pointer"
+                className="p-1.5 rounded-lg bg-rose-500 hover:bg-rose-600 text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                aria-label="Close modal"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -898,9 +1071,9 @@ export default function OtherStaff() {
                         <button 
                           type="button" 
                           onClick={capturePhoto} 
-                          className="absolute bottom-2 left-1/2 -translate-x-1/2 bg-amber-600 hover:bg-amber-700 text-white px-3 py-1.5 rounded-full text-[11px] font-black shadow-lg z-20 transition-transform active:scale-95 flex items-center gap-1 cursor-pointer animate-pulse"
+                          className="absolute bottom-2 left-1/2 -translate-x-1/2 bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-white px-3 py-1 rounded-full text-[11px] font-bold shadow-lg z-20 transition-transform active:scale-95 flex items-center gap-1 cursor-pointer"
                         >
-                          <Camera className="w-3.5 h-3.5" /> SNAP
+                          <Camera className="w-3.5 h-3.5" /> Snap
                         </button>
                       </>
                     ) : (
@@ -908,6 +1081,7 @@ export default function OtherStaff() {
                         <img
                           src={formData.avatar || 'https://api.dicebear.com/7.x/avataaars/svg?seed=new'}
                           alt="Staff Preview"
+                          referrerPolicy="no-referrer"
                           className="w-full h-full object-cover"
                         />
                         {formData.avatar && (
@@ -926,31 +1100,28 @@ export default function OtherStaff() {
                         <button
                           type="button"
                           onClick={() => startCamera()}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white rounded-xl text-xs font-bold shadow-xs hover:shadow-sm transition-all cursor-pointer"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-white rounded-lg text-xs font-bold shadow-xs transition-all cursor-pointer"
                         >
                           <Camera className="w-3.5 h-3.5" />
-                          <span>Direct Camera Capture</span>
+                          <span>Camera Capture</span>
                         </button>
 
-                        <label className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl text-xs font-bold cursor-pointer shadow-xs transition-colors">
-                          <Upload className="w-3.5 h-3.5 text-slate-500" />
-                          <span>Upload File</span>
+                        <label className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-gradient-to-r from-sky-600 to-cyan-600 hover:from-sky-700 hover:to-cyan-700 text-white rounded-lg text-xs font-bold cursor-pointer shadow-xs transition-colors">
+                          <Upload className="w-3.5 h-3.5" />
+                          <span>Upload Photo</span>
                           <input type="file" accept="image/*" onChange={handleImageUpload} className="hidden" />
                         </label>
                       </div>
                     ) : (
-                      <div className="p-2.5 bg-amber-50 border border-amber-200/60 rounded-xl text-xs text-amber-800">
-                        <p className="font-bold flex items-center gap-1.5">
-                          <span className="w-2 h-2 rounded-full bg-amber-500 animate-ping inline-block" />
-                          Live Camera View Active
-                        </p>
+                      <div className="p-2 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-800">
+                        <p className="font-bold">Live Camera Active</p>
                         <p className="text-[11px] text-amber-700 mt-0.5">
-                          Position staff member in frame and click <strong>SNAP</strong> to capture photo.
+                          Position staff member in frame and click <strong>Snap</strong>.
                         </p>
                       </div>
                     )}
                     <p className="text-[11px] text-slate-400">
-                      Direct webcam capture or high-res passport photo for staff ID cards & registers.
+                      Webcam capture or passport photo for ID cards &amp; registers.
                     </p>
                   </div>
                 </div>
@@ -1122,15 +1293,15 @@ export default function OtherStaff() {
               <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
                 <button
                   type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-700 text-xs font-bold hover:bg-slate-50 transition-colors cursor-pointer"
+                  onClick={closeModal}
+                  className="px-4 py-2 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={isSaving}
-                  className="px-6 py-2.5 bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-700 hover:to-orange-700 text-white rounded-xl text-xs font-bold shadow-md shadow-orange-500/20 transition-all cursor-pointer disabled:opacity-50"
+                  className="px-5 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white rounded-lg text-xs font-bold shadow-sm transition-all cursor-pointer disabled:opacity-50"
                 >
                   {isSaving ? 'Saving...' : editingStaff ? 'Save Changes' : 'Add Staff Member'}
                 </button>

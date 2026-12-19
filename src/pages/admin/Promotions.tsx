@@ -83,145 +83,203 @@ export default function Promotions() {
   );
 
   return (
-    <div className="space-y-6 animate-fade-in print:bg-white print:m-0 print:p-0">
+    <div className="space-y-3 sm:space-y-4 animate-fade-in print:bg-white print:m-0 print:p-0">
       
-      {/* Header - Hide when printing */}
-      <div className="print:hidden flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-800 tracking-tight">Promotions & Transfers</h1>
-          <p className="text-slate-500 text-sm mt-1">Manage academic year promotions and generate Transfer Certificates.</p>
+      {/* Compact Header + Colorful Tab Switcher in One Row */}
+      <div className="print:hidden flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <div className="min-w-0">
+          <h1 className="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight truncate">
+            Promotions &amp; Transfers
+          </h1>
+          <p className="text-[11px] sm:text-xs text-slate-500">
+            Active students: <span className="font-semibold tabular-nums text-slate-700">{students.filter(s => s.status !== 'Transferred').length}</span>
+            <span aria-hidden="true" className="mx-1.5">·</span>
+            Transferred: <span className="font-semibold tabular-nums text-slate-700">{students.filter(s => s.status === 'Transferred').length}</span>
+          </p>
         </div>
-      </div>
 
-      {/* Tabs */}
-      <div className="print:hidden flex gap-4 p-1 bg-white border border-slate-200 rounded-xl w-fit shadow-sm">
-        <button
-          onClick={() => setActiveTab('promote')}
-          className={cn(
-            "flex items-center gap-2 px-6 py-2.5 rounded-lg text-sm font-bold transition-all",
-            activeTab === 'promote' ? "bg-indigo-50 text-indigo-700" : "text-slate-500 hover:text-slate-700"
-          )}
-        >
-          <GraduationCap className="w-4 h-4" />
-          Promote Students
-        </button>
-        <button
-          onClick={() => setActiveTab('tc')}
-          className={cn(
-            "flex items-center gap-2 px-6 py-2.5 rounded-lg text-sm font-bold transition-all",
-            activeTab === 'tc' ? "bg-amber-50 text-amber-700" : "text-slate-500 hover:text-slate-700"
-          )}
-        >
-          <ScrollText className="w-4 h-4" />
-          Transfer Certificate
-        </button>
+        <div className="grid grid-cols-2 sm:inline-flex items-center gap-1.5 bg-gradient-to-r from-slate-950 via-indigo-950 to-violet-950 p-1 rounded-xl border border-indigo-400/35 shadow-sm relative overflow-hidden shrink-0">
+          <div className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-cyan-400 via-indigo-400 to-amber-400" />
+          <button
+            type="button"
+            onClick={() => setActiveTab('promote')}
+            className={cn(
+              "min-h-[38px] sm:min-h-[36px] flex items-center justify-center gap-1.5 px-3 sm:px-4 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap border",
+              activeTab === 'promote'
+                ? "bg-gradient-to-r from-cyan-500 to-indigo-600 text-white border-white/30 shadow-md shadow-cyan-500/25"
+                : "bg-indigo-500/15 text-indigo-100 border-indigo-400/25 hover:bg-indigo-500/25"
+            )}
+          >
+            <GraduationCap className="w-3.5 h-3.5 shrink-0" />
+            <span>Promote Students</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('tc')}
+            className={cn(
+              "min-h-[38px] sm:min-h-[36px] flex items-center justify-center gap-1.5 px-3 sm:px-4 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap border",
+              activeTab === 'tc'
+                ? "bg-gradient-to-r from-amber-500 to-orange-600 text-white border-white/30 shadow-md shadow-amber-500/25"
+                : "bg-amber-500/15 text-amber-100 border-amber-400/25 hover:bg-amber-500/25"
+            )}
+          >
+            <ScrollText className="w-3.5 h-3.5 shrink-0" />
+            <span>Transfer Certificate</span>
+          </button>
+        </div>
       </div>
 
       {/* Promotion Panel */}
       {activeTab === 'promote' && (
-        <div className="print:hidden space-y-6">
-          <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
-             <div className="grid md:grid-cols-[1fr,auto,1fr] gap-6 items-end">
-               <div>
-                 <label className="block text-sm font-bold text-slate-700 mb-2">Current Class</label>
-                 <select 
-                   value={promoteSourceClass}
-                   onChange={handleSourceClassChange}
-                   className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
-                 >
-                   <option value="">Select Class</option>
-                   {uniqueClasses.map(c => <option key={c} value={c}>{c}</option>)}
-                 </select>
-               </div>
-               <div className="hidden md:flex justify-center items-center pb-3 text-slate-400">
-                 <ArrowRight className="w-6 h-6" />
-               </div>
-               <div>
-                  <label className="block text-sm font-bold text-slate-700 mb-2">Promote To Class</label>
-                  <select 
-                    value={promoteDestClass}
-                    onChange={(e) => setPromoteDestClass(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 appearance-none"
-                  >
-                    <option value="">Select Destination Class</option>
-                    {uniqueClasses.map(c => <option key={c} value={c}>{c}</option>)}
-                  </select>
-               </div>
-             </div>
+        <div className="print:hidden space-y-3">
+          {/* Compact Class Selection Bar */}
+          <div className="bg-white rounded-xl p-3 sm:p-4 border border-slate-200 shadow-xs">
+            <div className="grid grid-cols-1 md:grid-cols-[1fr_auto_1fr_auto] gap-2.5 sm:gap-3 items-end">
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">Current Class</label>
+                <select 
+                  value={promoteSourceClass}
+                  onChange={handleSourceClassChange}
+                  className="w-full min-h-[38px] bg-indigo-50/50 border border-indigo-200 rounded-lg px-3 py-1.5 text-xs sm:text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-400 cursor-pointer"
+                >
+                  <option value="">Select Class</option>
+                  {uniqueClasses.map(c => <option key={c} value={c}>{c}</option>)}
+                </select>
+              </div>
+              <div className="hidden md:flex justify-center items-center h-[38px] text-indigo-500">
+                <ArrowRight className="w-4 h-4" />
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">Promote To Class</label>
+                <select 
+                  value={promoteDestClass}
+                  onChange={(e) => setPromoteDestClass(e.target.value)}
+                  className="w-full min-h-[38px] bg-emerald-50/50 border border-emerald-200 rounded-lg px-3 py-1.5 text-xs sm:text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/25 focus:border-emerald-400 cursor-pointer"
+                >
+                  <option value="">Select Destination Class</option>
+                  {uniqueClasses.map(c => <option key={c} value={c}>{c}</option>)}
+                </select>
+              </div>
+              <button 
+                type="button"
+                onClick={handlePromoteSubmit}
+                disabled={!promoteDestClass || promoteStudents.length === 0}
+                className="min-h-[38px] px-4 py-1.5 bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 hover:from-emerald-700 hover:to-cyan-700 text-white text-xs sm:text-sm font-bold rounded-lg shadow-sm transition-all disabled:opacity-45 disabled:shadow-none disabled:cursor-not-allowed flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <span>Confirm Promotion</span>
+                <span className="tabular-nums">({promoteStudents.length})</span>
+                <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+              </button>
+            </div>
           </div>
 
-          {promoteSourceClass && (
-            <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-               <div className="px-6 py-4 border-b border-slate-100 flex flex-col sm:flex-row justify-between items-start sm:items-center bg-slate-50 gap-4">
-                 <h3 className="font-bold text-slate-800">Students in {promoteSourceClass}</h3>
-                 <div className="flex flex-col sm:flex-row items-center gap-4 w-full sm:w-auto">
-                   <div className="relative w-full sm:w-64">
-                     <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                     <input 
-                       type="text" 
-                       placeholder="Search inside class..." 
-                       value={promoteSearch}
-                       onChange={(e) => setPromoteSearch(e.target.value)}
-                       className="w-full pl-9 pr-4 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 bg-white"
-                     />
-                   </div>
-                   <span className="text-sm font-medium text-slate-500 whitespace-nowrap">Selected: {promoteStudents.length}</span>
-                 </div>
-               </div>
-               <div className="overflow-x-auto">
-                 <table className="w-full text-left text-sm">
-                   <thead>
-                     <tr className="bg-white border-b border-slate-100 text-slate-500">
-                       <th className="py-3 px-6 font-semibold w-16">
-                         <input 
-                           type="checkbox" 
-                           checked={promoteStudents.length > 0 && promoteStudents.length === filteredPromoteStudents.length}
-                           onChange={(e) => {
-                             if(e.target.checked) {
-                               setPromoteStudents(filteredPromoteStudents.map(s => s.id));
-                             } else {
-                               setPromoteStudents([]);
-                             }
-                           }}
-                           className="rounded text-indigo-600 focus:ring-indigo-500/20 w-4 h-4 cursor-pointer"
-                         />
-                       </th>
-                       <th className="py-3 px-6 font-semibold">Admission No</th>
-                       <th className="py-3 px-6 font-semibold">Roll No</th>
-                       <th className="py-3 px-6 font-semibold">Student Name</th>
-                       <th className="py-3 px-6 font-semibold">Parent Name</th>
-                     </tr>
-                   </thead>
-                   <tbody className="divide-y divide-slate-50">
-                      {filteredPromoteStudents.map(s => (
-                        <tr key={s.id} className="hover:bg-slate-50 transition-colors">
-                          <td className="py-3 px-6 w-16">
-                             <input 
-                               type="checkbox" 
-                               checked={promoteStudents.includes(s.id)}
-                               onChange={() => toggleStudentPromotion(s.id)}
-                               className="rounded text-indigo-600 focus:ring-indigo-500/20 w-4 h-4 cursor-pointer"
-                             />
-                          </td>
-                          <td className="py-3 px-6 font-medium text-slate-600">{s.id}</td>
-                          <td className="py-3 px-6 font-medium text-slate-600">{s.roll || '-'}</td>
-                          <td className="py-3 px-6 font-bold text-slate-800">{s.name}</td>
-                          <td className="py-3 px-6 text-slate-500">{s.parentName}</td>
-                        </tr>
-                      ))}
-                   </tbody>
-                 </table>
-               </div>
-               
-               <div className="p-6 bg-slate-50 border-t border-slate-100 flex justify-end">
-                 <button 
-                   onClick={handlePromoteSubmit}
-                   disabled={!promoteDestClass || promoteStudents.length === 0}
-                   className="px-6 py-2.5 bg-indigo-600 text-white font-bold rounded-xl shadow-lg shadow-indigo-600/30 hover:bg-indigo-700 transition-all disabled:opacity-50 disabled:shadow-none disabled:cursor-not-allowed flex items-center gap-2"
-                 >
-                   Confirm Promotion <ArrowRight className="w-4 h-4" />
-                 </button>
-               </div>
+          {!promoteSourceClass ? (
+            <div className="bg-white rounded-xl border border-dashed border-slate-300 px-4 py-8 text-center">
+              <GraduationCap className="w-8 h-8 text-indigo-400 mx-auto mb-2" />
+              <p className="text-sm font-bold text-slate-700">Select a source class to view students</p>
+              <p className="text-xs text-slate-500 mt-0.5">Choose Current Class and Promote To Class above to start bulk promotion.</p>
+            </div>
+          ) : (
+            <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
+              <div className="px-3 py-2.5 sm:px-4 border-b border-slate-200 flex flex-col sm:flex-row justify-between items-stretch sm:items-center bg-slate-50/80 gap-2">
+                <div className="flex items-center gap-2 min-w-0 text-xs sm:text-sm">
+                  <h3 className="font-bold text-slate-800 truncate">{promoteSourceClass}</h3>
+                  <span aria-hidden="true" className="text-slate-300">·</span>
+                  <span className="text-xs font-medium text-slate-500 tabular-nums whitespace-nowrap">
+                    Selected {promoteStudents.length} / {filteredPromoteStudents.length}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 w-full sm:w-auto">
+                  <div className="relative flex-1 sm:w-56">
+                    <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                    <input 
+                      type="text" 
+                      placeholder="Search inside class..." 
+                      value={promoteSearch}
+                      onChange={(e) => setPromoteSearch(e.target.value)}
+                      className="w-full min-h-[34px] pl-8 pr-3 py-1 border border-slate-200 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-400 bg-white"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (promoteStudents.length === filteredPromoteStudents.length && filteredPromoteStudents.length > 0) {
+                        setPromoteStudents([]);
+                      } else {
+                        setPromoteStudents(filteredPromoteStudents.map(s => s.id));
+                      }
+                    }}
+                    className="min-h-[34px] px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    {promoteStudents.length === filteredPromoteStudents.length && filteredPromoteStudents.length > 0 ? 'Clear All' : 'Select All'}
+                  </button>
+                </div>
+              </div>
+
+              <div className="overflow-x-auto p-1">
+                <table className="w-full text-left text-xs border-collapse border border-slate-300 [&_th]:border [&_th]:border-indigo-300/50 [&_td]:border [&_td]:border-slate-300">
+                  <thead className="bg-gradient-to-r from-indigo-700 via-violet-700 to-cyan-700 text-white">
+                    <tr>
+                      <th className="py-2.5 px-3 font-bold w-10 text-center">
+                        <input 
+                          type="checkbox" 
+                          checked={filteredPromoteStudents.length > 0 && promoteStudents.length === filteredPromoteStudents.length}
+                          onChange={(e) => {
+                            if (e.target.checked) {
+                              setPromoteStudents(filteredPromoteStudents.map(s => s.id));
+                            } else {
+                              setPromoteStudents([]);
+                            }
+                          }}
+                          className="rounded text-indigo-600 focus:ring-indigo-500/20 w-3.5 h-3.5 cursor-pointer"
+                          aria-label="Select all students"
+                        />
+                      </th>
+                      <th className="py-2.5 px-3 font-bold whitespace-nowrap">Admission No</th>
+                      <th className="py-2.5 px-3 font-bold whitespace-nowrap">Roll No</th>
+                      <th className="py-2.5 px-3 font-bold whitespace-nowrap">Student Name</th>
+                      <th className="py-2.5 px-3 font-bold whitespace-nowrap">Parent Name</th>
+                    </tr>
+                  </thead>
+                  <tbody className="bg-white">
+                    {filteredPromoteStudents.length === 0 ? (
+                      <tr>
+                        <td colSpan={5} className="py-8 px-4 text-center text-slate-500 font-medium">
+                          No active students found in {promoteSourceClass}.
+                        </td>
+                      </tr>
+                    ) : (
+                      filteredPromoteStudents.map(s => {
+                        const isChecked = promoteStudents.includes(s.id);
+                        return (
+                          <tr
+                            key={s.id}
+                            onClick={() => toggleStudentPromotion(s.id)}
+                            className={cn(
+                              "transition-colors cursor-pointer",
+                              isChecked ? "bg-indigo-50/70 hover:bg-indigo-50" : "odd:bg-white even:bg-slate-50/60 hover:bg-cyan-50/40"
+                            )}
+                          >
+                            <td className="py-2 px-3 text-center" onClick={(e) => e.stopPropagation()}>
+                              <input 
+                                type="checkbox" 
+                                checked={isChecked}
+                                onChange={() => toggleStudentPromotion(s.id)}
+                                className="rounded text-indigo-600 focus:ring-indigo-500/20 w-3.5 h-3.5 cursor-pointer"
+                                aria-label={`Select ${s.name || s.id}`}
+                              />
+                            </td>
+                            <td className="py-2 px-3 font-mono tabular-nums font-medium text-slate-700 whitespace-nowrap">{s.id}</td>
+                            <td className="py-2 px-3 font-mono tabular-nums font-semibold text-slate-700 whitespace-nowrap">{s.roll || '-'}</td>
+                            <td className="py-2 px-3 font-bold text-slate-900 whitespace-nowrap">{s.name || ''}</td>
+                            <td className="py-2 px-3 text-slate-600 whitespace-nowrap">{s.parentName || '-'}</td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
             </div>
           )}
         </div>
@@ -229,72 +287,97 @@ export default function Promotions() {
 
       {/* TC Panel */}
       {activeTab === 'tc' && (
-        <div className="print:hidden space-y-6">
-           <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm flex flex-col md:flex-row gap-4 justify-between items-center">
-             <div className="flex flex-col sm:flex-row gap-3 w-full md:w-auto">
-               <div className="w-full sm:w-80 relative">
-                  <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                  <input 
-                    type="text" 
-                    placeholder="Search student by name or adm no..." 
-                    value={tcSearch}
-                    onChange={(e) => setTcSearch(e.target.value)}
-                    className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 transition-all"
-                  />
-               </div>
-               <select
-                 value={tcClassFilter}
-                 onChange={(e) => setTcClassFilter(e.target.value)}
-                 className="bg-slate-50 border border-slate-200 text-slate-700 text-sm rounded-xl px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 min-w-[140px]"
-               >
-                 <option value="">Select Class</option>
-                 {uniqueClasses.map(c => <option key={c} value={c}>{c}</option>)}
-               </select>
-             </div>
-             <div className="text-sm text-slate-500 px-2 sm:px-0">
-               * Only active students can be issued a TC.
-             </div>
-           </div>
+        <div className="print:hidden space-y-3">
+          <div className="bg-white rounded-xl p-3 border border-slate-200 shadow-xs flex flex-col sm:flex-row gap-2.5 justify-between sm:items-center">
+            <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto flex-1">
+              <div className="w-full sm:max-w-xs relative">
+                <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                <input 
+                  type="text" 
+                  placeholder="Search student by name or adm no..." 
+                  value={tcSearch}
+                  onChange={(e) => setTcSearch(e.target.value)}
+                  className="w-full min-h-[36px] pl-8.5 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-400 transition-all"
+                />
+              </div>
+              <select
+                value={tcClassFilter}
+                onChange={(e) => setTcClassFilter(e.target.value)}
+                className="min-h-[36px] bg-amber-50/50 border border-amber-200 text-slate-800 text-xs font-semibold rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-400 min-w-[140px] cursor-pointer"
+              >
+                <option value="">All Classes</option>
+                {uniqueClasses.map(c => <option key={c} value={c}>{c}</option>)}
+              </select>
+              {(tcSearch || tcClassFilter) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTcSearch('');
+                    setTcClassFilter('');
+                  }}
+                  className="min-h-[36px] px-3 py-1.5 rounded-lg bg-rose-500 hover:bg-rose-600 text-white text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  Clear Filter
+                </button>
+              )}
+            </div>
+            <div className="text-[11px] font-medium text-slate-500 whitespace-nowrap tabular-nums">
+              Active students only · {filteredStudentsForTc.length} shown
+            </div>
+          </div>
 
-           <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-             {filteredStudentsForTc.map(student => (
-               <div key={student.id} className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm hover:shadow-md hover:border-amber-200 transition-all flex flex-col group">
-                 <div className="flex items-start justify-between mb-4">
-                   <div className="w-12 h-12 rounded-xl bg-slate-100 overflow-hidden flex items-center justify-center border border-slate-200 shrink-0">
-                     {student.avatar ? (
-                       <img src={student.avatar} alt={student.name} className="w-full h-full object-cover" />
-                     ) : (
-                       <span className="text-lg font-bold text-slate-500">{student.name.charAt(0)}</span>
-                     )}
-                   </div>
-                   <span className="text-xs font-bold px-2.5 py-1 bg-amber-50 text-amber-700 rounded-lg">
-                     {student.class}
-                   </span>
-                 </div>
-                 
-                 <div className="mb-6 flex-1">
-                   <h3 className="font-bold text-slate-800 text-lg leading-tight mb-1 group-hover:text-amber-600 transition-colors">{student.name}</h3>
-                   <div className="text-sm text-slate-500 font-medium">Adm No: {student.id}</div>
-                 </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5 sm:gap-3">
+            {filteredStudentsForTc.map(student => (
+              <div
+                key={student.id}
+                className="bg-white p-3 rounded-xl border border-slate-200 hover:border-amber-300 transition-colors flex flex-col gap-2.5"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-9 h-9 rounded-lg bg-amber-50 overflow-hidden flex items-center justify-center border border-amber-200 shrink-0">
+                    {student.avatar ? (
+                      <img
+                        src={student.avatar}
+                        alt={student.name || 'Student'}
+                        referrerPolicy="no-referrer"
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <span className="text-sm font-bold text-amber-700">
+                        {(student.name || '?').charAt(0)}
+                      </span>
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <h3 className="font-bold text-slate-900 text-xs sm:text-sm leading-tight truncate">
+                      {student.name || ''}
+                    </h3>
+                    <div className="text-[11px] text-slate-500 tabular-nums truncate mt-0.5">
+                      <span>{student.class}</span>
+                      <span aria-hidden="true" className="mx-1">·</span>
+                      <span>Adm {student.id}</span>
+                    </div>
+                  </div>
+                </div>
 
-                 <button 
-                   onClick={() => handleIssueTc(student)}
-                   className="w-full py-2.5 flex items-center justify-center gap-2 bg-slate-50 border border-slate-200 text-slate-700 font-bold rounded-xl hover:bg-amber-500 hover:text-white hover:border-amber-500 transition-colors shadow-sm"
-                 >
-                   <ScrollText className="w-4 h-4" />
-                   Generate TC
-                 </button>
-               </div>
-             ))}
-           </div>
-           
-           {filteredStudentsForTc.length === 0 && (
-             <div className="py-20 text-center bg-white rounded-2xl border border-slate-200 border-dashed">
-                <UserMinus className="w-10 h-10 text-slate-300 mx-auto mb-3" />
-                <h3 className="text-lg font-bold text-slate-700">No active students found</h3>
-                <p className="text-slate-500 text-sm mt-1">Try to refine your search</p>
-             </div>
-           )}
+                <button 
+                  type="button"
+                  onClick={() => handleIssueTc(student)}
+                  className="w-full min-h-[34px] py-1.5 px-3 flex items-center justify-center gap-1.5 bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-white text-xs font-bold rounded-lg transition-all shadow-2xs cursor-pointer"
+                >
+                  <ScrollText className="w-3.5 h-3.5 shrink-0" />
+                  <span>Generate TC</span>
+                </button>
+              </div>
+            ))}
+          </div>
+          
+          {filteredStudentsForTc.length === 0 && (
+            <div className="py-12 text-center bg-white rounded-xl border border-slate-200 border-dashed">
+              <UserMinus className="w-8 h-8 text-slate-300 mx-auto mb-2" />
+              <h3 className="text-sm font-bold text-slate-700">No active students found</h3>
+              <p className="text-slate-500 text-xs mt-0.5">Try refining your search or class filter</p>
+            </div>
+          )}
         </div>
       )}
 
@@ -303,12 +386,14 @@ export default function Promotions() {
       {/* Promotion Success Modal */}
       {isPromoteModalOpen && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm animate-in fade-in duration-200 print:hidden">
-           <div className="bg-white p-8 rounded-3xl w-full max-w-sm flex flex-col items-center text-center shadow-xl">
-             <div className="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mb-4 animate-bounce">
-               <CheckCircle className="w-8 h-8" />
+           <div className="bg-white p-6 rounded-2xl w-full max-w-xs flex flex-col items-center text-center shadow-xl border border-emerald-100">
+             <div className="w-12 h-12 bg-gradient-to-br from-emerald-500 to-teal-600 text-white rounded-xl flex items-center justify-center mb-3 shadow-sm">
+               <CheckCircle className="w-6 h-6" />
              </div>
-             <h2 className="text-xl font-bold text-slate-800 mb-2">Promoted Successfully!</h2>
-             <p className="text-slate-500 font-medium">{promoteStudents.length} student(s) have been promoted to {promoteDestClass}.</p>
+             <h2 className="text-base font-bold text-slate-900 mb-1">Promoted Successfully!</h2>
+             <p className="text-xs text-slate-600 font-medium tabular-nums">
+               {promoteStudents.length} student(s) moved to {promoteDestClass}.
+             </p>
            </div>
         </div>
       )}
@@ -318,48 +403,55 @@ export default function Promotions() {
         <div className="fixed inset-0 z-[100] flex flex-col md:flex-row bg-slate-50 overflow-hidden print:bg-white">
           
           {/* Controls Sidebar - Hidden in Print */}
-          <div className="w-full md:w-80 bg-white border-r border-slate-200 flex flex-col shadow-xl z-10 print:hidden">
-             <div className="p-6 border-b border-slate-100 flex items-center justify-between">
-               <h3 className="font-bold text-xl text-slate-800 flex items-center gap-2">
-                 <ScrollText className="w-5 h-5 text-amber-500" /> TC Generator
+          <div className="w-full md:w-72 bg-white border-r border-slate-200 flex flex-col shadow-xl z-10 print:hidden">
+             <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
+               <h3 className="font-bold text-sm text-slate-900 flex items-center gap-2">
+                 <ScrollText className="w-4 h-4 text-amber-500" /> TC Generator
                </h3>
-               <button onClick={() => setIsTcModalOpen(false)} className="p-2 text-slate-400 hover:text-rose-500 bg-slate-50 rounded-full hover:bg-rose-50 transition-colors">
-                 <X className="w-5 h-5" />
+               <button
+                 type="button"
+                 onClick={() => setIsTcModalOpen(false)}
+                 className="p-1.5 text-white bg-rose-500 hover:bg-rose-600 rounded-lg transition-colors cursor-pointer"
+                 aria-label="Close TC preview"
+               >
+                 <X className="w-4 h-4" />
                </button>
              </div>
              
-             <div className="p-6 flex-1 overflow-y-auto space-y-6">
+             <div className="p-4 flex-1 overflow-y-auto space-y-3">
                 <div>
-                  <h4 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-3">Student Details</h4>
-                  <div className="bg-slate-50 p-4 rounded-xl border border-slate-100 space-y-2 text-sm">
-                    <p><span className="text-slate-500">Name:</span> <span className="font-bold text-slate-800 ml-1">{selectedTcStudent.name}</span></p>
-                    <p><span className="text-slate-500">Admission No:</span> <span className="font-bold text-slate-800 ml-1">{selectedTcStudent.id}</span></p>
+                  <h4 className="text-[11px] font-bold text-slate-500 mb-1.5">Student Details</h4>
+                  <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-1.5 text-xs">
+                    <p><span className="text-slate-500">Name:</span> <span className="font-bold text-slate-800 ml-1">{selectedTcStudent.name || ''}</span></p>
+                    <p><span className="text-slate-500">Admission No:</span> <span className="font-mono tabular-nums font-bold text-slate-800 ml-1">{selectedTcStudent.id}</span></p>
                     <p><span className="text-slate-500">Class:</span> <span className="font-bold text-slate-800 ml-1">{selectedTcStudent.class}</span></p>
                   </div>
                 </div>
 
-                <div className="bg-amber-50 p-4 rounded-xl border border-amber-100">
-                  <h4 className="font-bold text-amber-700 text-sm mb-1">Confirm Transfer</h4>
-                  <p className="text-xs text-amber-600 mb-3">Make sure the student's dues are clear. Once generated, you can mark the student as transferred.</p>
+                <div className="bg-amber-50 p-3 rounded-xl border border-amber-200">
+                  <h4 className="font-bold text-amber-800 text-xs mb-1">Confirm Transfer</h4>
+                  <p className="text-[11px] text-amber-700 mb-2.5 leading-snug">Make sure the student&apos;s dues are clear before marking as transferred.</p>
                   <button 
+                    type="button"
                     onClick={handleConfirmTc}
-                    className="w-full py-2 bg-amber-500 text-white font-bold rounded-lg text-sm shadow-md shadow-amber-500/20 hover:bg-amber-600 transition-colors"
+                    className="w-full min-h-[36px] py-1.5 bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-white font-bold rounded-lg text-xs shadow-sm transition-all cursor-pointer"
                   >
                     Mark as Transferred
                   </button>
                 </div>
              </div>
 
-             <div className="p-6 border-t border-slate-100 bg-white">
+             <div className="p-4 border-t border-slate-100 bg-white">
                 <button 
+                  type="button"
                   onClick={() => window.print()}
-                  className="w-full flex items-center justify-center gap-2 bg-slate-900 text-white py-3 rounded-xl font-bold shadow-lg hover:bg-slate-800 transition-colors mb-3"
+                  className="w-full min-h-[38px] flex items-center justify-center gap-2 bg-gradient-to-r from-indigo-600 via-violet-600 to-cyan-600 hover:from-indigo-700 hover:to-cyan-700 text-white py-2 rounded-lg text-xs font-bold shadow-sm transition-all mb-2 cursor-pointer"
                 >
-                  <Printer className="w-5 h-5" />
-                  Print A4 Certificate
+                  <Printer className="w-4 h-4" />
+                  <span>Print A4 Certificate</span>
                 </button>
-                <div className="text-center text-xs text-slate-500 font-medium">
-                  Tip: You can update the school logo and details from <span className="font-bold">Website Settings</span>.
+                <div className="text-center text-[11px] text-slate-500 font-medium">
+                  Update school logo &amp; details in <span className="font-bold text-slate-700">Website Settings</span>.
                 </div>
              </div>
           </div>
