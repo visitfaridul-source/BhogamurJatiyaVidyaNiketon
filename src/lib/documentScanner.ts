@@ -11,6 +11,7 @@ export interface QuadDetectionResult {
   detected: boolean;
   quad: DocumentQuad;
   confidence: number;
+  sharpness: number; // normalized [0..1]
 }
 
 export const DEFAULT_DOCUMENT_QUAD: DocumentQuad = [
@@ -138,7 +139,7 @@ export function detectDocumentQuad(
 ): QuadDetectionResult {
   const { width: srcW, height: srcH } = getSourceDimensions(source);
   if (!srcW || !srcH) {
-    return { detected: false, quad: DEFAULT_DOCUMENT_QUAD, confidence: 0 };
+    return { detected: false, quad: DEFAULT_DOCUMENT_QUAD, confidence: 0, sharpness: 0 };
   }
 
   const W = 180;
@@ -151,7 +152,7 @@ export function detectDocumentQuad(
   workCanvas.height = H;
   const ctx = workCanvas.getContext('2d', { willReadFrequently: true });
   if (!ctx) {
-    return { detected: false, quad: DEFAULT_DOCUMENT_QUAD, confidence: 0 };
+    return { detected: false, quad: DEFAULT_DOCUMENT_QUAD, confidence: 0, sharpness: 0 };
   }
 
   ctx.save();
@@ -333,13 +334,54 @@ export function detectDocumentQuad(
   const leftLines = extractPeaks(vAcc, vAngles, false, true);
   const rightLines = extractPeaks(vAcc, vAngles, false, false);
 
+  const measureSharpness = (quadForBox?: DocumentQuad): number => {
+    let minX = Math.round(W * 0.18);
+    let maxX = Math.round(W * 0.82);
+    let minY = Math.round(H * 0.18);
+    let maxY = Math.round(H * 0.82);
+
+    if (quadForBox) {
+      const xs = quadForBox.map((p) => p.x * W);
+      const ys = quadForBox.map((p) => p.y * H);
+      minX = clamp(Math.floor(Math.min(...xs)) - 2, 2, W - 4);
+      maxX = clamp(Math.ceil(Math.max(...xs)) + 2, minX + 4, W - 3);
+      minY = clamp(Math.floor(Math.min(...ys)) - 2, 2, H - 4);
+      maxY = clamp(Math.ceil(Math.max(...ys)) + 2, minY + 4, H - 3);
+    }
+
+    let lapSum = 0;
+    let crispHits = 0;
+    let count = 0;
+    for (let y = minY; y <= maxY; y += 2) {
+      const row = y * W;
+      for (let x = minX; x <= maxX; x += 2) {
+        const idx = row + x;
+        const lap = Math.abs(
+          4 * luma[idx] - luma[idx - 1] - luma[idx + 1] - luma[idx - W] - luma[idx + W]
+        );
+        lapSum += Math.min(lap, 95);
+        if (lap >= 14) crispHits++;
+        count++;
+      }
+    }
+    if (count < 20) return 0;
+    const meanLap = lapSum / count;
+    const crispRatio = crispHits / count;
+    return clamp((meanLap / 20) * 0.55 + (crispRatio / 0.28) * 0.45, 0, 1);
+  };
+
   if (
     topLines.length === 0 ||
     bottomLines.length === 0 ||
     leftLines.length === 0 ||
     rightLines.length === 0
   ) {
-    return { detected: false, quad: DEFAULT_DOCUMENT_QUAD, confidence: 0 };
+    return {
+      detected: false,
+      quad: DEFAULT_DOCUMENT_QUAD,
+      confidence: 0,
+      sharpness: measureSharpness(),
+    };
   }
 
   const sampleEdgeStrengthAndContrast = (p1: Point2D, p2: Point2D, center: Point2D): number => {
@@ -459,11 +501,12 @@ export function detectDocumentQuad(
   }
 
   const confidence = clamp(bestScore, 0, 1);
-  if (!bestQuad || confidence < 0.44) {
+  if (!bestQuad || confidence < 0.46) {
     return {
       detected: false,
       quad: DEFAULT_DOCUMENT_QUAD,
       confidence,
+      sharpness: measureSharpness(),
     };
   }
 
@@ -471,6 +514,7 @@ export function detectDocumentQuad(
     detected: true,
     quad: bestQuad,
     confidence,
+    sharpness: measureSharpness(bestQuad),
   };
 }
 

@@ -1,9 +1,12 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
+  ArrowLeft,
   Camera,
   Check,
   Crop,
+  Flashlight,
+  FlashlightOff,
   RefreshCcw,
   RotateCw,
   ScanLine,
@@ -64,6 +67,13 @@ function quadCutoutPath(q: DocumentQuad): string {
   return `${outer} ${inner}`;
 }
 
+const FOCUS_SETTLE_MS = 1250;
+const ANALYSIS_INTERVAL_MS = 125;
+const REQUIRED_STABLE_FRAMES = 11;
+const MIN_SHARPNESS = 0.25;
+const MIN_CONFIDENCE = 0.5;
+const MAX_CORNER_DRIFT = 0.022;
+
 export default function SmartDocumentScanner({
   title,
   onCapture,
@@ -72,14 +82,17 @@ export default function SmartDocumentScanner({
   const [step, setStep] = useState<'camera' | 'review' | 'adjust'>('camera');
   const [facingMode, setFacingMode] = useState<'environment' | 'user'>('environment');
   const [autoCapture, setAutoCapture] = useState(true);
+  const [flashOn, setFlashOn] = useState(false);
+  const [torchSupported, setTorchSupported] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
 
-  // Live detection state
+  // Live detection & focus state
   const [videoAspect, setVideoAspect] = useState<number>(4 / 3);
   const [liveDetected, setLiveDetected] = useState(false);
   const [liveQuad, setLiveQuad] = useState<DocumentQuad>(DEFAULT_DOCUMENT_QUAD);
   const [lockProgress, setLockProgress] = useState(0);
+  const [focusMessage, setFocusMessage] = useState('Focusing camera...');
 
   // Review & crop adjustment state
   const [editableQuad, setEditableQuad] = useState<DocumentQuad>(DEFAULT_DOCUMENT_QUAD);
@@ -104,6 +117,7 @@ export default function SmartDocumentScanner({
   const autoCapturedLockRef = useRef(false);
   const autoCaptureEnabledRef = useRef(autoCapture);
   const facingModeRef = useRef(facingMode);
+  const cameraStartedAtRef = useRef<number>(0);
 
   useEffect(() => {
     autoCaptureEnabledRef.current = autoCapture;
@@ -115,7 +129,19 @@ export default function SmartDocumentScanner({
 
   const stopCameraStream = useCallback(() => {
     if (streamRef.current) {
-      streamRef.current.getTracks().forEach((track) => track.stop());
+      streamRef.current.getTracks().forEach((track) => {
+        try {
+          const caps = track.getCapabilities?.() as Record<string, unknown> | undefined;
+          if (caps && caps.torch) {
+            track
+              .applyConstraints({ advanced: [{ torch: false }] } as unknown as MediaTrackConstraints)
+              .catch(() => {});
+          }
+        } catch {
+          // Ignore unsupported capability inspection on stop
+        }
+        track.stop();
+      });
       streamRef.current = null;
     }
     if (videoRef.current) {
@@ -126,6 +152,9 @@ export default function SmartDocumentScanner({
   const startCameraStream = useCallback(
     async (mode: 'environment' | 'user') => {
       setCameraError(null);
+      setFlashOn(false);
+      setTorchSupported(false);
+      setFocusMessage('Focusing camera...');
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
         setCameraError('Camera is unavailable in this browser. Upload an image to scan it.');
         return;
@@ -141,6 +170,28 @@ export default function SmartDocumentScanner({
           audio: false,
         });
         streamRef.current = stream;
+        cameraStartedAtRef.current = performance.now();
+
+        const videoTrack = stream.getVideoTracks()[0];
+        if (videoTrack) {
+          try {
+            const caps = (videoTrack.getCapabilities?.() || {}) as Record<string, unknown>;
+            const hasTorch = Boolean(caps.torch) && mode === 'environment';
+            setTorchSupported(hasTorch);
+
+            const focusModes = caps.focusMode;
+            if (Array.isArray(focusModes) && focusModes.includes('continuous')) {
+              videoTrack
+                .applyConstraints({
+                  advanced: [{ focusMode: 'continuous' }],
+                } as unknown as MediaTrackConstraints)
+                .catch(() => {});
+            }
+          } catch {
+            setTorchSupported(false);
+          }
+        }
+
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
         }
@@ -151,6 +202,26 @@ export default function SmartDocumentScanner({
     },
     [stopCameraStream]
   );
+
+  const handleToggleFlash = async () => {
+    const nextFlash = !flashOn;
+    const videoTrack = streamRef.current?.getVideoTracks?.()[0];
+
+    if (videoTrack && torchSupported) {
+      try {
+        await videoTrack.applyConstraints({
+          advanced: [{ torch: nextFlash }],
+        } as unknown as MediaTrackConstraints);
+        setFlashOn(nextFlash);
+        return;
+      } catch {
+        setTorchSupported(false);
+      }
+    }
+
+    // Fallback: toggle clean bright screen fill-light when hardware LED torch is unavailable
+    setFlashOn(nextFlash);
+  };
 
   const renderWarpedWithMode = useCallback(
     (warpedCanvas: HTMLCanvasElement, mode: EnhancementMode) => {
@@ -239,47 +310,85 @@ export default function SmartDocumentScanner({
         video.readyState >= 2 &&
         video.videoWidth > 0 &&
         video.videoHeight > 0 &&
-        now - lastAnalyzeTime >= 115 &&
+        now - lastAnalyzeTime >= ANALYSIS_INTERVAL_MS &&
         !autoCapturedLockRef.current
       ) {
         lastAnalyzeTime = now;
         const aspect = video.videoWidth / video.videoHeight;
         setVideoAspect((prev) => (Math.abs(prev - aspect) > 0.02 ? aspect : prev));
 
+        const elapsedSinceStart =
+          cameraStartedAtRef.current > 0 ? now - cameraStartedAtRef.current : FOCUS_SETTLE_MS;
+        const isWarmingUp = elapsedSinceStart < FOCUS_SETTLE_MS;
+
         const result = detectDocumentQuad(video, facingModeRef.current === 'user');
         if (result.detected) {
           const prevQuad = smoothedQuadRef.current;
           const nextQuad: DocumentQuad = [
-            { x: lerp(prevQuad[0].x, result.quad[0].x, 0.4), y: lerp(prevQuad[0].y, result.quad[0].y, 0.4) },
-            { x: lerp(prevQuad[1].x, result.quad[1].x, 0.4), y: lerp(prevQuad[1].y, result.quad[1].y, 0.4) },
-            { x: lerp(prevQuad[2].x, result.quad[2].x, 0.4), y: lerp(prevQuad[2].y, result.quad[2].y, 0.4) },
-            { x: lerp(prevQuad[3].x, result.quad[3].x, 0.4), y: lerp(prevQuad[3].y, result.quad[3].y, 0.4) },
+            { x: lerp(prevQuad[0].x, result.quad[0].x, 0.36), y: lerp(prevQuad[0].y, result.quad[0].y, 0.36) },
+            { x: lerp(prevQuad[1].x, result.quad[1].x, 0.36), y: lerp(prevQuad[1].y, result.quad[1].y, 0.36) },
+            { x: lerp(prevQuad[2].x, result.quad[2].x, 0.36), y: lerp(prevQuad[2].y, result.quad[2].y, 0.36) },
+            { x: lerp(prevQuad[3].x, result.quad[3].x, 0.36), y: lerp(prevQuad[3].y, result.quad[3].y, 0.36) },
           ];
           const delta = quadMaxDelta(prevQuad, nextQuad);
           smoothedQuadRef.current = nextQuad;
           setLiveQuad(nextQuad);
           setLiveDetected(true);
 
-          if (delta < 0.036) {
-            stableFramesRef.current = Math.min(7, stableFramesRef.current + 1);
+          const isSharpEnough = result.sharpness >= MIN_SHARPNESS;
+          const isConfidentEnough = result.confidence >= MIN_CONFIDENCE;
+          const isSteady = delta < MAX_CORNER_DRIFT;
+
+          if (isWarmingUp) {
+            stableFramesRef.current = 0;
+            setLockProgress(0);
+            setFocusMessage('Focusing camera — hold steady...');
+          } else if (!isSharpEnough) {
+            stableFramesRef.current = Math.max(0, stableFramesRef.current - 1);
+            setLockProgress(Math.round((stableFramesRef.current / REQUIRED_STABLE_FRAMES) * 100));
+            setFocusMessage('Sharpening image — hold still...');
+          } else if (isSteady && isConfidentEnough) {
+            stableFramesRef.current = Math.min(
+              REQUIRED_STABLE_FRAMES,
+              stableFramesRef.current + 1
+            );
+            const progress = Math.round(
+              (stableFramesRef.current / REQUIRED_STABLE_FRAMES) * 100
+            );
+            setLockProgress(progress);
+            setFocusMessage(
+              autoCaptureEnabledRef.current
+                ? progress >= 95
+                  ? 'Clear & steady — capturing...'
+                  : `Seeing clearly — hold steady (${progress}%)`
+                : 'Document clear & ready — tap Capture'
+            );
+
+            if (
+              autoCaptureEnabledRef.current &&
+              stableFramesRef.current >= REQUIRED_STABLE_FRAMES
+            ) {
+              autoCapturedLockRef.current = true;
+              captureFromVideo(nextQuad);
+              return;
+            }
           } else {
             stableFramesRef.current = Math.max(1, stableFramesRef.current - 1);
-          }
-
-          const progress = Math.round((stableFramesRef.current / 7) * 100);
-          setLockProgress(progress);
-
-          if (autoCaptureEnabledRef.current && stableFramesRef.current >= 7) {
-            autoCapturedLockRef.current = true;
-            captureFromVideo(nextQuad);
-            return;
+            const progress = Math.round(
+              (stableFramesRef.current / REQUIRED_STABLE_FRAMES) * 100
+            );
+            setLockProgress(progress);
+            setFocusMessage('Keep camera steady inside frame');
           }
         } else {
           stableFramesRef.current = Math.max(0, stableFramesRef.current - 2);
-          setLockProgress(Math.round((stableFramesRef.current / 7) * 100));
+          setLockProgress(Math.round((stableFramesRef.current / REQUIRED_STABLE_FRAMES) * 100));
           if (stableFramesRef.current === 0) {
             setLiveDetected(false);
           }
+          setFocusMessage(
+            isWarmingUp ? 'Focusing camera...' : 'Point camera at all 4 document edges'
+          );
         }
       }
 
@@ -388,8 +497,19 @@ export default function SmartDocumentScanner({
   };
 
   const handleClose = () => {
+    setFlashOn(false);
     stopCameraStream();
     onClose();
+  };
+
+  const handleHeaderBack = () => {
+    if (step === 'adjust') {
+      setStep('review');
+    } else if (step === 'review') {
+      setStep('camera');
+    } else {
+      handleClose();
+    }
   };
 
   return createPortal(
@@ -402,9 +522,18 @@ export default function SmartDocumentScanner({
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Bar */}
-        <div className="px-4 py-3 bg-slate-950 border-b border-slate-800 flex items-center justify-between gap-2 shrink-0">
+        <div className="px-3 sm:px-4 py-2.5 bg-slate-950 border-b border-slate-800 flex items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-2 min-w-0">
-            <ScanLine className="w-4 h-4 text-emerald-400 shrink-0" />
+            <button
+              type="button"
+              onClick={handleHeaderBack}
+              className="min-h-[38px] inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-100 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+              aria-label="Back"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span>Back</span>
+            </button>
+            <ScanLine className="w-4 h-4 text-emerald-400 shrink-0 hidden sm:block" />
             <h3 className="text-sm font-semibold text-white truncate">{title}</h3>
           </div>
 
@@ -413,21 +542,47 @@ export default function SmartDocumentScanner({
               <>
                 <button
                   type="button"
+                  onClick={handleToggleFlash}
+                  disabled={Boolean(cameraError)}
+                  className={`min-h-[38px] inline-flex items-center gap-1 px-2.5 rounded-lg text-xs font-semibold border transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-40 ${
+                    flashOn
+                      ? 'bg-amber-400/20 border-amber-400/70 text-amber-200'
+                      : 'bg-slate-800 border-slate-700 text-slate-200 hover:bg-slate-700'
+                  }`}
+                  title={
+                    flashOn
+                      ? 'Turn Flashlight Off'
+                      : torchSupported
+                        ? 'Turn Flashlight On'
+                        : 'Turn Screen Light On'
+                  }
+                  aria-label={flashOn ? 'Flash Off' : 'Flash On'}
+                >
+                  {flashOn ? (
+                    <Flashlight className="w-4 h-4 text-amber-300" />
+                  ) : (
+                    <FlashlightOff className="w-4 h-4 text-slate-300" />
+                  )}
+                  <span>{flashOn ? 'Flash On' : 'Flash Off'}</span>
+                </button>
+                <button
+                  type="button"
                   onClick={() => setAutoCapture((prev) => !prev)}
-                  className={`min-h-[36px] px-2.5 rounded-lg text-xs font-medium border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  className={`min-h-[38px] px-2.5 rounded-lg text-xs font-medium border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     autoCapture
                       ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200'
                       : 'bg-slate-800 border-slate-700 text-slate-300 hover:bg-slate-700'
                   }`}
                 >
-                  Auto Scan: {autoCapture ? 'On' : 'Off'}
+                  Auto: {autoCapture ? 'On' : 'Off'}
                 </button>
                 <button
                   type="button"
-                  onClick={() =>
-                    setFacingMode((prev) => (prev === 'environment' ? 'user' : 'environment'))
-                  }
-                  className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 transition-colors cursor-pointer"
+                  onClick={() => {
+                    setFlashOn(false);
+                    setFacingMode((prev) => (prev === 'environment' ? 'user' : 'environment'));
+                  }}
+                  className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 transition-colors cursor-pointer"
                   title="Switch Camera"
                   aria-label="Switch Camera"
                 >
@@ -438,7 +593,7 @@ export default function SmartDocumentScanner({
             <button
               type="button"
               onClick={handleClose}
-              className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg hover:bg-white/10 text-slate-300 hover:text-white transition-colors cursor-pointer"
+              className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-lg hover:bg-white/10 text-slate-300 hover:text-white transition-colors cursor-pointer"
               aria-label="Close scanner"
             >
               <X className="w-4 h-4" />
@@ -463,7 +618,11 @@ export default function SmartDocumentScanner({
                 </div>
               ) : (
                 <div
-                  className="relative w-full max-h-[58vh] rounded-xl overflow-hidden bg-black border border-slate-800 shadow-inner flex items-center justify-center"
+                  className={`relative w-full max-h-[58vh] rounded-xl overflow-hidden bg-black border shadow-inner flex items-center justify-center transition-all ${
+                    flashOn && !torchSupported
+                      ? 'border-white ring-8 ring-white/80'
+                      : 'border-slate-800'
+                  }`}
                   style={{ aspectRatio: `${videoAspect}` }}
                 >
                   <video
@@ -471,10 +630,18 @@ export default function SmartDocumentScanner({
                     autoPlay
                     playsInline
                     muted
-                    className={`w-full h-full object-contain ${
+                    className={`w-full h-full object-contain transition-[filter] ${
                       facingMode === 'user' ? 'scale-x-[-1]' : ''
-                    }`}
+                    } ${flashOn && !torchSupported ? 'brightness-110' : ''}`}
                   />
+
+                  {/* Screen fill-light border glow when hardware torch isn't available */}
+                  {flashOn && !torchSupported && (
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 border-[14px] border-white/75 rounded-xl"
+                    />
+                  )}
 
                   {/* Live Document Boundary Polygon Overlay */}
                   <svg
@@ -523,17 +690,19 @@ export default function SmartDocumentScanner({
                     )}
                   </svg>
 
-                  {/* Scrim Prompt */}
-                  <div className="pointer-events-none absolute top-2.5 left-1/2 -translate-x-1/2 max-w-[90%]">
-                    <div className="px-3 py-1.5 rounded-lg bg-slate-950/80 border border-white/15 text-xs font-medium text-white whitespace-nowrap flex items-center gap-2">
-                      <span>
-                        {!liveDetected
-                          ? 'Point camera at document edges'
-                          : autoCapture && lockProgress >= 30
-                            ? `Hold steady (${lockProgress}%)`
-                            : 'Document area detected'}
-                      </span>
+                  {/* Scrim Prompt with Focus & Stability Meter */}
+                  <div className="pointer-events-none absolute top-2.5 left-1/2 -translate-x-1/2 max-w-[92%] flex flex-col items-center gap-1">
+                    <div className="px-3 py-1.5 rounded-lg bg-slate-950/85 border border-white/15 text-xs font-medium text-white whitespace-nowrap flex items-center gap-2 shadow-sm">
+                      <span>{focusMessage}</span>
                     </div>
+                    {autoCapture && liveDetected && lockProgress > 0 && (
+                      <div className="w-40 h-1.5 rounded-full bg-slate-950/85 overflow-hidden border border-white/15">
+                        <div
+                          className="h-full bg-emerald-400 transition-[width] duration-100"
+                          style={{ width: `${lockProgress}%` }}
+                        />
+                      </div>
+                    )}
                   </div>
                 </div>
               )}
@@ -683,9 +852,9 @@ export default function SmartDocumentScanner({
                 <button
                   type="button"
                   onClick={handleClose}
-                  className="min-h-[44px] px-4 py-2 rounded-xl border border-slate-700 text-xs font-semibold text-slate-300 hover:bg-slate-800 whitespace-nowrap shrink-0 cursor-pointer"
+                  className="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-700 text-xs font-semibold text-slate-300 hover:bg-slate-800 whitespace-nowrap shrink-0 cursor-pointer"
                 >
-                  Cancel
+                  <ArrowLeft className="w-3.5 h-3.5" /> Back
                 </button>
                 {!cameraError && (
                   <button
