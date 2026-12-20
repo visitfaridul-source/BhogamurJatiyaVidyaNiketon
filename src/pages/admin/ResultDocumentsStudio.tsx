@@ -18,7 +18,14 @@ import {
 } from 'lucide-react';
 import { useSchool, StudentResult } from '../../context/SchoolContext';
 import { useWebsite } from '../../context/WebsiteContext';
-import { cn, formatSerialRoll, findMatchingStudent, resolveResultRoll } from '../../lib/utils';
+import {
+  cn,
+  formatSerialRoll,
+  findMatchingStudent,
+  resolveResultRoll,
+  deduplicateStudentResults,
+  getResultUniqueKey
+} from '../../lib/utils';
 import MarksheetCard, {
   MARKSHEET_TEMPLATES,
   MarksheetTemplateId,
@@ -108,7 +115,7 @@ const isTargetClassMatch = (itemClass: string, targetCls: string) => {
 export default function ResultDocumentsStudio() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { results, students, feesTransactions } = useSchool();
+  const { results, students, feesTransactions, savedResultBatches } = useSchool();
   const { settings } = useWebsite();
 
   const navState = (location.state || {}) as DocumentsLocationState;
@@ -135,7 +142,7 @@ export default function ResultDocumentsStudio() {
     return 'class';
   })();
 
-  const [scope, setScope] = useState<StudentScope>(initialScope);
+  const [scope, setScope] = useState<string>(initialScope);
   const [selectedClass, setSelectedClass] = useState<string>(() => {
     if (navState.className) return navState.className;
     if (initialScope === 'selected' || initialScope === 'imported') return 'ALL';
@@ -185,7 +192,10 @@ export default function ResultDocumentsStudio() {
   const selectedIdSet = useMemo(() => new Set(selectedIds), [selectedIds]);
   const importedIdSet = useMemo(() => new Set(latestImportIds), [latestImportIds]);
 
-  const allResultsSafe = useMemo(() => results || [], [results]);
+  const allResultsSafe = useMemo(
+    () => deduplicateStudentResults(results || []).unique,
+    [results]
+  );
 
   const selectedResults = useMemo(
     () => allResultsSafe.filter((r) => selectedIdSet.has(r.id)),
@@ -197,12 +207,25 @@ export default function ResultDocumentsStudio() {
     [allResultsSafe, importedIdSet]
   );
 
-  // Base pool driven by Source Scope dropdown
+  const activeSavedBatch = useMemo(() => {
+    if (!scope.startsWith('BATCH:')) return null;
+    const id = scope.slice(6);
+    return savedResultBatches.find((b) => b.id === id) || null;
+  }, [scope, savedResultBatches]);
+
+  // Base pool driven by Source Scope dropdown (supports Selected / Imported / Saved Batch / Class Roster / All Saved)
   const scopeBaseResults: StudentResult[] = useMemo(() => {
     if (scope === 'selected') return selectedResults;
     if (scope === 'imported') return importedResults;
+    if (activeSavedBatch) {
+      const idSet = new Set(activeSavedBatch.resultIds || []);
+      const keySet = new Set(activeSavedBatch.studentKeys || []);
+      return allResultsSafe.filter(
+        (r) => idSet.has(r.id) || keySet.has(getResultUniqueKey(r.className, r.studentId, r.studentName))
+      );
+    }
     return allResultsSafe;
-  }, [scope, selectedResults, importedResults, allResultsSafe]);
+  }, [scope, selectedResults, importedResults, activeSavedBatch, allResultsSafe]);
 
   // All unique classes sorted naturally (Nursery → LKG → UKG → Class 1..12)
   const uniqueClasses = useMemo(() => {
@@ -649,16 +672,24 @@ export default function ResultDocumentsStudio() {
               <select
                 value={scope}
                 onChange={(e) => {
-                  const next = e.target.value as StudentScope;
-                  setScope(next);
+                  setScope(e.target.value);
                   setSelectedExam('ALL');
                 }}
-                className="h-6 bg-transparent text-[11px] font-bold text-slate-900 outline-none cursor-pointer normal-case"
+                className="h-6 bg-transparent text-[11px] font-bold text-slate-900 outline-none cursor-pointer normal-case max-w-[200px]"
               >
                 <option value="selected">Selected ({selectedResults.length})</option>
                 <option value="imported">Imported ({importedResults.length})</option>
                 <option value="class">Class Roster ({(students || []).length})</option>
                 <option value="all">All Saved ({allResultsSafe.length})</option>
+                {savedResultBatches.length > 0 && (
+                  <optgroup label={`Saved Batches (${savedResultBatches.length})`}>
+                    {savedResultBatches.map((b) => (
+                      <option key={b.id} value={`BATCH:${b.id}`}>
+                        {b.name} ({b.recordCount})
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
               </select>
             </label>
 

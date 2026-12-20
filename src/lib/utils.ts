@@ -87,6 +87,79 @@ export function resolveResultRoll(
   return formatSerialRoll(result?.roll);
 }
 
+/**
+ * Normalizes a class string to its base class token (e.g. "Class 10 - A" -> "class 10").
+ */
+export function normalizeResultClassBase(className?: string | null): string {
+  return String(className || '')
+    .split('-')[0]
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, ' ');
+}
+
+/**
+ * Normalizes a student ID / Admission number for strict duplicate checks.
+ */
+export function normalizeStudentIdKey(studentId?: string | null): string {
+  return String(studentId || '')
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, '');
+}
+
+/**
+ * Builds the strict uniqueness key for a result record: same class + same student ID / Admission No.
+ * Falls back to class + student name only when studentId is empty.
+ */
+export function getResultUniqueKey(
+  className?: string | null,
+  studentId?: string | null,
+  studentName?: string | null
+): string {
+  const cls = normalizeResultClassBase(className) || 'unknown';
+  const idKey = normalizeStudentIdKey(studentId);
+  if (idKey) return `${cls}::${idKey}`;
+  const nameKey = String(studentName || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  return `${cls}::name::${nameKey || 'unknown'}`;
+}
+
+/**
+ * Generates a deterministic Firestore-safe document ID so the same class + student/adm ID
+ * maps to one unique record and cannot be duplicated across repeated imports.
+ */
+export function buildUniqueResultDocId(className: string, studentId: string): string {
+  const clsSlug = normalizeResultClassBase(className).replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'cls';
+  const idSlug = normalizeStudentIdKey(studentId).replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'adm';
+  return `RESU_${clsSlug}_${idSlug}`.slice(0, 120);
+}
+
+/**
+ * Deduplicates result records by (classBase + studentId/admNo).
+ * Keeps the last/latest record for any collision and returns removed duplicate IDs.
+ */
+export function deduplicateStudentResults<
+  T extends { id: string; className?: string; studentId?: string; studentName?: string }
+>(items: T[]): { unique: T[]; duplicateIds: string[] } {
+  const keyToIndex = new Map<string, number>();
+  const unique: T[] = [];
+  const duplicateIds: string[] = [];
+
+  for (const item of items) {
+    const key = getResultUniqueKey(item.className, item.studentId, item.studentName);
+    const existingIdx = keyToIndex.get(key);
+    if (existingIdx !== undefined) {
+      duplicateIds.push(unique[existingIdx].id);
+      unique[existingIdx] = item;
+    } else {
+      keyToIndex.set(key, unique.length);
+      unique.push(item);
+    }
+  }
+
+  return { unique, duplicateIds };
+}
+
 export function compressImage(base64Str: string, maxWidth = 800, maxHeight = 800, quality = 0.7): Promise<string> {
   return new Promise((resolve) => {
     const img = new Image();

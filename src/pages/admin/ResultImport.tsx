@@ -24,7 +24,14 @@ import {
 } from 'lucide-react';
 import { useSchool, StudentResult, SubjectMark } from '../../context/SchoolContext';
 import { useConfirm } from '../../context/ConfirmationContext';
-import { cn, formatSerialRoll, findMatchingStudent } from '../../lib/utils';
+import {
+  cn,
+  formatSerialRoll,
+  findMatchingStudent,
+  getResultUniqueKey,
+  buildUniqueResultDocId,
+  deduplicateStudentResults
+} from '../../lib/utils';
 import { getStudentsInResultSeries } from './ResultsManagement';
 import { LATEST_IMPORT_STORAGE_KEY } from './ResultDocumentsStudio';
 
@@ -95,7 +102,7 @@ const buildInitialGrid = (): string[][] => {
   return rows;
 };
 
-type DuplicateMode = 'update' | 'skip' | 'keep';
+type DuplicateMode = 'update' | 'skip';
 type StudioView = 'grid' | 'preview' | 'paste';
 type PreviewFilter = 'ALL' | 'NEW' | 'DUPLICATE' | 'PASS' | 'FAIL' | 'UNMATCHED';
 
@@ -103,6 +110,8 @@ interface ParsedAuditRow extends StudentResult {
   rowNumber: number;
   totalMax: number;
   isDuplicate: boolean;
+  duplicateReason?: 'saved' | 'batch';
+  uniqueKey: string;
   existingId?: string;
   isMatchedStudent: boolean;
   hasOverMax: boolean;
@@ -110,7 +119,7 @@ interface ParsedAuditRow extends StudentResult {
 
 export default function ResultImport() {
   const navigate = useNavigate();
-  const { results, setResults, students } = useSchool();
+  const { results, setResults, students, saveLoadedBatch } = useSchool();
   const { confirm } = useConfirm();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -127,6 +136,7 @@ export default function ResultImport() {
   const [newSubjectMax, setNewSubjectMax] = useState(100);
   const [rawPasteText, setRawPasteText] = useState('');
   const [isDraggingFile, setIsDraggingFile] = useState(false);
+  const [batchName, setBatchName] = useState('');
 
   const [notice, setNotice] = useState<{ type: 'success' | 'warning' | 'error' | 'info'; message: string } | null>(null);
   const [parseError, setParseError] = useState('');
@@ -209,6 +219,11 @@ export default function ResultImport() {
     }
 
     const parsed: ParsedAuditRow[] = [];
+    const seenBatchKeys = new Set<string>();
+    const existingByUniqueKey = new Map<string, StudentResult>();
+    (results || []).forEach((r) => {
+      existingByUniqueKey.set(getResultUniqueKey(r.className, r.studentId, r.studentName), r);
+    });
 
     bodyRows.forEach((row, idx) => {
       const stName = (row[nameIdx] || '').trim();
@@ -217,6 +232,7 @@ export default function ResultImport() {
 
       const rowClass = (row[classIdx] || '').trim() || selectedClass;
       const rowExam = (row[examIdx] || '').trim() || selectedExam;
+      const uniqueKey = getResultUniqueKey(rowClass, stId, stName);
 
       let hasOverMax = false;
       const subjects: SubjectMark[] = subjectCols.map((col) => {
@@ -235,12 +251,10 @@ export default function ResultImport() {
       const explicitRoll = rollIdx !== -1 ? formatSerialRoll((row[rollIdx] || '').trim()) : '';
       const registerRoll = formatSerialRoll(matchedStudent?.roll);
 
-      const existing = (results || []).find(
-        (r) =>
-          (r.studentId || '').trim().toLowerCase() === stId.toLowerCase() &&
-          (r.examName || '').trim().toLowerCase() === rowExam.toLowerCase() &&
-          isTargetClassMatch(r.className, rowClass)
-      );
+      // Strict uniqueness: same class + same student ID / Admission No
+      const isBatchDup = seenBatchKeys.has(uniqueKey);
+      const existing = existingByUniqueKey.get(uniqueKey);
+      seenBatchKeys.add(uniqueKey);
 
       parsed.push({
         id: `AUDIT-${idx + 1}`,
@@ -258,7 +272,9 @@ export default function ResultImport() {
         percentage: Number(percentage.toFixed(2)),
         grade,
         status,
-        isDuplicate: Boolean(existing),
+        isDuplicate: Boolean(isBatchDup || existing),
+        duplicateReason: isBatchDup ? 'batch' : existing ? 'saved' : undefined,
+        uniqueKey,
         existingId: existing?.id,
         isMatchedStudent: Boolean(matchedStudent),
         hasOverMax
@@ -381,12 +397,21 @@ export default function ResultImport() {
     }
 
     const nextGrid: string[][] = [headers];
+    const seenKeys = new Set<string>();
+    let skippedDup = 0;
     ordered.forEach((st) => {
+      const clsStr = st.section ? `${st.class} - ${st.section}` : st.class;
+      const uKey = getResultUniqueKey(clsStr, st.id, st.name);
+      if (seenKeys.has(uKey)) {
+        skippedDup += 1;
+        return;
+      }
+      seenKeys.add(uKey);
       const row = Array(headers.length).fill('');
       row[nameIdx] = st.name || '';
       row[idIdx] = st.id || '';
       if (rollIdx !== -1) row[rollIdx] = st.resultRoll || '';
-      if (classIdx !== -1) row[classIdx] = st.section ? `${st.class} - ${st.section}` : st.class;
+      if (classIdx !== -1) row[classIdx] = clsStr;
       if (examIdx !== -1) row[examIdx] = selectedExam;
       nextGrid.push(row);
     });
@@ -394,7 +419,10 @@ export default function ResultImport() {
 
     setGridData(nextGrid);
     setView('grid');
-    showNotice('success', `Loaded ${ordered.length} students from ${selectedClass}${selectedSection !== 'ALL' ? ` · Sec ${selectedSection}` : ''}.`);
+    showNotice(
+      'success',
+      `Loaded ${seenKeys.size} unique student(s) from ${selectedClass}${selectedSection !== 'ALL' ? ` · Sec ${selectedSection}` : ''}${skippedDup > 0 ? ` (${skippedDup} duplicate blocked)` : ''}.`
+    );
   };
 
   const handleAddSubjectColumn = () => {
@@ -560,30 +588,41 @@ export default function ResultImport() {
 
   const handleExecuteImport = async () => {
     if (stats.actionable === 0) {
-      showNotice('warning', 'No valid records ready to import.');
+      showNotice('warning', 'No valid unique records ready to import.');
       return;
     }
     setIsImporting(true);
     try {
-      let updatedList = [...results];
+      // Seed map with existing unique results keyed strictly by (classBase + studentId/admNo)
+      const { unique: existingUnique } = deduplicateStudentResults<StudentResult>(results || []);
+      const resultMap = new Map<string, StudentResult>();
+      existingUnique.forEach((item) => {
+        resultMap.set(getResultUniqueKey(item.className, item.studentId, item.studentName), item);
+      });
+
       let addedCount = 0;
       let replacedCount = 0;
       let skippedCount = 0;
-      const importedIds: string[] = [];
+      const importedRecords: StudentResult[] = [];
+      const seenThisRun = new Set<string>();
 
-      auditRows.forEach((row, i) => {
-        if (row.isDuplicate && duplicateMode === 'skip') {
-          skippedCount += 1;
-          return;
+      auditRows.forEach((row) => {
+        const key = row.uniqueKey || getResultUniqueKey(row.className, row.studentId, row.studentName);
+        const alreadyInRun = seenThisRun.has(key);
+        const existing = resultMap.get(key);
+
+        if (alreadyInRun || existing) {
+          if (duplicateMode === 'skip') {
+            skippedCount += 1;
+            return;
+          }
         }
+
         const matchedStudent = findMatchingStudent(students, row.studentId, row.studentName, row.className);
         const registerRoll = formatSerialRoll(matchedStudent?.roll);
         const manualRoll = formatSerialRoll(row.roll);
         const cleanRecord: StudentResult = {
-          id:
-            row.isDuplicate && duplicateMode === 'update' && row.existingId
-              ? row.existingId
-              : `RES-${Date.now()}-${Math.floor(Math.random() * 1000)}-${i}`,
+          id: existing?.id || buildUniqueResultDocId(row.className, row.studentId || row.studentName),
           studentId: row.studentId,
           studentName: row.studentName,
           roll: registerRoll || manualRoll || '',
@@ -598,18 +637,44 @@ export default function ResultImport() {
           status: row.status
         };
 
-        importedIds.push(cleanRecord.id);
-
-        if (row.isDuplicate && duplicateMode === 'update' && row.existingId) {
-          updatedList = updatedList.map((item) => (item.id === row.existingId ? cleanRecord : item));
-          replacedCount += 1;
+        if (existing) {
+          if (!alreadyInRun) replacedCount += 1;
+          else skippedCount += 1;
         } else {
-          updatedList.push(cleanRecord);
           addedCount += 1;
         }
+
+        seenThisRun.add(key);
+        resultMap.set(key, cleanRecord);
+
+        const prevIdx = importedRecords.findIndex(
+          (r) => getResultUniqueKey(r.className, r.studentId, r.studentName) === key
+        );
+        if (prevIdx !== -1) importedRecords[prevIdx] = cleanRecord;
+        else importedRecords.push(cleanRecord);
       });
 
-      setResults(updatedList);
+      const updatedList = Array.from(resultMap.values());
+      const importedIds = importedRecords.map((r) => r.id);
+
+      await setResults(updatedList);
+
+      // Persist the unique loaded batch to Firestore so it survives refreshes & devices
+      if (importedRecords.length > 0) {
+        const distinctClasses = Array.from(new Set(importedRecords.map((r) => r.className.split('-')[0].trim())));
+        const distinctExams = Array.from(new Set(importedRecords.map((r) => r.examName.trim())));
+        const dateStamp = new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });
+        const autoName =
+          batchName.trim() ||
+          `${distinctClasses.length === 1 ? distinctClasses[0] : 'Multi-Class'} · ${distinctExams.length === 1 ? distinctExams[0] : 'Exams'} · ${dateStamp}`;
+        await saveLoadedBatch({
+          name: autoName,
+          className: distinctClasses.length === 1 ? distinctClasses[0] : 'Mixed Classes',
+          examName: distinctExams.length === 1 ? distinctExams[0] : 'Mixed Exams',
+          records: importedRecords
+        });
+      }
+
       try {
         sessionStorage.setItem(LATEST_IMPORT_STORAGE_KEY, JSON.stringify(importedIds));
       } catch {
@@ -617,9 +682,10 @@ export default function ResultImport() {
       }
       setGridData(buildInitialGrid());
       setRawPasteText('');
+      setBatchName('');
       showNotice(
         'success',
-        `Import complete: ${addedCount} added${replacedCount ? `, ${replacedCount} updated` : ''}${skippedCount ? `, ${skippedCount} skipped` : ''}. View them in Imported Students.`
+        `Saved uniquely: ${addedCount} added${replacedCount ? `, ${replacedCount} updated` : ''}${skippedCount ? `, ${skippedCount} duplicate(s) skipped` : ''}. Batch saved in Imported Students.`
       );
     } finally {
       setIsImporting(false);
@@ -834,12 +900,20 @@ export default function ResultImport() {
               value={duplicateMode}
               onChange={(e) => setDuplicateMode(e.target.value as DuplicateMode)}
               className="h-7 px-2 rounded-lg bg-white border border-fuchsia-200 text-[11px] font-bold text-fuchsia-800 outline-none focus:border-fuchsia-500 cursor-pointer"
-              title="Duplicate handling mode"
+              title="Strict unique mode: same class + same ID/Adm No never duplicates"
             >
-              <option value="update">Duplicates: Update</option>
-              <option value="skip">Duplicates: Skip</option>
-              <option value="keep">Duplicates: Add New</option>
+              <option value="update">Unique: Update Existing</option>
+              <option value="skip">Unique: Skip Duplicate</option>
             </select>
+
+            <input
+              type="text"
+              value={batchName}
+              onChange={(e) => setBatchName(e.target.value)}
+              placeholder="Save Batch Name (optional)"
+              className="h-7 w-40 px-2 rounded-lg bg-white border border-emerald-200 text-[11px] font-semibold text-slate-800 outline-none focus:border-emerald-500"
+              title="Name to save this loaded batch persistently"
+            />
 
             <button
               type="button"
@@ -1169,7 +1243,7 @@ export default function ResultImport() {
                                 ? 'bg-emerald-50/90 text-emerald-700'
                                 : 'bg-rose-50/90 text-rose-700'
                         )}>
-                          {!audit ? '—' : audit.isDuplicate ? 'DUP' : audit.status}
+                          {!audit ? '—' : audit.isDuplicate ? (audit.duplicateReason === 'batch' ? 'DUP SHEET' : 'DUP SAVED') : audit.status}
                         </td>
                       </tr>
                     );
@@ -1276,11 +1350,15 @@ export default function ResultImport() {
                           ? 'bg-cyan-50 text-cyan-800'
                           : duplicateMode === 'skip'
                             ? 'bg-slate-100 text-slate-500'
-                            : duplicateMode === 'update'
-                              ? 'bg-fuchsia-50 text-fuchsia-800'
-                              : 'bg-amber-50 text-amber-800'
+                            : 'bg-fuchsia-50 text-fuchsia-800'
                       )}>
-                        {!row.isDuplicate ? 'NEW' : duplicateMode === 'skip' ? 'SKIP' : duplicateMode === 'update' ? 'UPDATE' : 'ADD NEW'}
+                        {!row.isDuplicate
+                          ? 'NEW'
+                          : duplicateMode === 'skip'
+                            ? 'SKIP DUP'
+                            : row.duplicateReason === 'batch'
+                              ? 'MERGE DUP'
+                              : 'UPDATE'}
                       </td>
                       <td className="px-2.5 py-1 text-slate-600 max-w-xs truncate" title={row.remarks}>
                         {row.remarks}

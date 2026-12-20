@@ -182,6 +182,23 @@
         "payload": { "type": "object" }
       },
       "required": ["id", "entityType", "originalId", "deletedAt"]
+    },
+    "SavedResultBatch": {
+      "title": "SavedResultBatch",
+      "description": "A persistently saved batch of unique loaded/imported student results",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "className": { "type": "string" },
+        "examName": { "type": "string" },
+        "resultIds": { "type": "array" },
+        "studentKeys": { "type": "array" },
+        "recordCount": { "type": "number" },
+        "savedAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["id", "name", "savedAt"]
     }
   },
   "firestore": {
@@ -232,6 +249,10 @@
     "trash": {
       "schema": "TrashItem",
       "description": "Recycle bin / trash items for deleted records that can be restored"
+    },
+    "savedResultBatches": {
+      "schema": "SavedResultBatch",
+      "description": "Persistently saved unique loaded/imported student result batches"
     }
   }
 }

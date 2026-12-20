@@ -1,9 +1,15 @@
 import React, { createContext, useContext, useState, ReactNode, useEffect } from 'react';
 import { db, handleFirestoreError, OperationType, sanitizeFirestoreData } from '../firebase';
-import { collection, doc, onSnapshot, setDoc, deleteDoc, getDocs, getDoc } from 'firebase/firestore';
+import { collection, doc, onSnapshot, setDoc, deleteDoc, getDocs, getDoc, query, limit } from 'firebase/firestore';
 import { useAuth } from './AuthContext';
 import { useWebsite } from './WebsiteContext';
-import { formatSerialRoll, findMatchingStudent, safeSaveRosterCache } from '../lib/utils';
+import {
+  formatSerialRoll,
+  findMatchingStudent,
+  safeSaveRosterCache,
+  deduplicateStudentResults,
+  getResultUniqueKey
+} from '../lib/utils';
 
 // Common Types
 export interface Student {
@@ -99,6 +105,18 @@ export interface StudentResult {
   remarks: string;
 }
 
+export interface SavedResultBatch {
+  id: string;
+  name: string;
+  className: string;
+  examName: string;
+  resultIds: string[];
+  studentKeys: string[];
+  recordCount: number;
+  savedAt: string;
+  updatedAt: string;
+}
+
 export interface AcademicSession {
   id: string;
   name: string;
@@ -160,6 +178,16 @@ interface SchoolContextType {
   setOnlineAdmissions: React.Dispatch<React.SetStateAction<OnlineAdmissionForm[]>>;
   results: StudentResult[];
   setResults: React.Dispatch<React.SetStateAction<StudentResult[]>>;
+  savedResultBatches: SavedResultBatch[];
+  saveLoadedBatch: (params: {
+    id?: string;
+    name: string;
+    className: string;
+    examName: string;
+    records: StudentResult[];
+  }) => Promise<SavedResultBatch | null>;
+  deleteSavedBatch: (batchId: string) => Promise<void>;
+  deduplicateResults: () => Promise<{ removedCount: number; keptCount: number }>;
   sessions: AcademicSession[];
   setSessions: React.Dispatch<React.SetStateAction<AcademicSession[]>>;
   courses: Course[];
@@ -327,6 +355,13 @@ export function SchoolProvider({ children }: { children: ReactNode }) {
 
   const [onlineAdmissions, setOnlineAdmissionsState] = useState<OnlineAdmissionForm[]>([]);
   const [results, setResultsState] = useState<StudentResult[]>([]);
+  const [savedResultBatches, setSavedResultBatchesState] = useState<SavedResultBatch[]>(() => {
+    try {
+      const local = localStorage.getItem('school_saved_result_batches_v1');
+      if (local) return JSON.parse(local);
+    } catch {}
+    return [];
+  });
   const [sessions, setSessionsState] = useState<AcademicSession[]>([]);
   const [courses, setCoursesState] = useState<Course[]>([]);
   
@@ -379,6 +414,7 @@ export function SchoolProvider({ children }: { children: ReactNode }) {
     let unsubFees = () => {};
     let unsubEvents = () => {};
     let unsubTrash = () => {};
+    let unsubSavedBatches = () => {};
 
     // 1. Students - load from Firestore or fallback to mock/local
     if (user) {
@@ -536,8 +572,21 @@ export function SchoolProvider({ children }: { children: ReactNode }) {
         // Suppress background listener error in console
         setResultsState([]);
       });
+
+      unsubSavedBatches = onSnapshot(query(collection(db, 'savedResultBatches'), limit(50)), (snapshot) => {
+        const list: SavedResultBatch[] = [];
+        snapshot.forEach(docSnap => {
+          list.push({ id: docSnap.id, ...(docSnap.data() as any) } as SavedResultBatch);
+        });
+        list.sort((a, b) => (b.updatedAt || b.savedAt || '').localeCompare(a.updatedAt || a.savedAt || ''));
+        setSavedResultBatchesState(list);
+        safeSaveRosterCache('school_saved_result_batches_v1', list);
+      }, () => {
+        // Silently keep cached batches on permission/offline errors
+      });
     } else {
       setResultsState([]);
+      setSavedResultBatchesState([]);
     }
 
     // 5. Academic Sessions (Unconditional, small, needed for course listing/timetable on public pages)
@@ -674,6 +723,7 @@ export function SchoolProvider({ children }: { children: ReactNode }) {
       unsubFees();
       unsubEvents();
       unsubTrash();
+      unsubSavedBatches();
     };
   }, [user, isAdminUser]);
 
@@ -945,11 +995,12 @@ export function SchoolProvider({ children }: { children: ReactNode }) {
     try {
       const current = results;
       const rawNext = typeof value === 'function' ? (value as any)(current) : value;
-      const next: StudentResult[] = sanitizeFirestoreData(rawNext);
+      const sanitized: StudentResult[] = sanitizeFirestoreData(rawNext);
+      // Enforce strict uniqueness per (classBase + studentId/admNo) across the entire app
+      const { unique: next } = deduplicateStudentResults(sanitized);
 
       setResultsState(next);
 
-      const currentIds = new Set(current.map(r => r.id));
       const nextIds = new Set(next.map(r => r.id));
 
       for (const r of current) {
@@ -982,6 +1033,85 @@ export function SchoolProvider({ children }: { children: ReactNode }) {
     } catch (e) {
       console.error("Error updating results on Firestore: ", e);
     }
+  };
+
+  const saveLoadedBatch = async (params: {
+    id?: string;
+    name: string;
+    className: string;
+    examName: string;
+    records: StudentResult[];
+  }): Promise<SavedResultBatch | null> => {
+    try {
+      const { unique } = deduplicateStudentResults(params.records || []);
+      if (unique.length === 0) return null;
+
+      const nowIso = new Date().toISOString();
+      const batchId =
+        params.id ||
+        `BATCH_${Date.now()}_${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
+      const existing = savedResultBatches.find((b) => b.id === batchId);
+
+      const studentKeys = Array.from(
+        new Set(unique.map((r) => getResultUniqueKey(r.className, r.studentId, r.studentName)))
+      );
+      const resultIds = Array.from(new Set(unique.map((r) => r.id)));
+
+      const batchDoc: SavedResultBatch = {
+        id: batchId,
+        name: (params.name || '').trim() || `${params.className || 'Loaded'} · ${params.examName || 'Batch'}`,
+        className: (params.className || '').trim() || 'Mixed Classes',
+        examName: (params.examName || '').trim() || 'Mixed Exams',
+        resultIds,
+        studentKeys,
+        recordCount: unique.length,
+        savedAt: existing?.savedAt || nowIso,
+        updatedAt: nowIso
+      };
+
+      const nextBatches = [batchDoc, ...savedResultBatches.filter((b) => b.id !== batchId)];
+      setSavedResultBatchesState(nextBatches);
+      safeSaveRosterCache('school_saved_result_batches_v1', nextBatches);
+
+      if (user) {
+        try {
+          await setDoc(doc(db, 'savedResultBatches', batchId), sanitizeFirestoreData(batchDoc));
+        } catch (err) {
+          handleFirestoreError(err, OperationType.WRITE, `savedResultBatches/${batchId}`);
+        }
+      }
+
+      return batchDoc;
+    } catch {
+      return null;
+    }
+  };
+
+  const deleteSavedBatch = async (batchId: string): Promise<void> => {
+    try {
+      const nextBatches = savedResultBatches.filter((b) => b.id !== batchId);
+      setSavedResultBatchesState(nextBatches);
+      safeSaveRosterCache('school_saved_result_batches_v1', nextBatches);
+
+      if (user) {
+        try {
+          await deleteDoc(doc(db, 'savedResultBatches', batchId));
+        } catch (err) {
+          handleFirestoreError(err, OperationType.DELETE, `savedResultBatches/${batchId}`);
+        }
+      }
+    } catch {
+      // ignore silently
+    }
+  };
+
+  const deduplicateResults = async (): Promise<{ removedCount: number; keptCount: number }> => {
+    const { unique, duplicateIds } = deduplicateStudentResults(results);
+    if (duplicateIds.length === 0) {
+      return { removedCount: 0, keptCount: unique.length };
+    }
+    await setResults(unique);
+    return { removedCount: duplicateIds.length, keptCount: unique.length };
   };
 
   const setSessions = async (value: React.SetStateAction<AcademicSession[]>) => {
@@ -1444,6 +1574,7 @@ export function SchoolProvider({ children }: { children: ReactNode }) {
       teachers, setTeachers,
       onlineAdmissions, setOnlineAdmissions,
       results, setResults,
+      savedResultBatches, saveLoadedBatch, deleteSavedBatch, deduplicateResults,
       sessions, setSessions,
       courses, setCourses,
       isSyncing,
