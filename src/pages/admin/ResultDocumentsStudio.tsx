@@ -14,7 +14,9 @@ import {
   Trash2,
   ClipboardList,
   SlidersHorizontal,
-  Filter
+  Filter,
+  Search,
+  X
 } from 'lucide-react';
 import { useSchool, StudentResult } from '../../context/SchoolContext';
 import { useWebsite } from '../../context/WebsiteContext';
@@ -149,6 +151,7 @@ export default function ResultDocumentsStudio() {
     return 'ALL';
   });
   const [selectedExam, setSelectedExam] = useState<string>(navState.examName || 'ALL');
+  const [searchQuery, setSearchQuery] = useState<string>('');
 
   // Popover dropdown states (replaces sidebar completely)
   const [openPopover, setOpenPopover] = useState<'none' | 'options' | 'schedule'>('none');
@@ -193,7 +196,7 @@ export default function ResultDocumentsStudio() {
   const importedIdSet = useMemo(() => new Set(latestImportIds), [latestImportIds]);
 
   const allResultsSafe = useMemo(
-    () => deduplicateStudentResults(results || []).unique,
+    () => deduplicateStudentResults<StudentResult>(results || []).unique,
     [results]
   );
 
@@ -271,13 +274,43 @@ export default function ResultDocumentsStudio() {
     if (!stillExists) setSelectedClass('ALL');
   }, [uniqueClasses, selectedClass]);
 
-  // Always filter by Class & Exam, and always sort Classwise → Roll → Name
+  const matchesSearch = (item: {
+    name?: string;
+    studentId?: string;
+    roll?: string;
+    className?: string;
+    examName?: string;
+  }) => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return true;
+    const qCompact = q.replace(/[\s-]+/g, '');
+    const idRaw = (item.studentId || '').toLowerCase();
+    const idCompact = idRaw.replace(/[\s-]+/g, '');
+    const rollRaw = (item.roll || '').toLowerCase();
+    return (
+      (item.name || '').toLowerCase().includes(q) ||
+      idRaw.includes(q) ||
+      (qCompact.length > 0 && idCompact.includes(qCompact)) ||
+      rollRaw.includes(q) ||
+      (item.className || '').toLowerCase().includes(q) ||
+      (item.examName || '').toLowerCase().includes(q)
+    );
+  };
+
+  // Always filter by Class, Exam & Search, and always sort Classwise → Roll → Name
   const activeResults: StudentResult[] = useMemo(() => {
     return scopeBaseResults
       .filter(
         (r) =>
           isTargetClassMatch(r.className, selectedClass) &&
-          (selectedExam === 'ALL' || (r.examName || '').toLowerCase() === selectedExam.toLowerCase())
+          (selectedExam === 'ALL' || (r.examName || '').toLowerCase() === selectedExam.toLowerCase()) &&
+          matchesSearch({
+            name: r.studentName,
+            studentId: r.studentId,
+            roll: r.roll,
+            className: r.className,
+            examName: r.examName
+          })
       )
       .sort((a, b) => {
         const cmpCls = compareClassNames(a.className || '', b.className || '');
@@ -287,7 +320,13 @@ export default function ResultDocumentsStudio() {
           { roll: b.roll, name: b.studentName }
         );
       });
-  }, [scopeBaseResults, selectedClass, selectedExam]);
+  }, [scopeBaseResults, selectedClass, selectedExam, searchQuery]);
+
+  // Jump cleanly to first result/page whenever search text changes
+  useEffect(() => {
+    setMsIdx(0);
+    setAcPageIdx(0);
+  }, [searchQuery]);
 
   // Grouped classwise for Marksheet student dropdown (<optgroup>)
   const marksheetGroups = useMemo(() => {
@@ -391,7 +430,17 @@ export default function ResultDocumentsStudio() {
 
     if (scope === 'class' || scope === 'all') {
       return (students || [])
-        .filter((s) => isTargetClassMatch(s.class, selectedClass))
+        .filter(
+          (s) =>
+            isTargetClassMatch(s.class, selectedClass) &&
+            matchesSearch({
+              name: s.name,
+              studentId: s.id,
+              roll: s.roll,
+              className: s.class,
+              examName: selectedExam !== 'ALL' ? selectedExam : ''
+            })
+        )
         .sort((a, b) => {
           const cmpCls = compareClassNames(a.class || '', b.class || '');
           if (cmpCls !== 0) return cmpCls;
@@ -417,7 +466,7 @@ export default function ResultDocumentsStudio() {
     }
 
     return [];
-  }, [activeResults, scope, students, selectedClass, selectedExam, feesTransactions]);
+  }, [activeResults, scope, students, selectedClass, selectedExam, searchQuery, feesTransactions]);
 
   // 2-per-A4 page admit pairs (keeps classes neatly grouped in order)
   const admitPages = useMemo(() => {
@@ -722,7 +771,7 @@ export default function ResultDocumentsStudio() {
               aria-label="Exam Filter"
               value={selectedExam}
               onChange={(e) => setSelectedExam(e.target.value)}
-              className="h-7 px-2 max-w-[165px] rounded-md border border-slate-300 bg-white text-[11px] font-bold text-slate-800 outline-none cursor-pointer"
+              className="h-7 px-2 max-w-[150px] rounded-md border border-slate-300 bg-white text-[11px] font-bold text-slate-800 outline-none cursor-pointer"
             >
               <option value="ALL">All Exams</option>
               {uniqueExams.map((ex) => (
@@ -731,6 +780,29 @@ export default function ResultDocumentsStudio() {
                 </option>
               ))}
             </select>
+
+            {/* Compact Search by Student Name / ID / Admission No / Roll */}
+            <div className="relative flex items-center shrink-0">
+              <Search className="w-3 h-3 text-indigo-600 absolute left-2 pointer-events-none" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search name / ID / roll..."
+                aria-label="Search student name or ID card number"
+                className="h-7 w-[165px] sm:w-[185px] pl-6 pr-6 rounded-md border border-indigo-300 bg-white text-[11px] font-semibold text-slate-900 placeholder:text-slate-400 outline-none focus:border-indigo-600 focus:ring-1 focus:ring-indigo-500/30"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  className="absolute right-1.5 p-0.5 text-slate-400 hover:text-rose-600 cursor-pointer"
+                  aria-label="Clear search"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              )}
+            </div>
 
             {/* Template Dropdown (replaces giant sidebar template list) */}
             {isMs ? (
@@ -1121,6 +1193,16 @@ export default function ResultDocumentsStudio() {
                 Change the Source or Class dropdown above, or select students on the Results / Imported Students page.
               </p>
               <div className="flex flex-wrap items-center justify-center gap-2 mt-4">
+                {searchQuery.trim() !== '' && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    className="h-8 px-3 rounded-lg bg-rose-600 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                    <span>Clear Search</span>
+                  </button>
+                )}
                 {selectedClass !== 'ALL' && (
                   <button
                     type="button"
@@ -1185,6 +1267,16 @@ export default function ResultDocumentsStudio() {
               Adjust the Source or Class dropdown above to generate two-per-page admit cards.
             </p>
             <div className="flex flex-wrap items-center justify-center gap-2 mt-4">
+              {searchQuery.trim() !== '' && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  className="h-8 px-3 rounded-lg bg-rose-600 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                >
+                  <X className="w-3.5 h-3.5" />
+                  <span>Clear Search</span>
+                </button>
+              )}
               {selectedClass !== 'ALL' && (
                 <button
                   type="button"
