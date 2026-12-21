@@ -157,9 +157,9 @@ export interface AdmitCardOptions {
   showMotherName: boolean;
   showClassRoll: boolean;
   showIdDob: boolean;
-  showBackCue: boolean;
   showPhoto: boolean;
   showQrCode: boolean;
+  showScheduleOnFront: boolean;
   showFeeColumn: boolean;
   showSignatures: boolean;
   showWatermark: boolean;
@@ -189,9 +189,9 @@ export type AdmitCardToggleKey = keyof Pick<
   | 'showMotherName'
   | 'showClassRoll'
   | 'showIdDob'
-  | 'showBackCue'
   | 'showPhoto'
   | 'showQrCode'
+  | 'showScheduleOnFront'
   | 'showFeeColumn'
   | 'showSignatures'
   | 'showWatermark'
@@ -213,9 +213,9 @@ export const DEFAULT_ADMIT_CARD_OPTIONS: AdmitCardOptions = {
   showMotherName: true,
   showClassRoll: true,
   showIdDob: true,
-  showBackCue: true,
   showPhoto: true,
   showQrCode: true,
+  showScheduleOnFront: true,
   showFeeColumn: true,
   showSignatures: true,
   showWatermark: true,
@@ -232,7 +232,7 @@ export const DEFAULT_ADMIT_CARD_OPTIONS: AdmitCardOptions = {
   examFeeNote: 'পৰীক্ষাৰ মাচুল / Exam Fee',
   examCenter: '',
   duplexFlip: 'short-edge',
-  printSide: 'both'
+  printSide: 'front'
 };
 
 interface TemplateTheme {
@@ -437,17 +437,36 @@ interface SingleAdmitCardProps {
   options: AdmitCardOptions;
 }
 
-/** FRONT FACE — Exact A6 Quadrant (538×374 px, 4 per A4 Landscape sheet) with Photo, Details, QR Code, Fee Strip & Signatures */
+/** FRONT FACE — Exact A6 Quadrant (538×374 px, 4 per A4 Landscape sheet) with Photo, Details, Optional Exam Schedule, QR Code, Fee Strip & Signatures */
 export function SingleAdmitCardFront({
   template,
   student,
   school,
+  schedule = [],
   options
-}: Omit<SingleAdmitCardProps, 'schedule'>) {
+}: Omit<SingleAdmitCardProps, 'schedule'> & { schedule?: AdmitScheduleRow[] }) {
   const t = THEMES[template] || THEMES['royal-pass'];
   const feeTone = getFeeTone(student.fee.status, t.isMono);
   const displayExamName = (options.customExamName || '').trim() || student.examName || '';
   const qrValue = buildAdmitQrPayload(student, school, displayExamName);
+  const showSchedule = Boolean(options.showScheduleOnFront);
+  const maxFrontRows = 8;
+  const visibleFrontSchedule = schedule.slice(0, maxFrontRows);
+  const frontColCount =
+    2 +
+    (options.showDayColumn ? 1 : 0) +
+    (options.showTimeColumn ? 1 : 0) +
+    (options.showRoomColumn ? 1 : 0);
+  const scheduleMetaRight = [
+    school.sessionLabel,
+    schedule.length > maxFrontRows
+      ? `${visibleFrontSchedule.length}/${schedule.length} বিষয়`
+      : visibleFrontSchedule.length > 0
+        ? `${visibleFrontSchedule.length} বিষয়`
+        : ''
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   return (
     <div
@@ -507,15 +526,17 @@ export function SingleAdmitCardFront({
         {/* Official Symmetrical 3-Zone Header Band: Logo (Left) · School & Admit Title (Center) · Student Photo (Right) */}
         <div
           className={cn(
-            'px-2.5 py-1.5 flex items-center justify-between gap-2 shrink-0',
+            'flex items-center justify-between gap-2 shrink-0',
+            showSchedule ? 'px-2 py-1' : 'px-2.5 py-1.5',
             t.headerBg
           )}
         >
           {/* Left: Circular School Logo Emblem */}
-          <div className="w-[64px] shrink-0 flex items-center justify-center">
+          <div className={cn('shrink-0 flex items-center justify-center', showSchedule ? 'w-[54px]' : 'w-[64px]')}>
             <div
               className={cn(
-                'w-[60px] h-[60px] rounded-full shrink-0 overflow-hidden flex items-center justify-center bg-white border-2 shadow-xs',
+                'rounded-full shrink-0 overflow-hidden flex items-center justify-center bg-white border-2 shadow-xs',
+                showSchedule ? 'w-[50px] h-[50px]' : 'w-[60px] h-[60px]',
                 t.sigLine
               )}
             >
@@ -524,19 +545,20 @@ export function SingleAdmitCardFront({
                   src={school.logoUrl}
                   alt={school.schoolName}
                   referrerPolicy="no-referrer"
-                  className="w-full h-full object-contain p-1"
+                  className="w-full h-full object-contain p-0.5"
                 />
               ) : (
-                <GraduationCap className={cn('w-7 h-7', t.accentText)} />
+                <GraduationCap className={cn(showSchedule ? 'w-6 h-6' : 'w-7 h-7', t.accentText)} />
               )}
             </div>
           </div>
 
           {/* Center: School Branding, Address/Phone, Official Title Ribbon & Exam Session */}
-          <div className="flex-1 min-w-0 flex flex-col items-center justify-center text-center gap-[3px]">
+          <div className={cn('flex-1 min-w-0 flex flex-col items-center justify-center text-center', showSchedule ? 'gap-[1.5px]' : 'gap-[3px]')}>
             <div
               className={cn(
-                'w-full text-[15px] font-black uppercase tracking-tight leading-[1.1] truncate',
+                'w-full font-black uppercase tracking-tight leading-[1.08] truncate',
+                showSchedule ? 'text-[14.5px]' : 'text-[15px]',
                 t.headerText
               )}
             >
@@ -546,7 +568,7 @@ export function SingleAdmitCardFront({
             {options.showSchoolSub && (
               <div
                 className={cn(
-                  'w-full text-[12px] font-sans font-medium tracking-tight leading-[1.1] truncate',
+                  'w-full text-[12px] font-sans font-medium tracking-tight leading-[1.08] truncate',
                   t.headerSub
                 )}
               >
@@ -556,7 +578,8 @@ export function SingleAdmitCardFront({
 
             <div
               className={cn(
-                'px-3 py-[2px] rounded-[2px] border-[1.5px] bg-white text-[12.5px] font-extrabold tracking-wide leading-[1.1] whitespace-nowrap mt-[1px]',
+                'rounded-[2px] border-[1.5px] bg-white font-extrabold tracking-wide leading-[1.08] whitespace-nowrap mt-[0.5px]',
+                showSchedule ? 'px-2.5 py-[1px] text-[12px]' : 'px-3 py-[2px] text-[12.5px]',
                 t.sigLine,
                 t.titleColor
               )}
@@ -567,7 +590,7 @@ export function SingleAdmitCardFront({
             {options.showExamSession && (displayExamName || school.sessionLabel) && (
               <div
                 className={cn(
-                  'w-full text-[12px] font-semibold leading-[1.1] truncate',
+                  'w-full text-[12px] font-semibold leading-[1.08] truncate',
                   t.headerSub
                 )}
               >
@@ -577,11 +600,12 @@ export function SingleAdmitCardFront({
           </div>
 
           {/* Right: Framed Passport Student Photo (or balanced spacer if Photo toggled off) */}
-          <div className="w-[66px] shrink-0 flex items-center justify-center">
+          <div className={cn('shrink-0 flex items-center justify-center', showSchedule ? 'w-[54px]' : 'w-[66px]')}>
             {options.showPhoto && (
               <div
                 className={cn(
-                  'w-[62px] h-[72px] rounded-[2px] overflow-hidden flex flex-col items-center justify-center bg-white shrink-0 border-2 shadow-xs',
+                  'rounded-[2px] overflow-hidden flex flex-col items-center justify-center bg-white shrink-0 border-2 shadow-xs',
+                  showSchedule ? 'w-[50px] h-[58px]' : 'w-[62px] h-[72px]',
                   t.sigLine
                 )}
               >
@@ -593,8 +617,10 @@ export function SingleAdmitCardFront({
                     className="w-full h-full object-cover"
                   />
                 ) : (
-                  <div className="flex flex-col items-center justify-center text-slate-700 p-1 text-center">
-                    <span className="text-[14px] font-black text-slate-900 leading-none">{getInitials(student.name)}</span>
+                  <div className="flex flex-col items-center justify-center text-slate-700 p-0.5 text-center">
+                    <span className={cn('font-black text-slate-900 leading-none', showSchedule ? 'text-[13px]' : 'text-[14px]')}>
+                      {getInitials(student.name)}
+                    </span>
                     <span className="text-[12px] font-bold mt-0.5 leading-none">Photo</span>
                   </div>
                 )}
@@ -604,21 +630,26 @@ export function SingleAdmitCardFront({
         </div>
 
         {/* Main Body */}
-        <div className="flex-1 flex flex-col justify-between px-2 py-1.5 gap-1 min-h-0">
-          {/* Student Details + Photo & QR Side Column */}
-          <div className="flex items-stretch gap-1.5 flex-1 min-h-0">
+        <div
+          className={cn(
+            'flex-1 flex flex-col justify-between px-2 min-h-0',
+            showSchedule ? 'py-1 gap-[3px]' : 'py-1.5 gap-1'
+          )}
+        >
+          {/* Student Details + QR Side Column */}
+          <div className={cn('flex items-stretch gap-1.5', showSchedule ? 'shrink-0' : 'flex-1 min-h-0')}>
             {/* Official Student Particulars Box */}
             <div
               className={cn(
-                'flex-1 rounded-[2px] border overflow-hidden flex flex-col justify-between text-[12px] leading-[1.15] min-w-0 bg-white',
+                'flex-1 rounded-[2px] border overflow-hidden flex flex-col text-[12px] leading-[1.12] min-w-0 bg-white',
                 t.isMono ? 'border-black' : t.tableBorder
               )}
             >
-              <div className="flex flex-col min-w-0">
+              <div className="flex-1 flex flex-col min-w-0">
                 {/* Row 1: Candidate Name + Father's Name Side-by-Side */}
                 <div
                   className={cn(
-                    'min-w-0 border-b',
+                    'flex-1 min-w-0 border-b last:border-b-0',
                     options.showFatherName ? 'grid grid-cols-2' : 'flex items-stretch',
                     t.isMono ? 'bg-neutral-100 border-black' : cn(t.stripeBg, t.tableBorder)
                   )}
@@ -631,14 +662,15 @@ export function SingleAdmitCardFront({
                   >
                     <div
                       className={cn(
-                        'w-[46px] shrink-0 px-1 py-1.5 text-[12px] font-bold border-r flex items-center justify-center',
+                        'w-[44px] shrink-0 px-1 text-[12px] font-bold border-r flex items-center justify-center',
+                        showSchedule ? 'py-[2px]' : 'py-1.5',
                         t.isMono ? 'border-black text-black bg-neutral-200/70' : cn(t.tableBorder, 'text-slate-700 bg-black/[0.03]')
                       )}
                     >
                       নাম
                     </div>
-                    <div className="flex-1 min-w-0 px-2 py-1.5 flex items-center">
-                      <span className={cn('text-[13px] font-extrabold uppercase tracking-tight truncate leading-[1.15]', t.accentText)}>
+                    <div className={cn('flex-1 min-w-0 px-1.5 flex items-center', showSchedule ? 'py-[2px]' : 'py-1.5')}>
+                      <span className={cn('text-[12.5px] font-extrabold uppercase tracking-tight truncate leading-[1.1]', t.accentText)}>
                         {student.name || '—'}
                       </span>
                     </div>
@@ -648,14 +680,15 @@ export function SingleAdmitCardFront({
                     <div className="flex items-stretch min-w-0 bg-white">
                       <div
                         className={cn(
-                          'w-[46px] shrink-0 px-1 py-1.5 text-[12px] font-bold border-r flex items-center justify-center',
+                          'w-[44px] shrink-0 px-1 text-[12px] font-bold border-r flex items-center justify-center',
+                          showSchedule ? 'py-[2px]' : 'py-1.5',
                           t.isMono ? 'border-black text-black bg-neutral-100' : cn(t.tableBorder, 'text-slate-600 bg-slate-50')
                         )}
                       >
                         পিতা
                       </div>
-                      <div className="flex-1 min-w-0 px-2 py-1.5 flex items-center">
-                        <span className="text-[12.5px] font-bold text-slate-900 uppercase truncate leading-[1.15]">
+                      <div className={cn('flex-1 min-w-0 px-1.5 flex items-center', showSchedule ? 'py-[2px]' : 'py-1.5')}>
+                        <span className="text-[12px] font-bold text-slate-900 uppercase truncate leading-[1.1]">
                           {student.fatherName || '—'}
                         </span>
                       </div>
@@ -665,17 +698,18 @@ export function SingleAdmitCardFront({
 
                 {/* Mother's Name */}
                 {options.showMotherName && student.motherName && student.motherName !== '-' && (
-                  <div className={cn('flex items-stretch min-w-0 border-b', t.isMono ? 'border-black' : t.tableBorder)}>
+                  <div className={cn('flex-1 flex items-stretch min-w-0 border-b last:border-b-0', t.isMono ? 'border-black' : t.tableBorder)}>
                     <div
                       className={cn(
-                        'w-[46px] shrink-0 px-1 py-1 text-[12px] font-bold border-r flex items-center justify-center',
+                        'w-[44px] shrink-0 px-1 text-[12px] font-bold border-r flex items-center justify-center',
+                        showSchedule ? 'py-[1.5px]' : 'py-1',
                         t.isMono ? 'border-black text-black bg-neutral-100' : cn(t.tableBorder, 'text-slate-600 bg-slate-50')
                       )}
                     >
                       মাতা
                     </div>
-                    <div className="flex-1 min-w-0 px-2 py-1 flex items-center">
-                      <span className="text-[12px] font-bold text-slate-800 uppercase truncate leading-[1.15]">
+                    <div className={cn('flex-1 min-w-0 px-1.5 flex items-center', showSchedule ? 'py-[1.5px]' : 'py-1')}>
+                      <span className="text-[12px] font-bold text-slate-800 uppercase truncate leading-[1.1]">
                         {student.motherName}
                       </span>
                     </div>
@@ -684,7 +718,7 @@ export function SingleAdmitCardFront({
 
                 {/* Economical Single Row: Class | Roll | DOB */}
                 {(options.showClassRoll || options.showIdDob) && (
-                  <div className={cn('flex items-stretch min-w-0 border-b', t.isMono ? 'border-black' : t.tableBorder)}>
+                  <div className={cn('flex-1 flex items-stretch min-w-0 border-b last:border-b-0', t.isMono ? 'border-black' : t.tableBorder)}>
                     {options.showClassRoll && (
                       <>
                         <div
@@ -695,14 +729,15 @@ export function SingleAdmitCardFront({
                         >
                           <div
                             className={cn(
-                              'w-[42px] shrink-0 px-1 py-1 text-[12px] font-bold border-r flex items-center justify-center',
+                              'w-[42px] shrink-0 px-1 text-[12px] font-bold border-r flex items-center justify-center',
+                              showSchedule ? 'py-[2px]' : 'py-1',
                               t.isMono ? 'border-black text-black bg-neutral-100' : cn(t.tableBorder, 'text-slate-600 bg-slate-50')
                             )}
                           >
                             শ্ৰেণী
                           </div>
-                          <div className="flex-1 min-w-0 px-1.5 py-1 flex items-center">
-                            <span className="text-[12px] font-extrabold text-slate-950 tracking-tight truncate leading-[1.15]">
+                          <div className={cn('flex-1 min-w-0 px-1.5 flex items-center', showSchedule ? 'py-[2px]' : 'py-1')}>
+                            <span className="text-[12px] font-extrabold text-slate-950 tracking-tight truncate leading-[1.1]">
                               {student.className || '—'}
                               {student.section ? ` - ${student.section}` : ''}
                             </span>
@@ -717,14 +752,15 @@ export function SingleAdmitCardFront({
                         >
                           <div
                             className={cn(
-                              'w-[36px] shrink-0 px-1 py-1 text-[12px] font-bold border-r flex items-center justify-center',
+                              'w-[36px] shrink-0 px-1 text-[12px] font-bold border-r flex items-center justify-center',
+                              showSchedule ? 'py-[2px]' : 'py-1',
                               t.isMono ? 'border-black text-black bg-neutral-100' : cn(t.tableBorder, 'text-slate-600 bg-slate-50')
                             )}
                           >
                             ৰোল
                           </div>
-                          <div className={cn('flex-1 min-w-0 px-1.5 py-1 flex items-center justify-center', t.isMono ? 'bg-white' : t.stripeBg)}>
-                            <span className={cn('text-[13px] font-sans font-black tabular-nums tracking-tight truncate leading-[1.1]', t.accentText)}>
+                          <div className={cn('flex-1 min-w-0 px-1.5 flex items-center justify-center', showSchedule ? 'py-[2px]' : 'py-1', t.isMono ? 'bg-white' : t.stripeBg)}>
+                            <span className={cn('text-[12.5px] font-sans font-black tabular-nums tracking-tight truncate leading-[1.1]', t.accentText)}>
                               {student.roll || '—'}
                             </span>
                           </div>
@@ -736,14 +772,15 @@ export function SingleAdmitCardFront({
                       <div className="flex-[1.12] flex items-stretch min-w-0">
                         <div
                           className={cn(
-                            'w-[38px] shrink-0 px-1 py-1 text-[12px] font-bold border-r flex items-center justify-center',
+                            'w-[38px] shrink-0 px-1 text-[12px] font-bold border-r flex items-center justify-center',
+                            showSchedule ? 'py-[2px]' : 'py-1',
                             t.isMono ? 'border-black text-black bg-neutral-100' : cn(t.tableBorder, 'text-slate-600 bg-slate-50')
                           )}
                         >
                           জন্ম
                         </div>
-                        <div className="flex-1 min-w-0 px-1.5 py-1 flex items-center">
-                          <span className="text-[12px] font-sans font-bold text-slate-900 tabular-nums tracking-tight truncate leading-[1.15]">
+                        <div className={cn('flex-1 min-w-0 px-1.5 flex items-center', showSchedule ? 'py-[2px]' : 'py-1')}>
+                          <span className="text-[12px] font-sans font-bold text-slate-900 tabular-nums tracking-tight truncate leading-[1.1]">
                             {student.dob || '—'}
                           </span>
                         </div>
@@ -756,7 +793,7 @@ export function SingleAdmitCardFront({
                 {((!options.showQrCode && options.showIdDob) || options.examCenter?.trim()) && (
                   <div
                     className={cn(
-                      'min-w-0 border-b',
+                      'flex-1 min-w-0 border-b last:border-b-0',
                       !options.showQrCode && options.showIdDob && options.examCenter?.trim()
                         ? 'grid grid-cols-2'
                         : 'flex items-stretch',
@@ -806,36 +843,22 @@ export function SingleAdmitCardFront({
                   </div>
                 )}
               </div>
-
-              {/* Clean Footer Cue inside Particulars Box */}
-              {options.showBackCue && (
-                <div
-                  className={cn(
-                    'mt-auto px-2 py-1 border-t flex items-center justify-between gap-1 text-[12px] font-bold leading-[1.1]',
-                    t.isMono ? 'border-black bg-neutral-100 text-black' : cn(t.tableBorder, t.stripeBg, 'text-slate-700')
-                  )}
-                >
-                  <span className="truncate">সময়সূচী পাছফালে (Back Page)</span>
-                  <span className={cn('font-sans font-black uppercase text-[12px] shrink-0 tracking-wide', t.accentText)}>
-                    FRONT
-                  </span>
-                </div>
-              )}
             </div>
 
             {/* Right Rail: Scannable Vector QR Code + Student ID No. */}
             {options.showQrCode && (
-              <div className="w-[104px] shrink-0 flex flex-col justify-center items-center">
+              <div className={cn('shrink-0 flex flex-col justify-center items-center', showSchedule ? 'w-[84px]' : 'w-[104px]')}>
                 <div
                   className={cn(
-                    'w-full h-full rounded-[2px] border bg-white p-1 flex flex-col items-center justify-center gap-1',
+                    'w-full h-full rounded-[2px] border bg-white flex flex-col items-center justify-center',
+                    showSchedule ? 'p-[2px] gap-[1px]' : 'p-1 gap-1',
                     t.isMono ? 'border-black' : t.tableBorder
                   )}
                 >
                   <QRCodeSVG
                     value={qrValue}
-                    size={82}
-                    level="M"
+                    size={showSchedule ? 44 : 82}
+                    level={showSchedule ? 'L' : 'M'}
                     fgColor={t.qrFg}
                     bgColor="#ffffff"
                     marginSize={0}
@@ -854,11 +877,157 @@ export function SingleAdmitCardFront({
             )}
           </div>
 
+          {/* Economical Inline Assamese Exam Schedule Table (Directly Below Student Details) */}
+          {showSchedule && (
+            <div
+              className={cn(
+                'flex-1 min-h-0 flex flex-col rounded-[2px] border overflow-hidden bg-white',
+                t.isMono ? 'border-black' : t.tableBorder
+              )}
+            >
+              <div
+                className={cn(
+                  'px-2 py-[1.5px] border-b flex items-center justify-between gap-2 shrink-0',
+                  t.isMono ? 'bg-neutral-100 border-black' : cn(t.stripeBg, t.tableBorder)
+                )}
+              >
+                <span className={cn('text-[12px] font-extrabold leading-[1.08] truncate', t.titleColor)}>
+                  পৰীক্ষাৰ সময়সূচী · SCHEDULE
+                </span>
+                {scheduleMetaRight && (
+                  <span className={cn('text-[12px] font-semibold leading-[1.08] whitespace-nowrap shrink-0', t.accentText)}>
+                    {scheduleMetaRight}
+                  </span>
+                )}
+              </div>
+
+              <div className="flex-1 min-h-0 overflow-hidden">
+                <table className="w-full h-full table-fixed border-collapse text-[12px] leading-[1.08]">
+                  <thead>
+                    <tr className={cn(t.tableHeadBg, t.tableHeadText)}>
+                      <th
+                        className={cn(
+                          'py-[1.5px] px-1 text-left font-bold border-b border-r w-[86px]',
+                          t.isMono ? 'border-black' : t.tableBorder
+                        )}
+                      >
+                        তাৰিখ
+                      </th>
+                      {options.showDayColumn && (
+                        <th
+                          className={cn(
+                            'py-[1.5px] px-1.5 text-left font-bold border-b border-r w-[84px]',
+                            t.isMono ? 'border-black' : t.tableBorder
+                          )}
+                        >
+                          বাৰ
+                        </th>
+                      )}
+                      <th
+                        className={cn(
+                          'py-[1.5px] px-1.5 text-left font-bold border-b border-r last:border-r-0',
+                          t.isMono ? 'border-black' : t.tableBorder
+                        )}
+                      >
+                        বিষয়
+                      </th>
+                      {options.showTimeColumn && (
+                        <th
+                          className={cn(
+                            'py-[1.5px] px-1 text-center font-bold border-b border-r last:border-r-0 w-[96px]',
+                            t.isMono ? 'border-black' : t.tableBorder
+                          )}
+                        >
+                          সময়
+                        </th>
+                      )}
+                      {options.showRoomColumn && (
+                        <th
+                          className={cn(
+                            'py-[1.5px] px-1 text-center font-bold border-b w-[44px]',
+                            t.isMono ? 'border-black' : t.tableBorder
+                          )}
+                        >
+                          কোঠা
+                        </th>
+                      )}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {visibleFrontSchedule.length === 0 ? (
+                      <tr>
+                        <td
+                          colSpan={frontColCount}
+                          className="py-4 text-center text-slate-600 text-[12px] font-semibold"
+                        >
+                          পৰীক্ষাৰ সময়সূচী সংযোগ কৰা হোৱা নাই
+                        </td>
+                      </tr>
+                    ) : (
+                      visibleFrontSchedule.map((row, idx) => (
+                        <tr
+                          key={row.id || idx}
+                          className={cn(
+                            idx % 2 === 1 ? (t.isMono ? 'bg-neutral-50' : t.stripeBg) : 'bg-white',
+                            idx < visibleFrontSchedule.length - 1 && 'border-b',
+                            t.isMono ? 'border-black/40' : t.tableBorder
+                          )}
+                        >
+                          <td
+                            className={cn(
+                              'py-[1px] px-1 font-sans font-bold text-slate-900 border-r whitespace-nowrap tabular-nums tracking-tight text-[12px]',
+                              t.isMono ? 'border-black/40' : t.tableBorder
+                            )}
+                          >
+                            {row.date || '—'}
+                          </td>
+                          {options.showDayColumn && (
+                            <td
+                              className={cn(
+                                'py-[1px] px-1.5 text-slate-900 border-r whitespace-nowrap truncate text-[12px]',
+                                t.isMono ? 'border-black/40' : t.tableBorder
+                              )}
+                            >
+                              {row.day || '—'}
+                            </td>
+                          )}
+                          <td
+                            className={cn(
+                              'py-[1px] px-1.5 font-bold text-slate-950 border-r last:border-r-0 truncate text-[12px]',
+                              t.isMono ? 'border-black/40' : t.tableBorder
+                            )}
+                          >
+                            {row.subject || '—'}
+                          </td>
+                          {options.showTimeColumn && (
+                            <td
+                              className={cn(
+                                'py-[1px] px-1 text-center font-sans text-slate-900 border-r last:border-r-0 whitespace-nowrap tabular-nums tracking-tight text-[12px]',
+                                t.isMono ? 'border-black/40' : t.tableBorder
+                              )}
+                            >
+                              {row.time || '—'}
+                            </td>
+                          )}
+                          {options.showRoomColumn && (
+                            <td className="py-[1px] px-1 text-center font-sans font-bold text-slate-950 tabular-nums tracking-tight text-[12px]">
+                              {row.room || '—'}
+                            </td>
+                          )}
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
           {/* Official Segmented Fee Clearance Ledger Strip */}
           {options.showFeeColumn && (
             <div
               className={cn(
-                'rounded-[2px] border overflow-hidden flex items-stretch text-[12px] leading-[1.15] shrink-0 bg-white',
+                'rounded-[2px] border overflow-hidden flex items-stretch text-[12px] leading-[1.1] shrink-0 bg-white',
                 t.isMono ? 'border-black' : t.tableBorder
               )}
             >
@@ -981,9 +1150,9 @@ export function SingleAdmitCardFront({
 
           {/* 2-Column Signatures Row (NO Controller of Exams) */}
           {options.showSignatures && (
-            <div className="grid grid-cols-2 gap-12 pt-3 px-3 items-end shrink-0">
+            <div className={cn('grid grid-cols-2 gap-12 px-3 items-end shrink-0', showSchedule ? 'pt-2.5' : 'pt-3')}>
               <div className="text-center">
-                <div className={cn('border-t-[1.5px] pt-0.5 text-[12px] font-extrabold leading-[1.1]', t.sigLine, t.accentText)}>
+                <div className={cn('border-t-[1.5px] pt-0.5 text-[12px] font-extrabold leading-[1.08]', t.sigLine, t.accentText)}>
                   শ্ৰেণী শিক্ষক (Class Teacher)
                 </div>
               </div>
@@ -993,10 +1162,10 @@ export function SingleAdmitCardFront({
                     src={school.principalSignatureUrl}
                     alt="Principal Signature"
                     referrerPolicy="no-referrer"
-                    className="h-5 mx-auto object-contain -mb-0.5"
+                    className={cn('mx-auto object-contain -mb-0.5', showSchedule ? 'h-4 -mt-2' : 'h-5')}
                   />
                 )}
-                <div className={cn('border-t-[1.5px] pt-0.5 text-[12px] font-extrabold leading-[1.1]', t.sigLine, t.accentText)}>
+                <div className={cn('border-t-[1.5px] pt-0.5 text-[12px] font-extrabold leading-[1.08]', t.sigLine, t.accentText)}>
                   অধ্যক্ষ (Principal)
                 </div>
               </div>
@@ -1319,6 +1488,7 @@ export function AdmitCardQuadSheet({
         template={template}
         student={student}
         school={school}
+        schedule={schedule}
         options={options}
       />
     );

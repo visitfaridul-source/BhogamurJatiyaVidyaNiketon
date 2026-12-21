@@ -192,7 +192,7 @@ export default function ResultDocumentsStudio() {
     }
   }, [acOptions]);
 
-  const [acPreviewSide, setAcPreviewSide] = useState<AdmitCardPrintSide>('both');
+  const [acPreviewSide, setAcPreviewSide] = useState<AdmitCardPrintSide>('front');
   const [acPrintAll, setAcPrintAll] = useState(false);
   const [printKind, setPrintKind] = useState<DocTab>('marksheets');
 
@@ -581,9 +581,9 @@ export default function ResultDocumentsStudio() {
           showMotherName: false,
           showClassRoll: true,
           showIdDob: false,
-          showBackCue: false,
           showPhoto: true,
           showQrCode: true,
+          showScheduleOnFront: false,
           showFeeColumn: false,
           showSignatures: true,
           showWatermark: false,
@@ -607,8 +607,7 @@ export default function ResultDocumentsStudio() {
           examCenter: prev.examCenter,
           duplexFlip: prev.duplexFlip,
           printSide: prev.printSide,
-          showMotherName: false,
-          showBackCue: false
+          showMotherName: false
         };
       }
       return {
@@ -1223,9 +1222,9 @@ export default function ResultDocumentsStudio() {
                           ['showMotherName', 'Mother Name'],
                           ['showClassRoll', 'Class & Roll'],
                           ['showIdDob', 'ID & DOB'],
-                          ['showBackCue', 'Back Page Cue'],
                           ['showPhoto', 'Student Photo'],
                           ['showQrCode', 'Front QR Code'],
+                          ['showScheduleOnFront', 'Exam Schedule'],
                           ['showFeeColumn', 'Fee Status Strip'],
                           ['showSignatures', 'Teacher/Principal'],
                           ['showWatermark', 'Watermark']
@@ -1471,7 +1470,9 @@ export default function ResultDocumentsStudio() {
             {(acPreviewSide === 'front' || acPreviewSide === 'both') && (
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between px-1 text-[11px] font-bold text-slate-700">
-                  <span>Sheet {acPageIdx + 1} · FRONT (A4 Landscape · 4 Admit Cards with QR)</span>
+                  <span>
+                    Sheet {acPageIdx + 1} · FRONT (A4 Landscape · 4 Admit Cards{acOptions.showScheduleOnFront ? ' + Schedule' : ' with QR'})
+                  </span>
                   <span className="font-mono text-[10px] text-teal-700">{activeAdmitPage.length} / 4 slots</span>
                 </div>
                 <div
