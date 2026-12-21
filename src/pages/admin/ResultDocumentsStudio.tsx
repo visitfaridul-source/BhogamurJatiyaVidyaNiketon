@@ -445,7 +445,7 @@ export default function ResultDocumentsStudio() {
           roll: resolvedRoll || formatSerialRoll(res.roll || matched?.roll) || '',
           dob: matched?.dob || '',
           photoUrl: rawPhoto || '',
-          examName: res.examName || (selectedExam !== 'ALL' ? selectedExam : 'Examination'),
+          examName: res.examName || (selectedExam !== 'ALL' ? selectedExam : uniqueExams[0] || ''),
           fee: getStudentFeeSummary(res.studentId || matched?.id || '', res.studentName || matched?.name || '')
         };
       });
@@ -482,14 +482,14 @@ export default function ResultDocumentsStudio() {
             roll: formatSerialRoll(s.roll) || s.roll || '',
             dob: s.dob || '',
             photoUrl: rawPhoto || '',
-            examName: selectedExam !== 'ALL' ? selectedExam : 'Examination',
+            examName: selectedExam !== 'ALL' ? selectedExam : uniqueExams[0] || '',
             fee: getStudentFeeSummary(s.id, s.name)
           };
         });
     }
 
     return [];
-  }, [activeResults, scope, students, selectedClass, selectedExam, searchQuery, feesTransactions]);
+  }, [activeResults, scope, students, selectedClass, selectedExam, uniqueExams, searchQuery, feesTransactions]);
 
   // 4-per-A4 Landscape sheet (2×2 duplex grid, keeps classes neatly grouped in order)
   const admitPages = useMemo(() => {
@@ -602,6 +602,7 @@ export default function ResultDocumentsStudio() {
         return {
           ...prev,
           ...DEFAULT_ADMIT_CARD_OPTIONS,
+          customExamName: prev.customExamName,
           examFeeNote: prev.examFeeNote,
           examCenter: prev.examCenter,
           duplexFlip: prev.duplexFlip,
@@ -613,6 +614,7 @@ export default function ResultDocumentsStudio() {
       return {
         ...prev,
         ...DEFAULT_ADMIT_CARD_OPTIONS,
+        customExamName: prev.customExamName,
         examFeeNote: prev.examFeeNote,
         examCenter: prev.examCenter,
         duplexFlip: prev.duplexFlip,
@@ -1102,6 +1104,34 @@ export default function ResultDocumentsStudio() {
             ) : (
               <>
                 <div className="grid grid-cols-1 gap-1.5">
+                  <div>
+                    <input
+                      type="text"
+                      list="admit-exam-name-presets"
+                      value={acOptions.customExamName || ''}
+                      onChange={(e) => setAcOptions((prev) => ({ ...prev, customExamName: e.target.value }))}
+                      placeholder="Exam Name (e.g. Annual Examination)"
+                      style={{ fontFamily: "'Tiro Bangla', 'Noto Sans Bengali', Georgia, serif" }}
+                      className="w-full h-7 px-2 rounded-md border border-indigo-300 bg-indigo-50/30 text-[11px] font-bold text-slate-900 outline-none focus:border-indigo-600"
+                    />
+                    <datalist id="admit-exam-name-presets">
+                      {Array.from(
+                        new Set([
+                          ...uniqueExams,
+                          'Annual Examination',
+                          'Half-Yearly Examination',
+                          'Unit Test - I',
+                          'Unit Test - II',
+                          'Pre-Final Examination',
+                          'বাৰ্ষিক পৰীক্ষা',
+                          'অৰ্ধ-বাৰ্ষিক পৰীক্ষা',
+                          'প্ৰথম একক পৰীক্ষা'
+                        ])
+                      ).map((name) => (
+                        <option key={name} value={name} />
+                      ))}
+                    </datalist>
+                  </div>
                   <input
                     type="text"
                     value={acOptions.examFeeNote}

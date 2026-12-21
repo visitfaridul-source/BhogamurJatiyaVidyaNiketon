@@ -174,6 +174,7 @@ export interface AdmitCardOptions {
   showInvigilatorSign: boolean;
   // Sheet / Layout
   showCutLine: boolean;
+  customExamName?: string;
   examFeeNote: string;
   examCenter?: string;
   duplexFlip: AdmitCardDuplexFlip;
@@ -227,6 +228,7 @@ export const DEFAULT_ADMIT_CARD_OPTIONS: AdmitCardOptions = {
   showBackQr: true,
   showInvigilatorSign: true,
   showCutLine: true,
+  customExamName: '',
   examFeeNote: 'পৰীক্ষাৰ মাচুল / Exam Fee',
   examCenter: '',
   duplexFlip: 'short-edge',
@@ -395,14 +397,18 @@ const getInitials = (name: string) =>
 
 const formatINR = (amount: number) => `₹${Math.round(amount || 0).toLocaleString('en-IN')}`;
 
-const buildAdmitQrPayload = (student: AdmitCardStudentData, school: MarksheetSchoolInfo) =>
+const buildAdmitQrPayload = (
+  student: AdmitCardStudentData,
+  school: MarksheetSchoolInfo,
+  resolvedExamName?: string
+) =>
   JSON.stringify({
     s: school.schoolName || 'School',
     id: student.studentId || student.id || '',
     n: student.name || '',
     c: student.section ? `${student.className}-${student.section}` : student.className || '',
     r: student.roll || '',
-    e: student.examName || '',
+    e: resolvedExamName || student.examName || '',
     f: student.fee.status
   });
 
@@ -440,7 +446,8 @@ export function SingleAdmitCardFront({
 }: Omit<SingleAdmitCardProps, 'schedule'>) {
   const t = THEMES[template] || THEMES['royal-pass'];
   const feeTone = getFeeTone(student.fee.status, t.isMono);
-  const qrValue = buildAdmitQrPayload(student, school);
+  const displayExamName = (options.customExamName || '').trim() || student.examName || '';
+  const qrValue = buildAdmitQrPayload(student, school, displayExamName);
 
   return (
     <div
@@ -557,15 +564,14 @@ export function SingleAdmitCardFront({
               প্ৰৱেশ পত্ৰ · ADMIT CARD
             </div>
 
-            {options.showExamSession && (
+            {options.showExamSession && (displayExamName || school.sessionLabel) && (
               <div
                 className={cn(
                   'w-full text-[12px] font-semibold leading-[1.1] truncate',
                   t.headerSub
                 )}
               >
-                {student.examName || 'Examination'}
-                {school.sessionLabel ? ` · ${school.sessionLabel}` : ''}
+                {[displayExamName, school.sessionLabel].filter(Boolean).join(' · ')}
               </div>
             )}
           </div>
@@ -609,53 +615,60 @@ export function SingleAdmitCardFront({
               )}
             >
               <div className="flex flex-col min-w-0">
-                {/* Candidate Name — Prominent Header Row */}
+                {/* Row 1: Candidate Name + Father's Name Side-by-Side */}
                 <div
                   className={cn(
-                    'flex items-stretch min-w-0 border-b',
+                    'min-w-0 border-b',
+                    options.showFatherName ? 'grid grid-cols-2' : 'flex items-stretch',
                     t.isMono ? 'bg-neutral-100 border-black' : cn(t.stripeBg, t.tableBorder)
                   )}
                 >
                   <div
                     className={cn(
-                      'w-[54px] shrink-0 px-1.5 py-1.5 text-[12px] font-bold border-r flex items-center justify-center',
-                      t.isMono ? 'border-black text-black bg-neutral-200/70' : cn(t.tableBorder, 'text-slate-700 bg-black/[0.03]')
+                      'flex items-stretch min-w-0',
+                      options.showFatherName && cn('border-r', t.isMono ? 'border-black' : t.tableBorder)
                     )}
                   >
-                    নাম
-                  </div>
-                  <div className="flex-1 min-w-0 px-2 py-1.5 flex items-center">
-                    <span className={cn('text-[14.5px] font-extrabold uppercase tracking-tight truncate leading-[1.15]', t.accentText)}>
-                      {student.name || '—'}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Father's Name */}
-                {options.showFatherName && (
-                  <div className={cn('flex items-stretch min-w-0 border-b', t.isMono ? 'border-black' : t.tableBorder)}>
                     <div
                       className={cn(
-                        'w-[54px] shrink-0 px-1.5 py-1 text-[12px] font-bold border-r flex items-center justify-center',
-                        t.isMono ? 'border-black text-black bg-neutral-100' : cn(t.tableBorder, 'text-slate-600 bg-slate-50')
+                        'w-[46px] shrink-0 px-1 py-1.5 text-[12px] font-bold border-r flex items-center justify-center',
+                        t.isMono ? 'border-black text-black bg-neutral-200/70' : cn(t.tableBorder, 'text-slate-700 bg-black/[0.03]')
                       )}
                     >
-                      পিতা
+                      নাম
                     </div>
-                    <div className="flex-1 min-w-0 px-2 py-1 flex items-center">
-                      <span className="text-[12.5px] font-bold text-slate-900 uppercase truncate leading-[1.15]">
-                        {student.fatherName || '—'}
+                    <div className="flex-1 min-w-0 px-2 py-1.5 flex items-center">
+                      <span className={cn('text-[13px] font-extrabold uppercase tracking-tight truncate leading-[1.15]', t.accentText)}>
+                        {student.name || '—'}
                       </span>
                     </div>
                   </div>
-                )}
+
+                  {options.showFatherName && (
+                    <div className="flex items-stretch min-w-0 bg-white">
+                      <div
+                        className={cn(
+                          'w-[46px] shrink-0 px-1 py-1.5 text-[12px] font-bold border-r flex items-center justify-center',
+                          t.isMono ? 'border-black text-black bg-neutral-100' : cn(t.tableBorder, 'text-slate-600 bg-slate-50')
+                        )}
+                      >
+                        পিতা
+                      </div>
+                      <div className="flex-1 min-w-0 px-2 py-1.5 flex items-center">
+                        <span className="text-[12.5px] font-bold text-slate-900 uppercase truncate leading-[1.15]">
+                          {student.fatherName || '—'}
+                        </span>
+                      </div>
+                    </div>
+                  )}
+                </div>
 
                 {/* Mother's Name */}
                 {options.showMotherName && student.motherName && student.motherName !== '-' && (
                   <div className={cn('flex items-stretch min-w-0 border-b', t.isMono ? 'border-black' : t.tableBorder)}>
                     <div
                       className={cn(
-                        'w-[54px] shrink-0 px-1.5 py-1 text-[12px] font-bold border-r flex items-center justify-center',
+                        'w-[46px] shrink-0 px-1 py-1 text-[12px] font-bold border-r flex items-center justify-center',
                         t.isMono ? 'border-black text-black bg-neutral-100' : cn(t.tableBorder, 'text-slate-600 bg-slate-50')
                       )}
                     >
@@ -675,7 +688,7 @@ export function SingleAdmitCardFront({
                     <div className={cn('flex items-stretch min-w-0 border-r', t.isMono ? 'border-black' : t.tableBorder)}>
                       <div
                         className={cn(
-                          'w-[54px] shrink-0 px-1 py-1 text-[12px] font-bold border-r flex items-center justify-center',
+                          'w-[46px] shrink-0 px-1 py-1 text-[12px] font-bold border-r flex items-center justify-center',
                           t.isMono ? 'border-black text-black bg-neutral-100' : cn(t.tableBorder, 'text-slate-600 bg-slate-50')
                         )}
                       >
@@ -691,7 +704,7 @@ export function SingleAdmitCardFront({
                     <div className="flex items-stretch min-w-0">
                       <div
                         className={cn(
-                          'w-[48px] shrink-0 px-1 py-1 text-[12px] font-bold border-r flex items-center justify-center',
+                          'w-[46px] shrink-0 px-1 py-1 text-[12px] font-bold border-r flex items-center justify-center',
                           t.isMono ? 'border-black text-black bg-neutral-100' : cn(t.tableBorder, 'text-slate-600 bg-slate-50')
                         )}
                       >
@@ -706,48 +719,98 @@ export function SingleAdmitCardFront({
                   </div>
                 )}
 
-                {/* Symmetrical 2-Column Row: ID & DOB */}
+                {/* DOB (+ ID fallback when QR is hidden, or paired with Exam Center when QR is shown) */}
                 {options.showIdDob && (
-                  <div className={cn('grid grid-cols-2 min-w-0 border-b', t.isMono ? 'border-black' : t.tableBorder)}>
-                    <div className={cn('flex items-stretch min-w-0 border-r', t.isMono ? 'border-black' : t.tableBorder)}>
-                      <div
-                        className={cn(
-                          'w-[54px] shrink-0 px-1 py-1 text-[12px] font-sans font-bold border-r flex items-center justify-center tracking-tight',
-                          t.isMono ? 'border-black text-black bg-neutral-100' : cn(t.tableBorder, 'text-slate-600 bg-slate-50')
+                  <div
+                    className={cn(
+                      'min-w-0 border-b',
+                      !options.showQrCode || options.examCenter?.trim() ? 'grid grid-cols-2' : 'flex items-stretch',
+                      t.isMono ? 'border-black' : t.tableBorder
+                    )}
+                  >
+                    {!options.showQrCode ? (
+                      <>
+                        <div className={cn('flex items-stretch min-w-0 border-r', t.isMono ? 'border-black' : t.tableBorder)}>
+                          <div
+                            className={cn(
+                              'w-[46px] shrink-0 px-1 py-1 text-[12px] font-sans font-bold border-r flex items-center justify-center tracking-tight',
+                              t.isMono ? 'border-black text-black bg-neutral-100' : cn(t.tableBorder, 'text-slate-600 bg-slate-50')
+                            )}
+                          >
+                            ID
+                          </div>
+                          <div className="flex-1 min-w-0 px-2 py-1 flex items-center">
+                            <span className="text-[12px] font-sans font-extrabold text-slate-900 tracking-tight truncate leading-[1.15]">
+                              {student.studentId || '—'}
+                            </span>
+                          </div>
+                        </div>
+                        <div className="flex items-stretch min-w-0">
+                          <div
+                            className={cn(
+                              'w-[46px] shrink-0 px-1 py-1 text-[12px] font-bold border-r flex items-center justify-center',
+                              t.isMono ? 'border-black text-black bg-neutral-100' : cn(t.tableBorder, 'text-slate-600 bg-slate-50')
+                            )}
+                          >
+                            জন্ম
+                          </div>
+                          <div className="flex-1 min-w-0 px-2 py-1 flex items-center">
+                            <span className="text-[12px] font-sans font-bold text-slate-900 tabular-nums tracking-tight truncate leading-[1.15]">
+                              {student.dob || '—'}
+                            </span>
+                          </div>
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <div
+                          className={cn(
+                            'flex items-stretch min-w-0',
+                            options.examCenter?.trim() && cn('border-r', t.isMono ? 'border-black' : t.tableBorder)
+                          )}
+                        >
+                          <div
+                            className={cn(
+                              'w-[46px] shrink-0 px-1 py-1 text-[12px] font-bold border-r flex items-center justify-center',
+                              t.isMono ? 'border-black text-black bg-neutral-100' : cn(t.tableBorder, 'text-slate-600 bg-slate-50')
+                            )}
+                          >
+                            জন্ম
+                          </div>
+                          <div className="flex-1 min-w-0 px-2 py-1 flex items-center">
+                            <span className="text-[12px] font-sans font-bold text-slate-900 tabular-nums tracking-tight truncate leading-[1.15]">
+                              {student.dob || '—'}
+                            </span>
+                          </div>
+                        </div>
+                        {options.examCenter?.trim() && (
+                          <div className="flex items-stretch min-w-0">
+                            <div
+                              className={cn(
+                                'w-[46px] shrink-0 px-1 py-1 text-[12px] font-bold border-r flex items-center justify-center',
+                                t.isMono ? 'border-black text-black bg-neutral-100' : cn(t.tableBorder, 'text-slate-600 bg-slate-50')
+                              )}
+                            >
+                              কেন্দ্ৰ
+                            </div>
+                            <div className="flex-1 min-w-0 px-2 py-1 flex items-center">
+                              <span className="text-[12px] font-bold text-slate-900 truncate leading-[1.15]">
+                                {options.examCenter}
+                              </span>
+                            </div>
+                          </div>
                         )}
-                      >
-                        ID
-                      </div>
-                      <div className="flex-1 min-w-0 px-2 py-1 flex items-center">
-                        <span className="text-[12px] font-sans font-extrabold text-slate-900 tracking-tight truncate leading-[1.15]">
-                          {student.studentId || '—'}
-                        </span>
-                      </div>
-                    </div>
-                    <div className="flex items-stretch min-w-0">
-                      <div
-                        className={cn(
-                          'w-[48px] shrink-0 px-1 py-1 text-[12px] font-bold border-r flex items-center justify-center',
-                          t.isMono ? 'border-black text-black bg-neutral-100' : cn(t.tableBorder, 'text-slate-600 bg-slate-50')
-                        )}
-                      >
-                        জন্ম
-                      </div>
-                      <div className="flex-1 min-w-0 px-2 py-1 flex items-center">
-                        <span className="text-[12px] font-sans font-bold text-slate-900 tabular-nums tracking-tight truncate leading-[1.15]">
-                          {student.dob || '—'}
-                        </span>
-                      </div>
-                    </div>
+                      </>
+                    )}
                   </div>
                 )}
 
-                {/* Optional Exam Center Row */}
-                {options.examCenter?.trim() && (
+                {/* Standalone Exam Center Row (when DOB row didn't already show it) */}
+                {options.examCenter?.trim() && (!options.showIdDob || !options.showQrCode) && (
                   <div className={cn('flex items-stretch min-w-0 border-b', t.isMono ? 'border-black' : t.tableBorder)}>
                     <div
                       className={cn(
-                        'w-[54px] shrink-0 px-1.5 py-1 text-[12px] font-bold border-r flex items-center justify-center',
+                        'w-[46px] shrink-0 px-1 py-1 text-[12px] font-bold border-r flex items-center justify-center',
                         t.isMono ? 'border-black text-black bg-neutral-100' : cn(t.tableBorder, 'text-slate-600 bg-slate-50')
                       )}
                     >
@@ -778,25 +841,31 @@ export function SingleAdmitCardFront({
               )}
             </div>
 
-            {/* Right Rail: Scannable Vector QR Code Verification Box */}
+            {/* Right Rail: Scannable Vector QR Code + Student ID No. */}
             {options.showQrCode && (
-              <div className="w-[96px] shrink-0 flex flex-col justify-center items-center">
+              <div className="w-[104px] shrink-0 flex flex-col justify-center items-center">
                 <div
                   className={cn(
-                    'w-full h-full rounded-[2px] border bg-white p-1.5 flex flex-col items-center justify-center gap-1',
+                    'w-full h-full rounded-[2px] border bg-white p-1 flex flex-col items-center justify-center gap-1',
                     t.isMono ? 'border-black' : t.tableBorder
                   )}
                 >
                   <QRCodeSVG
                     value={qrValue}
-                    size={80}
+                    size={82}
                     level="M"
                     fgColor={t.qrFg}
                     bgColor="#ffffff"
                     marginSize={0}
                   />
-                  <span className={cn('text-[12px] font-sans font-extrabold tracking-tight uppercase leading-none', t.isMono ? 'text-black' : t.accentText)}>
-                    SCAN QR
+                  <span
+                    title={student.studentId || ''}
+                    className={cn(
+                      'w-full text-center text-[12px] font-sans font-extrabold tabular-nums tracking-tight leading-none truncate px-0.5',
+                      t.isMono ? 'text-black' : t.accentText
+                    )}
+                  >
+                    {student.studentId || '—'}
                   </span>
                 </div>
               </div>
@@ -969,7 +1038,8 @@ export function SingleAdmitCardBack({
   const maxRows = 9;
   const visibleSchedule = schedule.slice(0, maxRows);
   const feeTone = getFeeTone(student.fee.status, t.isMono);
-  const qrValue = buildAdmitQrPayload(student, school);
+  const displayExamName = (options.customExamName || '').trim() || student.examName || '';
+  const qrValue = buildAdmitQrPayload(student, school, displayExamName);
   const backColCount =
     2 +
     (options.showDayColumn ? 1 : 0) +
@@ -1036,9 +1106,9 @@ export function SingleAdmitCardBack({
               <div className={cn('text-[12.5px] font-extrabold leading-[1.1] truncate', t.titleColor)}>
                 পৰীক্ষাৰ সময়সূচী · SCHEDULE
               </div>
-              {options.showExamSession && (
+              {options.showExamSession && (displayExamName || school.sessionLabel) && (
                 <div className={cn('text-[12px] leading-[1.1] truncate', t.headerSub)}>
-                  {student.examName || 'Examination'}
+                  {[displayExamName, school.sessionLabel].filter(Boolean).join(' · ')}
                 </div>
               )}
             </div>
