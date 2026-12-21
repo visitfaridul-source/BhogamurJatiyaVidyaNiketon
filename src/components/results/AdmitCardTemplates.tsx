@@ -946,22 +946,19 @@ export function SingleAdmitCardFront({
               {/* Print-Safe Vertical Title Section (-rotate-90 keeps authentic Tiro Bangla conjuncts razor-sharp) */}
               <div
                 className={cn(
-                  'w-[30px] shrink-0 border-r-[1.5px] flex items-center justify-center overflow-hidden',
+                  'w-[32px] shrink-0 border-r-[1.5px] flex items-center justify-center overflow-hidden',
                   t.isMono ? 'bg-neutral-100 border-black' : cn(t.stripeBg, t.sigLine)
                 )}
               >
                 <div
                   style={{ fontFamily: TIRO_FONT }}
-                  className={cn(
-                    '-rotate-90 flex items-center justify-center gap-1.5 whitespace-nowrap leading-none',
-                    t.isMono ? 'text-black' : t.titleColor
-                  )}
+                  className="-rotate-90 flex items-center justify-center gap-1.5 whitespace-nowrap leading-none text-black"
                 >
-                  <span aria-hidden="true" className="w-2.5 h-[1px] bg-current opacity-50 shrink-0" />
-                  <span className="text-[13.5px] font-normal tracking-[0.02em] leading-none">
+                  <span aria-hidden="true" className="w-2 h-[1px] bg-black/60 shrink-0" />
+                  <span className="text-[16px] font-normal tracking-[0.01em] leading-none text-black">
                     পৰীক্ষাৰ সময়সূচী
                   </span>
-                  <span aria-hidden="true" className="w-2.5 h-[1px] bg-current opacity-50 shrink-0" />
+                  <span aria-hidden="true" className="w-2 h-[1px] bg-black/60 shrink-0" />
                 </div>
               </div>
 
@@ -1583,7 +1580,7 @@ export function AdmitCardQuadSheet({
       {/* Subtle screen-only sheet label in outer corner */}
       {sheetNumber !== undefined && (
         <div className="print:hidden pointer-events-none absolute top-0.5 left-3 text-[8px] font-mono font-bold uppercase tracking-widest text-slate-400 z-30">
-          Sheet {sheetNumber} · {side === 'front' ? 'FRONT (4-UP A4 LANDSCAPE)' : `BACK MIRRORED (${options.duplexFlip.toUpperCase()})`}
+          Sheet {sheetNumber} · {side === 'front' ? '4-UP A4 LANDSCAPE' : `BACK MIRRORED (${options.duplexFlip.toUpperCase()})`}
         </div>
       )}
 
