@@ -545,87 +545,179 @@ export function SingleAdmitCardFront({
         <div className="flex-1 flex flex-col justify-between px-2 py-1.5 gap-1 min-h-0">
           {/* Student Details + Photo & QR Side Column */}
           <div className="flex items-stretch gap-1.5 flex-1 min-h-0">
-            {/* Details Box */}
+            {/* Official Student Particulars Box */}
             <div
               className={cn(
-                'flex-1 rounded-[2px] border px-2 py-1.5 flex flex-col justify-between text-[12px] leading-[1.2] min-w-0',
-                t.isMono ? 'border-black bg-white' : 'border-slate-300/90 bg-slate-50/80'
+                'flex-1 rounded-[2px] border overflow-hidden flex flex-col justify-between text-[12px] leading-[1.15] min-w-0 bg-white',
+                t.isMono ? 'border-black' : t.tableBorder
               )}
             >
-              <div className="space-y-1">
-                <div className="flex items-baseline gap-1.5 border-b border-slate-200/80 pb-0.5 min-w-0">
-                  <span className="text-[12px] font-semibold text-slate-600 shrink-0 w-[44px]">নাম:</span>
-                  <span className={cn('text-[13.5px] font-extrabold uppercase truncate leading-[1.15]', t.accentText)}>
-                    {student.name || '-'}
-                  </span>
+              <div className="flex flex-col min-w-0">
+                {/* Candidate Name — Prominent Header Row */}
+                <div
+                  className={cn(
+                    'flex items-stretch min-w-0 border-b',
+                    t.isMono ? 'bg-neutral-100 border-black' : cn(t.stripeBg, t.tableBorder)
+                  )}
+                >
+                  <div
+                    className={cn(
+                      'w-[54px] shrink-0 px-1.5 py-1.5 text-[12px] font-bold border-r flex items-center justify-center',
+                      t.isMono ? 'border-black text-black bg-neutral-200/70' : cn(t.tableBorder, 'text-slate-700 bg-black/[0.03]')
+                    )}
+                  >
+                    নাম
+                  </div>
+                  <div className="flex-1 min-w-0 px-2 py-1.5 flex items-center">
+                    <span className={cn('text-[14.5px] font-extrabold uppercase tracking-tight truncate leading-[1.15]', t.accentText)}>
+                      {student.name || '—'}
+                    </span>
+                  </div>
                 </div>
+
+                {/* Father's Name */}
                 {options.showFatherName && (
-                  <div className="flex items-baseline gap-1.5 min-w-0">
-                    <span className="text-[12px] font-semibold text-slate-600 shrink-0 w-[44px]">পিতা:</span>
-                    <span className="text-[12.5px] font-bold text-slate-900 uppercase truncate leading-[1.15]">
-                      {student.fatherName || '—'}
-                    </span>
+                  <div className={cn('flex items-stretch min-w-0 border-b', t.isMono ? 'border-black' : t.tableBorder)}>
+                    <div
+                      className={cn(
+                        'w-[54px] shrink-0 px-1.5 py-1 text-[12px] font-bold border-r flex items-center justify-center',
+                        t.isMono ? 'border-black text-black bg-neutral-100' : cn(t.tableBorder, 'text-slate-600 bg-slate-50')
+                      )}
+                    >
+                      পিতা
+                    </div>
+                    <div className="flex-1 min-w-0 px-2 py-1 flex items-center">
+                      <span className="text-[12.5px] font-bold text-slate-900 uppercase truncate leading-[1.15]">
+                        {student.fatherName || '—'}
+                      </span>
+                    </div>
                   </div>
                 )}
+
+                {/* Mother's Name */}
                 {options.showMotherName && student.motherName && student.motherName !== '-' && (
-                  <div className="flex items-baseline gap-1.5 min-w-0">
-                    <span className="text-[12px] font-semibold text-slate-600 shrink-0 w-[44px]">মাতা:</span>
-                    <span className="text-[12px] font-bold text-slate-800 uppercase truncate leading-[1.15]">
-                      {student.motherName}
-                    </span>
+                  <div className={cn('flex items-stretch min-w-0 border-b', t.isMono ? 'border-black' : t.tableBorder)}>
+                    <div
+                      className={cn(
+                        'w-[54px] shrink-0 px-1.5 py-1 text-[12px] font-bold border-r flex items-center justify-center',
+                        t.isMono ? 'border-black text-black bg-neutral-100' : cn(t.tableBorder, 'text-slate-600 bg-slate-50')
+                      )}
+                    >
+                      মাতা
+                    </div>
+                    <div className="flex-1 min-w-0 px-2 py-1 flex items-center">
+                      <span className="text-[12px] font-bold text-slate-800 uppercase truncate leading-[1.15]">
+                        {student.motherName}
+                      </span>
+                    </div>
                   </div>
                 )}
 
-                {(options.showClassRoll || options.showIdDob) && (
-                  <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 pt-1 border-t border-slate-200/80">
-                    {options.showClassRoll && (
-                      <>
-                        <div className="flex items-baseline gap-1 min-w-0">
-                          <span className="text-[12px] font-semibold text-slate-600 shrink-0">শ্ৰেণী:</span>
-                          <span className="text-[12px] font-extrabold text-slate-950 truncate">
-                            {student.className || '-'}
-                            {student.section ? ` - ${student.section}` : ''}
-                          </span>
-                        </div>
-                        <div className="flex items-baseline gap-1 min-w-0">
-                          <span className="text-[12px] font-semibold text-slate-600 shrink-0">ৰোল:</span>
-                          <span className="text-[12px] font-sans font-extrabold text-slate-950 tabular-nums tracking-tight truncate">
-                            {student.roll || '-'}
-                          </span>
-                        </div>
-                      </>
-                    )}
-                    {options.showIdDob && (
-                      <>
-                        <div className="flex items-baseline gap-1 min-w-0">
-                          <span className="text-[12px] font-semibold text-slate-600 shrink-0">ID:</span>
-                          <span className="text-[12px] font-sans font-bold text-slate-900 tracking-tight truncate">
-                            {student.studentId || '-'}
-                          </span>
-                        </div>
-                        <div className="flex items-baseline gap-1 min-w-0">
-                          <span className="text-[12px] font-semibold text-slate-600 shrink-0">জন্ম:</span>
-                          <span className="text-[12px] font-sans font-semibold text-slate-900 tabular-nums tracking-tight truncate">
-                            {student.dob || '—'}
-                          </span>
-                        </div>
-                      </>
-                    )}
+                {/* Symmetrical 2-Column Row: Class & Roll */}
+                {options.showClassRoll && (
+                  <div className={cn('grid grid-cols-2 min-w-0 border-b', t.isMono ? 'border-black' : t.tableBorder)}>
+                    <div className={cn('flex items-stretch min-w-0 border-r', t.isMono ? 'border-black' : t.tableBorder)}>
+                      <div
+                        className={cn(
+                          'w-[54px] shrink-0 px-1 py-1 text-[12px] font-bold border-r flex items-center justify-center',
+                          t.isMono ? 'border-black text-black bg-neutral-100' : cn(t.tableBorder, 'text-slate-600 bg-slate-50')
+                        )}
+                      >
+                        শ্ৰেণী
+                      </div>
+                      <div className="flex-1 min-w-0 px-2 py-1 flex items-center">
+                        <span className="text-[12px] font-extrabold text-slate-950 truncate leading-[1.15]">
+                          {student.className || '—'}
+                          {student.section ? ` - ${student.section}` : ''}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="flex items-stretch min-w-0">
+                      <div
+                        className={cn(
+                          'w-[48px] shrink-0 px-1 py-1 text-[12px] font-bold border-r flex items-center justify-center',
+                          t.isMono ? 'border-black text-black bg-neutral-100' : cn(t.tableBorder, 'text-slate-600 bg-slate-50')
+                        )}
+                      >
+                        ৰোল
+                      </div>
+                      <div className={cn('flex-1 min-w-0 px-2 py-1 flex items-center', t.isMono ? 'bg-white' : t.stripeBg)}>
+                        <span className={cn('text-[13px] font-sans font-black tabular-nums tracking-tight truncate leading-[1.1]', t.accentText)}>
+                          {student.roll || '—'}
+                        </span>
+                      </div>
+                    </div>
                   </div>
                 )}
 
+                {/* Symmetrical 2-Column Row: ID & DOB */}
+                {options.showIdDob && (
+                  <div className={cn('grid grid-cols-2 min-w-0 border-b', t.isMono ? 'border-black' : t.tableBorder)}>
+                    <div className={cn('flex items-stretch min-w-0 border-r', t.isMono ? 'border-black' : t.tableBorder)}>
+                      <div
+                        className={cn(
+                          'w-[54px] shrink-0 px-1 py-1 text-[12px] font-sans font-bold border-r flex items-center justify-center tracking-tight',
+                          t.isMono ? 'border-black text-black bg-neutral-100' : cn(t.tableBorder, 'text-slate-600 bg-slate-50')
+                        )}
+                      >
+                        ID
+                      </div>
+                      <div className="flex-1 min-w-0 px-2 py-1 flex items-center">
+                        <span className="text-[12px] font-sans font-extrabold text-slate-900 tracking-tight truncate leading-[1.15]">
+                          {student.studentId || '—'}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="flex items-stretch min-w-0">
+                      <div
+                        className={cn(
+                          'w-[48px] shrink-0 px-1 py-1 text-[12px] font-bold border-r flex items-center justify-center',
+                          t.isMono ? 'border-black text-black bg-neutral-100' : cn(t.tableBorder, 'text-slate-600 bg-slate-50')
+                        )}
+                      >
+                        জন্ম
+                      </div>
+                      <div className="flex-1 min-w-0 px-2 py-1 flex items-center">
+                        <span className="text-[12px] font-sans font-bold text-slate-900 tabular-nums tracking-tight truncate leading-[1.15]">
+                          {student.dob || '—'}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Optional Exam Center Row */}
                 {options.examCenter?.trim() && (
-                  <div className="flex items-baseline gap-1 pt-0.5 border-t border-slate-200/80 min-w-0">
-                    <span className="text-[12px] font-semibold text-slate-600 shrink-0">কেন্দ্ৰ:</span>
-                    <span className="text-[12px] font-bold text-slate-900 truncate">{options.examCenter}</span>
+                  <div className={cn('flex items-stretch min-w-0 border-b', t.isMono ? 'border-black' : t.tableBorder)}>
+                    <div
+                      className={cn(
+                        'w-[54px] shrink-0 px-1.5 py-1 text-[12px] font-bold border-r flex items-center justify-center',
+                        t.isMono ? 'border-black text-black bg-neutral-100' : cn(t.tableBorder, 'text-slate-600 bg-slate-50')
+                      )}
+                    >
+                      কেন্দ্ৰ
+                    </div>
+                    <div className="flex-1 min-w-0 px-2 py-1 flex items-center">
+                      <span className="text-[12px] font-bold text-slate-900 truncate leading-[1.15]">
+                        {options.examCenter}
+                      </span>
+                    </div>
                   </div>
                 )}
               </div>
 
+              {/* Clean Footer Cue inside Particulars Box */}
               {options.showBackCue && (
-                <div className="text-[12px] font-bold text-slate-600 pt-0.5 border-t border-dashed border-slate-300 flex items-center justify-between gap-1 leading-[1.1]">
+                <div
+                  className={cn(
+                    'mt-auto px-2 py-1 border-t flex items-center justify-between gap-1 text-[12px] font-bold leading-[1.1]',
+                    t.isMono ? 'border-black bg-neutral-100 text-black' : cn(t.tableBorder, t.stripeBg, 'text-slate-700')
+                  )}
+                >
                   <span className="truncate">সময়সূচী পাছফালে (Back Page)</span>
-                  <span className="font-sans font-extrabold uppercase text-[12px] text-slate-500 shrink-0">FRONT</span>
+                  <span className={cn('font-sans font-black uppercase text-[12px] shrink-0 tracking-wide', t.accentText)}>
+                    FRONT
+                  </span>
                 </div>
               )}
             </div>
