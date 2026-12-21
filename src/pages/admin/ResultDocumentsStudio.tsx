@@ -40,6 +40,7 @@ import AdmitCardQuadSheet, {
   ADMIT_CARD_TEMPLATES,
   AdmitCardTemplateId,
   AdmitCardOptions,
+  AdmitCardToggleKey,
   AdmitCardDuplexFlip,
   AdmitCardPrintSide,
   DEFAULT_ADMIT_CARD_OPTIONS,
@@ -171,7 +172,26 @@ export default function ResultDocumentsStudio() {
   const [acPageIdx, setAcPageIdx] = useState(0);
   const [acZoom, setAcZoom] = useState<number>(0.75);
   const [acSchedule, setAcSchedule] = useState<AdmitScheduleRow[]>(DEFAULT_ASSAMESE_SCHEDULE);
-  const [acOptions, setAcOptions] = useState<AdmitCardOptions>(DEFAULT_ADMIT_CARD_OPTIONS);
+  const [acOptions, setAcOptions] = useState<AdmitCardOptions>(() => {
+    try {
+      const saved = localStorage.getItem('admit_card_options_v2');
+      if (saved) {
+        return { ...DEFAULT_ADMIT_CARD_OPTIONS, ...JSON.parse(saved) };
+      }
+    } catch {
+      // Fallback to defaults
+    }
+    return DEFAULT_ADMIT_CARD_OPTIONS;
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('admit_card_options_v2', JSON.stringify(acOptions));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [acOptions]);
+
   const [acPreviewSide, setAcPreviewSide] = useState<AdmitCardPrintSide>('both');
   const [acPrintAll, setAcPrintAll] = useState(false);
   const [printKind, setPrintKind] = useState<DocTab>('marksheets');
@@ -546,13 +566,59 @@ export default function ResultDocumentsStudio() {
     setMsOptions((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
-  const toggleAcOption = (
-    key: keyof Pick<
-      AdmitCardOptions,
-      'showFeeColumn' | 'showPhoto' | 'showQrCode' | 'showRoomColumn' | 'showInstructions' | 'showSignatures' | 'showWatermark' | 'showCutLine'
-    >
-  ) => {
+  const toggleAcOption = (key: AdmitCardToggleKey) => {
     setAcOptions((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  const applyAcPreset = (preset: 'minimal' | 'standard' | 'all') => {
+    setAcOptions((prev) => {
+      if (preset === 'minimal') {
+        return {
+          ...prev,
+          showSchoolSub: false,
+          showExamSession: true,
+          showFatherName: false,
+          showMotherName: false,
+          showClassRoll: true,
+          showIdDob: false,
+          showBackCue: false,
+          showPhoto: true,
+          showQrCode: true,
+          showFeeColumn: false,
+          showSignatures: true,
+          showWatermark: false,
+          showBackHeaderStudent: true,
+          showDayColumn: false,
+          showTimeColumn: true,
+          showRoomColumn: false,
+          showInstructions: false,
+          showBackFeeStrip: false,
+          showBackQr: false,
+          showInvigilatorSign: true,
+          showCutLine: true
+        };
+      }
+      if (preset === 'standard') {
+        return {
+          ...prev,
+          ...DEFAULT_ADMIT_CARD_OPTIONS,
+          examFeeNote: prev.examFeeNote,
+          examCenter: prev.examCenter,
+          duplexFlip: prev.duplexFlip,
+          printSide: prev.printSide,
+          showMotherName: false,
+          showBackCue: false
+        };
+      }
+      return {
+        ...prev,
+        ...DEFAULT_ADMIT_CARD_OPTIONS,
+        examFeeNote: prev.examFeeNote,
+        examCenter: prev.examCenter,
+        duplexFlip: prev.duplexFlip,
+        printSide: prev.printSide
+      };
+    });
   };
 
   const activeZoom = activeTab === 'marksheets' ? msZoom : acZoom;
@@ -994,10 +1060,10 @@ export default function ResultDocumentsStudio() {
 
         {/* Floating Dropdown Panel: Options (Show/Hide Sections & Fee Note) */}
         {openPopover === 'options' && (
-          <div className="absolute left-2.5 right-2.5 sm:right-auto sm:w-[360px] top-[calc(100%+4px)] rounded-xl border border-slate-300 bg-white shadow-2xl p-3 z-50 space-y-2.5">
+          <div className="absolute left-2.5 right-2.5 sm:right-auto sm:w-[400px] max-h-[80vh] overflow-y-auto top-[calc(100%+4px)] rounded-xl border border-slate-300 bg-white shadow-2xl p-3 z-50 space-y-2.5">
             <div className="flex items-center justify-between border-b border-slate-100 pb-1.5">
               <span className="text-[11px] font-black uppercase tracking-wider text-slate-800">
-                {isMs ? 'Marksheet Display Options' : 'Admit Card Options & Fee Label'}
+                {isMs ? 'Marksheet Display Options' : 'Admit Card Selective Texts & Print'}
               </span>
               <button
                 type="button"
@@ -1089,35 +1155,101 @@ export default function ResultDocumentsStudio() {
                   </label>
                 </div>
 
-                <div className="grid grid-cols-2 gap-x-3 gap-y-1 pt-0.5">
-                  {(
-                    [
-                      ['showQrCode', 'QR Code'],
-                      ['showFeeColumn', 'Fee Status'],
-                      ['showPhoto', 'Student Photo'],
-                      ['showRoomColumn', 'Room Col'],
-                      ['showInstructions', 'Instructions'],
-                      ['showSignatures', 'Signatures'],
-                      ['showWatermark', 'Watermark'],
-                      ['showCutLine', 'Cut Lines']
-                    ] as [
-                      'showQrCode' | 'showFeeColumn' | 'showPhoto' | 'showRoomColumn' | 'showInstructions' | 'showSignatures' | 'showWatermark' | 'showCutLine',
-                      string
-                    ][]
-                  ).map(([key, label]) => (
-                    <label
-                      key={key}
-                      className="flex items-center justify-between gap-1 text-[11px] font-semibold text-slate-800 cursor-pointer select-none hover:bg-slate-50 px-1 py-0.5 rounded"
+                <div className="space-y-2 pt-0.5">
+                  <div className="grid grid-cols-3 gap-1">
+                    <button
+                      type="button"
+                      onClick={() => applyAcPreset('minimal')}
+                      className="h-6 rounded-md bg-slate-100 hover:bg-teal-100 text-slate-700 hover:text-teal-900 border border-slate-200 text-[10px] font-bold cursor-pointer transition-colors"
                     >
-                      <span>{label}</span>
-                      <input
-                        type="checkbox"
-                        checked={acOptions[key]}
-                        onChange={() => toggleAcOption(key)}
-                        className="rounded border-slate-300 text-teal-600 focus:ring-teal-500"
-                      />
-                    </label>
-                  ))}
+                      Minimal
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => applyAcPreset('standard')}
+                      className="h-6 rounded-md bg-slate-100 hover:bg-teal-100 text-slate-700 hover:text-teal-900 border border-slate-200 text-[10px] font-bold cursor-pointer transition-colors"
+                    >
+                      Standard
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => applyAcPreset('all')}
+                      className="h-6 rounded-md bg-slate-100 hover:bg-teal-100 text-slate-700 hover:text-teal-900 border border-slate-200 text-[10px] font-bold cursor-pointer transition-colors"
+                    >
+                      All
+                    </button>
+                  </div>
+
+                  <div>
+                    <div className="text-[10px] font-black uppercase tracking-wider text-slate-400 mb-1">
+                      Front Page Texts
+                    </div>
+                    <div className="grid grid-cols-2 gap-x-3 gap-y-1">
+                      {(
+                        [
+                          ['showSchoolSub', 'School Addr/Ph'],
+                          ['showExamSession', 'Exam & Session'],
+                          ['showFatherName', 'Father Name'],
+                          ['showMotherName', 'Mother Name'],
+                          ['showClassRoll', 'Class & Roll'],
+                          ['showIdDob', 'ID & DOB'],
+                          ['showBackCue', 'Back Page Cue'],
+                          ['showPhoto', 'Student Photo'],
+                          ['showQrCode', 'Front QR Code'],
+                          ['showFeeColumn', 'Fee Status Strip'],
+                          ['showSignatures', 'Teacher/Principal'],
+                          ['showWatermark', 'Watermark']
+                        ] as [AdmitCardToggleKey, string][]
+                      ).map(([key, label]) => (
+                        <label
+                          key={key}
+                          className="flex items-center justify-between gap-1 text-[11px] font-semibold text-slate-800 cursor-pointer select-none hover:bg-slate-50 px-1 py-0.5 rounded"
+                        >
+                          <span className="truncate">{label}</span>
+                          <input
+                            type="checkbox"
+                            checked={acOptions[key]}
+                            onChange={() => toggleAcOption(key)}
+                            className="rounded border-slate-300 text-teal-600 focus:ring-teal-500 shrink-0"
+                          />
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="pt-1.5 border-t border-slate-100">
+                    <div className="text-[10px] font-black uppercase tracking-wider text-slate-400 mb-1">
+                      Back Page &amp; Sheet
+                    </div>
+                    <div className="grid grid-cols-2 gap-x-3 gap-y-1">
+                      {(
+                        [
+                          ['showBackHeaderStudent', 'Student Header'],
+                          ['showDayColumn', 'Day Col (বাৰ)'],
+                          ['showTimeColumn', 'Time Col (সময়)'],
+                          ['showRoomColumn', 'Room Col (কোঠা)'],
+                          ['showInstructions', 'Instructions'],
+                          ['showBackFeeStrip', 'Fee & Cashier'],
+                          ['showBackQr', 'Back QR Code'],
+                          ['showInvigilatorSign', 'Invigilator Sign'],
+                          ['showCutLine', 'Cut Lines']
+                        ] as [AdmitCardToggleKey, string][]
+                      ).map(([key, label]) => (
+                        <label
+                          key={key}
+                          className="flex items-center justify-between gap-1 text-[11px] font-semibold text-slate-800 cursor-pointer select-none hover:bg-slate-50 px-1 py-0.5 rounded"
+                        >
+                          <span className="truncate">{label}</span>
+                          <input
+                            type="checkbox"
+                            checked={acOptions[key]}
+                            onChange={() => toggleAcOption(key)}
+                            className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 shrink-0"
+                          />
+                        </label>
+                      ))}
+                    </div>
+                  </div>
                 </div>
               </>
             )}
