@@ -497,13 +497,20 @@ export function SingleAdmitCardFront({
           </>
         )}
 
-        {/* Header Band */}
-        <div className={cn('px-2 py-1 flex items-center justify-between gap-2 shrink-0', t.headerBg)}>
-          <div className="flex items-center gap-1.5 min-w-0">
+        {/* Official Symmetrical 3-Zone Header Band: Logo (Left) · School & Admit Title (Center) · Student Photo (Right) */}
+        <div
+          className={cn(
+            'px-2.5 py-1.5 flex items-center justify-between gap-2 shrink-0',
+            t.headerBg,
+            !t.isMono && 'border-b border-black/15'
+          )}
+        >
+          {/* Left: Circular School Logo Emblem */}
+          <div className="w-[64px] shrink-0 flex items-center justify-center">
             <div
               className={cn(
-                'w-8 h-8 rounded-full shrink-0 overflow-hidden flex items-center justify-center border',
-                t.isMono ? 'border-black bg-white' : 'border-white/55 bg-white'
+                'w-[60px] h-[60px] rounded-full shrink-0 overflow-hidden flex items-center justify-center bg-white',
+                t.isMono ? 'border-2 border-black' : 'border-2 border-white/85 ring-1 ring-amber-300/60 shadow-sm'
               )}
             >
               {school.logoUrl ? (
@@ -511,31 +518,80 @@ export function SingleAdmitCardFront({
                   src={school.logoUrl}
                   alt={school.schoolName}
                   referrerPolicy="no-referrer"
-                  className="w-full h-full object-contain p-0.5"
+                  className="w-full h-full object-contain p-1"
                 />
               ) : (
-                <GraduationCap className={cn('w-4 h-4', t.accentText)} />
-              )}
-            </div>
-            <div className="min-w-0">
-              <div className={cn('text-[13.5px] font-extrabold leading-[1.1] uppercase tracking-tight truncate', t.headerText)}>
-                {school.schoolName || 'School Name'}
-              </div>
-              {options.showSchoolSub && (
-                <div className={cn('text-[12px] leading-[1.1] truncate', t.headerSub)}>
-                  {[school.address, school.phone].filter(Boolean).join(' · ') || 'Examination Authority'}
-                </div>
+                <GraduationCap className={cn('w-7 h-7', t.accentText)} />
               )}
             </div>
           </div>
-          <div className="text-right shrink-0">
-            <div className={cn('text-[12.5px] font-extrabold leading-[1.1] tracking-tight whitespace-nowrap', t.titleColor)}>
-              প্ৰৱেশ পত্ৰ · ADMIT
+
+          {/* Center: School Branding, Address/Phone, Official Title Ribbon & Exam Session */}
+          <div className="flex-1 min-w-0 flex flex-col items-center justify-center text-center gap-[3px]">
+            <div
+              className={cn(
+                'w-full text-[15px] font-black uppercase tracking-tight leading-[1.1] truncate',
+                t.headerText
+              )}
+            >
+              {school.schoolName || 'School Name'}
             </div>
+
+            {options.showSchoolSub && (
+              <div
+                className={cn(
+                  'w-full text-[12px] font-sans font-medium tracking-tight leading-[1.1] truncate',
+                  t.headerSub
+                )}
+              >
+                {[school.address, school.phone].filter(Boolean).join(' · ') || 'Examination Authority'}
+              </div>
+            )}
+
+            <div
+              className={cn(
+                'px-3 py-[2px] rounded-[2px] border text-[12.5px] font-extrabold tracking-wide leading-[1.1] whitespace-nowrap mt-[1px]',
+                t.isMono ? 'border-black bg-neutral-100 text-black' : cn('border-white/35 bg-white/10', t.titleColor)
+              )}
+            >
+              প্ৰৱেশ পত্ৰ · ADMIT CARD
+            </div>
+
             {options.showExamSession && (
-              <div className={cn('text-[12px] font-semibold leading-[1.1] max-w-[175px] truncate', t.headerSub)}>
+              <div
+                className={cn(
+                  'w-full text-[12px] font-semibold leading-[1.1] truncate',
+                  t.headerSub
+                )}
+              >
                 {student.examName || 'Examination'}
                 {school.sessionLabel ? ` · ${school.sessionLabel}` : ''}
+              </div>
+            )}
+          </div>
+
+          {/* Right: Framed Passport Student Photo (or balanced spacer if Photo toggled off) */}
+          <div className="w-[66px] shrink-0 flex items-center justify-center">
+            {options.showPhoto && (
+              <div
+                className={cn(
+                  'w-[62px] h-[72px] rounded-[2px] overflow-hidden flex flex-col items-center justify-center bg-white shrink-0',
+                  t.isMono ? 'border-2 border-black' : 'border-2 border-white shadow-sm ring-1 ring-black/15'
+                )}
+              >
+                {student.photoUrl ? (
+                  <img
+                    src={student.photoUrl}
+                    alt={student.name}
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <div className="flex flex-col items-center justify-center text-slate-700 p-1 text-center">
+                    <span className="text-[14px] font-black text-slate-900 leading-none">{getInitials(student.name)}</span>
+                    <span className="text-[12px] font-bold mt-0.5 leading-none">Photo</span>
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -722,52 +778,27 @@ export function SingleAdmitCardFront({
               )}
             </div>
 
-            {/* Right Rail: Passport Photo + Scannable Vector QR Code */}
-            {(options.showPhoto || options.showQrCode) && (
-              <div className="w-[78px] shrink-0 flex flex-col justify-between gap-1 items-center">
-                {options.showPhoto && (
-                  <div
-                    className={cn(
-                      'w-[76px] h-[86px] rounded-[2px] border overflow-hidden flex flex-col items-center justify-center bg-white shrink-0',
-                      t.isMono ? 'border-black' : 'border-slate-400'
-                    )}
-                  >
-                    {student.photoUrl ? (
-                      <img
-                        src={student.photoUrl}
-                        alt={student.name}
-                        referrerPolicy="no-referrer"
-                        className="w-full h-full object-cover"
-                      />
-                    ) : (
-                      <div className="flex flex-col items-center justify-center text-slate-700 p-1 text-center">
-                        <span className="text-[14px] font-black text-slate-900 leading-none">{getInitials(student.name)}</span>
-                        <span className="text-[12px] font-bold mt-0.5 leading-none">Photo</span>
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {options.showQrCode && (
-                  <div
-                    className={cn(
-                      'w-[76px] rounded-[2px] border bg-white p-1 flex flex-col items-center justify-center shrink-0',
-                      t.isMono ? 'border-black' : 'border-slate-300'
-                    )}
-                  >
-                    <QRCodeSVG
-                      value={qrValue}
-                      size={64}
-                      level="M"
-                      fgColor={t.qrFg}
-                      bgColor="#ffffff"
-                      marginSize={0}
-                    />
-                    <span className="text-[12px] font-sans font-bold tracking-tight uppercase text-slate-700 mt-0.5 leading-none">
-                      SCAN
-                    </span>
-                  </div>
-                )}
+            {/* Right Rail: Scannable Vector QR Code Verification Box */}
+            {options.showQrCode && (
+              <div className="w-[96px] shrink-0 flex flex-col justify-center items-center">
+                <div
+                  className={cn(
+                    'w-full h-full rounded-[2px] border bg-white p-1.5 flex flex-col items-center justify-center gap-1',
+                    t.isMono ? 'border-black' : t.tableBorder
+                  )}
+                >
+                  <QRCodeSVG
+                    value={qrValue}
+                    size={80}
+                    level="M"
+                    fgColor={t.qrFg}
+                    bgColor="#ffffff"
+                    marginSize={0}
+                  />
+                  <span className={cn('text-[12px] font-sans font-extrabold tracking-tight uppercase leading-none', t.isMono ? 'text-black' : t.accentText)}>
+                    SCAN QR
+                  </span>
+                </div>
               </div>
             )}
           </div>
