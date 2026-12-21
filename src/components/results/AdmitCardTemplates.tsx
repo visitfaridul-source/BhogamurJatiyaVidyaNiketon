@@ -547,8 +547,8 @@ export function SingleAdmitCardFront({
           <div className={cn('flex-1 min-w-0 flex flex-col items-center justify-center text-center', showSchedule ? 'gap-[1.5px]' : 'gap-[3px]')}>
             <div
               className={cn(
-                'w-full font-black uppercase tracking-tight leading-[1.08] truncate',
-                showSchedule ? 'text-[14.5px]' : 'text-[15px]',
+                'w-full font-black uppercase tracking-tight leading-[1.1] truncate',
+                showSchedule ? 'text-[15.5px]' : 'text-[15px]',
                 t.headerText
               )}
             >
@@ -558,7 +558,7 @@ export function SingleAdmitCardFront({
             {options.showSchoolSub && (
               <div
                 className={cn(
-                  'w-full text-[12px] font-sans font-medium tracking-tight leading-[1.08] truncate',
+                  'w-full text-[12px] font-sans font-medium tracking-tight leading-[1.1] truncate',
                   t.headerSub
                 )}
               >
@@ -566,16 +566,17 @@ export function SingleAdmitCardFront({
               </div>
             )}
 
-            <div
-              className={cn(
-                'rounded-[2px] border-[1.5px] bg-white font-extrabold tracking-wide leading-[1.08] whitespace-nowrap mt-[0.5px]',
-                showSchedule ? 'px-2.5 py-[1px] text-[12px]' : 'px-3 py-[2px] text-[12.5px]',
-                t.sigLine,
-                t.titleColor
-              )}
-            >
-              প্ৰৱেশ পত্ৰ · ADMIT CARD
-            </div>
+            {!showSchedule && (
+              <div
+                className={cn(
+                  'rounded-[2px] border-[1.5px] bg-white font-extrabold tracking-widest leading-[1.08] whitespace-nowrap mt-[0.5px] px-3 py-[2px] text-[12.5px] font-sans uppercase',
+                  t.sigLine,
+                  t.titleColor
+                )}
+              >
+                ADMIT CARD
+              </div>
+            )}
 
             {options.showExamSession && (displayExamName || school.sessionLabel) && (
               <div
@@ -946,7 +947,7 @@ export function SingleAdmitCardFront({
               {/* Print-Safe Vertical Title Section (-rotate-90 keeps authentic Tiro Bangla conjuncts razor-sharp) */}
               <div
                 className={cn(
-                  'w-[32px] shrink-0 border-r-[1.5px] flex items-center justify-center overflow-hidden',
+                  'w-[30px] shrink-0 border-r-[1.5px] flex items-center justify-center overflow-hidden',
                   t.isMono ? 'bg-neutral-100 border-black' : cn(t.stripeBg, t.sigLine)
                 )}
               >
@@ -968,7 +969,7 @@ export function SingleAdmitCardFront({
                     <tr className={cn(t.tableHeadBg, t.tableHeadText)}>
                       <th
                         className={cn(
-                          'py-[1.5px] px-1 text-left font-bold border-b border-r w-[86px]',
+                          'py-[1.5px] px-1 text-left font-bold border-b border-r w-[84px]',
                           t.isMono ? 'border-black' : t.tableBorder
                         )}
                       >
@@ -977,7 +978,7 @@ export function SingleAdmitCardFront({
                       {options.showDayColumn && (
                         <th
                           className={cn(
-                            'py-[1.5px] px-1.5 text-left font-bold border-b border-r w-[84px]',
+                            'py-[1.5px] px-1 text-left font-bold border-b border-r w-[82px]',
                             t.isMono ? 'border-black' : t.tableBorder
                           )}
                         >
@@ -995,7 +996,7 @@ export function SingleAdmitCardFront({
                       {options.showTimeColumn && (
                         <th
                           className={cn(
-                            'py-[1.5px] px-1 text-center font-bold border-b border-r last:border-r-0 w-[96px]',
+                            'py-[1.5px] px-1 text-center font-bold border-b border-r last:border-r-0 w-[94px]',
                             t.isMono ? 'border-black' : t.tableBorder
                           )}
                         >
@@ -1005,7 +1006,7 @@ export function SingleAdmitCardFront({
                       {options.showRoomColumn && (
                         <th
                           className={cn(
-                            'py-[1.5px] px-1 text-center font-bold border-b w-[44px]',
+                            'py-[1.5px] px-1 text-center font-bold border-b w-[42px]',
                             t.isMono ? 'border-black' : t.tableBorder
                           )}
                         >
@@ -1080,6 +1081,22 @@ export function SingleAdmitCardFront({
                     )}
                   </tbody>
                 </table>
+              </div>
+
+              {/* Symmetrical Right Vertical Spine: ADMIT CARD (mirror bookend) */}
+              <div
+                className={cn(
+                  'w-[26px] shrink-0 border-l-[1.5px] flex items-center justify-center overflow-hidden',
+                  t.isMono ? 'bg-neutral-100 border-black' : cn(t.stripeBg, t.sigLine)
+                )}
+              >
+                <div className="rotate-90 flex items-center justify-center gap-1.5 whitespace-nowrap leading-none text-black">
+                  <span aria-hidden="true" className="w-2 h-[1px] bg-black/60 shrink-0" />
+                  <span className="text-[13px] font-sans font-black tracking-[0.12em] uppercase leading-none text-black">
+                    ADMIT CARD
+                  </span>
+                  <span aria-hidden="true" className="w-2 h-[1px] bg-black/60 shrink-0" />
+                </div>
               </div>
             </div>
           )}
