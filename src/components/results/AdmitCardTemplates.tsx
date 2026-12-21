@@ -457,16 +457,6 @@ export function SingleAdmitCardFront({
     (options.showDayColumn ? 1 : 0) +
     (options.showTimeColumn ? 1 : 0) +
     (options.showRoomColumn ? 1 : 0);
-  const scheduleMetaRight = [
-    school.sessionLabel,
-    schedule.length > maxFrontRows
-      ? `${visibleFrontSchedule.length}/${schedule.length} বিষয়`
-      : visibleFrontSchedule.length > 0
-        ? `${visibleFrontSchedule.length} বিষয়`
-        : ''
-  ]
-    .filter(Boolean)
-    .join(' · ');
 
   return (
     <div
@@ -955,18 +945,13 @@ export function SingleAdmitCardFront({
             >
               <div
                 className={cn(
-                  'px-2 py-[1.5px] border-b flex items-center justify-between gap-2 shrink-0',
+                  'px-2 py-[1.5px] border-b flex items-center justify-center shrink-0',
                   t.isMono ? 'bg-neutral-100 border-black' : cn(t.stripeBg, t.tableBorder)
                 )}
               >
-                <span className={cn('text-[12px] font-extrabold leading-[1.08] truncate', t.titleColor)}>
+                <span className={cn('text-[12px] font-extrabold leading-[1.08] tracking-wide truncate', t.titleColor)}>
                   পৰীক্ষাৰ সময়সূচী · SCHEDULE
                 </span>
-                {scheduleMetaRight && (
-                  <span className={cn('text-[12px] font-semibold leading-[1.08] whitespace-nowrap shrink-0', t.accentText)}>
-                    {scheduleMetaRight}
-                  </span>
-                )}
               </div>
 
               <div className="flex-1 min-h-0 overflow-hidden">
@@ -1091,14 +1076,14 @@ export function SingleAdmitCardFront({
             </div>
           )}
 
-          {/* Unified Bottom Bar: Aligned 2×3 Fee Clearance Ledger (Left) + Principal Signature (Right) */}
+          {/* Distinct Bottom Sections: Fee Clearance Ledger Box (Left) │ Principal Signature (Right) */}
           {(options.showFeeColumn || options.showSignatures) && (
-            <div className="flex items-end justify-between gap-3 shrink-0">
+            <div className="mt-[3px] pt-[3px] border-t border-dashed border-slate-300 flex items-stretch justify-between gap-2.5 shrink-0">
               {options.showFeeColumn && (
                 <div
                   className={cn(
-                    'flex-1 min-w-0 rounded-[2px] border overflow-hidden grid grid-cols-3 text-[12px] leading-[1.1] bg-white',
-                    t.isMono ? 'border-black' : t.tableBorder
+                    'flex-1 min-w-0 rounded-[3px] border-[1.5px] overflow-hidden grid grid-cols-3 text-[12px] leading-[1.1] bg-white',
+                    t.isMono ? 'border-black' : t.sigLine
                   )}
                 >
                   {/* Row 1, Col 1: Title Cell (মাচুল) */}
@@ -1227,8 +1212,10 @@ export function SingleAdmitCardFront({
               {options.showSignatures && (
                 <div
                   className={cn(
-                    'w-[138px] shrink-0 text-center flex flex-col justify-end relative',
-                    !options.showFeeColumn && 'ml-auto pt-4'
+                    'w-[146px] shrink-0 text-center flex flex-col justify-end relative',
+                    options.showFeeColumn
+                      ? cn('border-l border-dashed pl-2.5', t.isMono ? 'border-black/60' : 'border-slate-300')
+                      : 'ml-auto pt-4'
                   )}
                 >
                   {school.principalSignatureUrl && (
