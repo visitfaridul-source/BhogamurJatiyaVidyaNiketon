@@ -1,6 +1,6 @@
 import React from 'react';
 import { QRCodeSVG } from 'qrcode.react';
-import { Scissors, ShieldCheck, CheckCircle2, AlertCircle, GraduationCap } from 'lucide-react';
+import { Scissors, CheckCircle2, AlertCircle, GraduationCap } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { MarksheetSchoolInfo } from './MarksheetTemplates';
 
@@ -417,7 +417,7 @@ const getFeeTone = (status: AdmitCardFeeSummary['status'], isMono?: boolean) => 
     return {
       text: 'text-black',
       bg: 'bg-neutral-100 border-black',
-      labelAs: status === 'Clear' ? 'পৰিশোধিত' : status === 'No Record' ? 'তথ্য নাই' : 'বাকী'
+      labelAs: status === 'Clear' ? 'পৰিশোধিত' : status === 'No Record' ? '' : 'বাকী'
     };
   }
   if (status === 'Clear') {
@@ -426,7 +426,7 @@ const getFeeTone = (status: AdmitCardFeeSummary['status'], isMono?: boolean) => 
   if (status === 'Due' || status === 'Overdue') {
     return { text: 'text-rose-800', bg: 'bg-rose-50 border-rose-400', labelAs: 'বাকী' };
   }
-  return { text: 'text-slate-700', bg: 'bg-slate-50 border-slate-300', labelAs: 'তথ্য নাই' };
+  return { text: 'text-slate-700', bg: 'bg-slate-50 border-slate-300', labelAs: '' };
 };
 
 interface SingleAdmitCardProps {
@@ -935,26 +935,32 @@ export function SingleAdmitCardFront({
             )}
           </div>
 
-          {/* Economical Inline Assamese Exam Schedule Table (Directly Below Student Details) */}
+          {/* Economical Inline Assamese Exam Schedule Table with Vertical Left Spine */}
           {showSchedule && (
             <div
               className={cn(
-                'flex-1 min-h-0 flex flex-col rounded-[2px] border overflow-hidden bg-white',
+                'flex-1 min-h-0 flex items-stretch rounded-[2px] border overflow-hidden bg-white',
                 t.isMono ? 'border-black' : t.tableBorder
               )}
             >
+              {/* Print-Safe Vertical Title Spine (-rotate-90 preserves exact Assamese conjunct shaping) */}
               <div
                 className={cn(
-                  'px-2 py-[1.5px] border-b flex items-center justify-center shrink-0',
+                  'w-[34px] shrink-0 border-r flex items-center justify-center overflow-hidden',
                   t.isMono ? 'bg-neutral-100 border-black' : cn(t.stripeBg, t.tableBorder)
                 )}
               >
-                <span className={cn('text-[12px] font-extrabold leading-[1.08] tracking-wide truncate', t.titleColor)}>
-                  পৰীক্ষাৰ সময়সূচী · SCHEDULE
-                </span>
+                <div className="-rotate-90 flex flex-col items-center justify-center text-center whitespace-nowrap leading-[1.06] gap-[1px]">
+                  <span className={cn('text-[12px] font-extrabold', t.titleColor)}>
+                    পৰীক্ষাৰ সময়সূচী
+                  </span>
+                  <span className={cn('text-[12px] font-sans font-black tracking-wider uppercase', t.accentText)}>
+                    SCHEDULE
+                  </span>
+                </div>
               </div>
 
-              <div className="flex-1 min-h-0 overflow-hidden">
+              <div className="flex-1 min-w-0 min-h-0 overflow-hidden">
                 <table className="w-full h-full table-fixed border-collapse text-[12px] leading-[1.08]">
                   <thead>
                     <tr className={cn(t.tableHeadBg, t.tableHeadText)}>
@@ -1082,50 +1088,43 @@ export function SingleAdmitCardFront({
               {options.showFeeColumn && (
                 <div
                   className={cn(
-                    'flex-1 min-w-0 rounded-[3px] border-[1.5px] overflow-hidden grid grid-cols-3 text-[12px] leading-[1.1] bg-white',
+                    'flex-1 min-w-0 rounded-[3px] border-[1.5px] overflow-hidden grid grid-cols-[74px_1fr_1fr] text-[12px] leading-[1.1] bg-white',
                     t.isMono ? 'border-black' : t.sigLine
                   )}
                 >
-                  {/* Row 1, Col 1: Title Cell (মাচুল) */}
+                  {/* Left Spanning Header Cell: মাচুল (shows verified status only when available, never তথ্য নাই) */}
                   <div
                     className={cn(
-                      'px-2 py-[3px] flex items-center justify-center font-extrabold whitespace-nowrap border-b border-r',
+                      'row-span-2 px-1.5 py-[3px] flex flex-col items-center justify-center gap-0.5 font-extrabold whitespace-nowrap border-r text-center',
                       t.isMono ? 'bg-neutral-200 text-black border-black' : cn(t.feeHeaderBg, t.feeHeaderText, t.tableBorder)
                     )}
                   >
-                    মাচুল
+                    <span className="leading-[1.08]">মাচুল</span>
+                    {feeTone.labelAs && (
+                      <span
+                        className={cn(
+                          'inline-flex items-center gap-0.5 text-[12px] font-bold leading-none',
+                          t.isMono
+                            ? 'text-black'
+                            : student.fee.status === 'Clear'
+                              ? 'text-emerald-800'
+                              : 'text-rose-800'
+                        )}
+                      >
+                        {student.fee.status === 'Clear' ? (
+                          <CheckCircle2 className="w-3 h-3 shrink-0" />
+                        ) : (
+                          <AlertCircle className="w-3 h-3 shrink-0" />
+                        )}
+                        <span>{feeTone.labelAs}</span>
+                      </span>
+                    )}
                   </div>
 
-                  {/* Row 1, Col 2: Status Badge Cell */}
+                  {/* Row 1, Col 2: Paid Amount Cell (জমা) */}
                   <div
                     className={cn(
-                      'px-2 py-[3px] flex items-center justify-center gap-1 font-extrabold whitespace-nowrap border-b border-r',
-                      t.isMono
-                        ? 'bg-neutral-50 text-black border-black'
-                        : cn(
-                            t.tableBorder,
-                            student.fee.status === 'Clear'
-                              ? 'bg-emerald-50 text-emerald-800'
-                              : student.fee.status === 'Due' || student.fee.status === 'Overdue'
-                                ? 'bg-rose-50 text-rose-800'
-                                : 'bg-slate-50 text-slate-700'
-                          )
-                    )}
-                  >
-                    {student.fee.status === 'Clear' ? (
-                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                    ) : student.fee.status === 'Due' || student.fee.status === 'Overdue' ? (
-                      <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                    ) : (
-                      <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-                    )}
-                    <span className="truncate">{feeTone.labelAs}</span>
-                  </div>
-
-                  {/* Row 1, Col 3: Paid Amount Cell (জমা) */}
-                  <div
-                    className={cn(
-                      'px-2 py-[3px] flex items-center justify-between gap-1.5 border-b whitespace-nowrap',
+                      'px-2.5 py-[3px] flex items-center justify-between gap-2 border-b border-r whitespace-nowrap',
                       t.isMono ? 'border-black bg-white' : cn(t.tableBorder, 'bg-white')
                     )}
                   >
@@ -1140,10 +1139,10 @@ export function SingleAdmitCardFront({
                     </span>
                   </div>
 
-                  {/* Row 2, Col 1: Due Amount Cell (বাকী) */}
+                  {/* Row 1, Col 3: Due Amount Cell (বাকী) */}
                   <div
                     className={cn(
-                      'px-2 py-[3px] flex items-center justify-between gap-1.5 border-r whitespace-nowrap',
+                      'px-2.5 py-[3px] flex items-center justify-between gap-2 border-b whitespace-nowrap',
                       t.isMono ? 'border-black bg-white' : cn(t.tableBorder, 'bg-white')
                     )}
                   >
@@ -1161,7 +1160,7 @@ export function SingleAdmitCardFront({
                   {/* Row 2, Col 2: Manual Cashier Paid Checkbox */}
                   <div
                     className={cn(
-                      'px-2 py-[3px] flex items-center justify-center gap-1.5 border-r whitespace-nowrap font-sans font-bold text-[12px]',
+                      'px-2.5 py-[3px] flex items-center justify-center gap-1.5 border-r whitespace-nowrap font-sans font-bold text-[12px]',
                       t.isMono ? 'bg-neutral-50 text-black border-black' : cn(t.stripeBg, 'text-slate-800', t.tableBorder)
                     )}
                   >
@@ -1183,7 +1182,7 @@ export function SingleAdmitCardFront({
                   {/* Row 2, Col 3: Manual Cashier Due Checkbox */}
                   <div
                     className={cn(
-                      'px-2 py-[3px] flex items-center justify-center gap-1.5 whitespace-nowrap font-sans font-bold text-[12px]',
+                      'px-2.5 py-[3px] flex items-center justify-center gap-1.5 whitespace-nowrap font-sans font-bold text-[12px]',
                       t.isMono ? 'bg-neutral-50 text-black' : cn(t.stripeBg, 'text-slate-800')
                     )}
                   >
@@ -1439,7 +1438,9 @@ export function SingleAdmitCardBack({
                       {options.examFeeNote || 'পৰীক্ষাৰ মাচুল'}
                     </div>
                     <div className="flex items-center gap-2 text-[12px] text-slate-700 font-semibold whitespace-nowrap">
-                      <span className={feeTone.text}>স্থিতি: {feeTone.labelAs}</span>
+                      {feeTone.labelAs && (
+                        <span className={feeTone.text}>স্থিতি: {feeTone.labelAs}</span>
+                      )}
                       <span>ৰচিদ: {student.fee.txCount}</span>
                     </div>
                   </div>
