@@ -36,10 +36,12 @@ import MarksheetCard, {
   MarksheetSchoolInfo,
   MarksheetStudentMeta
 } from '../../components/results/MarksheetTemplates';
-import AdmitCardPairSheet, {
+import AdmitCardQuadSheet, {
   ADMIT_CARD_TEMPLATES,
   AdmitCardTemplateId,
   AdmitCardOptions,
+  AdmitCardDuplexFlip,
+  AdmitCardPrintSide,
   DEFAULT_ADMIT_CARD_OPTIONS,
   AdmitScheduleRow,
   DEFAULT_ASSAMESE_SCHEDULE,
@@ -167,9 +169,10 @@ export default function ResultDocumentsStudio() {
   // Admit Card state
   const [acTemplate, setAcTemplate] = useState<AdmitCardTemplateId>('royal-pass');
   const [acPageIdx, setAcPageIdx] = useState(0);
-  const [acZoom, setAcZoom] = useState<number>(0.85);
+  const [acZoom, setAcZoom] = useState<number>(0.75);
   const [acSchedule, setAcSchedule] = useState<AdmitScheduleRow[]>(DEFAULT_ASSAMESE_SCHEDULE);
   const [acOptions, setAcOptions] = useState<AdmitCardOptions>(DEFAULT_ADMIT_CARD_OPTIONS);
+  const [acPreviewSide, setAcPreviewSide] = useState<AdmitCardPrintSide>('both');
   const [acPrintAll, setAcPrintAll] = useState(false);
   const [printKind, setPrintKind] = useState<DocTab>('marksheets');
 
@@ -468,11 +471,11 @@ export default function ResultDocumentsStudio() {
     return [];
   }, [activeResults, scope, students, selectedClass, selectedExam, searchQuery, feesTransactions]);
 
-  // 2-per-A4 page admit pairs (keeps classes neatly grouped in order)
+  // 4-per-A4 Landscape sheet (2×2 duplex grid, keeps classes neatly grouped in order)
   const admitPages = useMemo(() => {
     const pages: AdmitCardStudentData[][] = [];
-    for (let i = 0; i < admitStudents.length; i += 2) {
-      pages.push(admitStudents.slice(i, i + 2));
+    for (let i = 0; i < admitStudents.length; i += 4) {
+      pages.push(admitStudents.slice(i, i + 4));
     }
     return pages;
   }, [admitStudents]);
@@ -546,7 +549,7 @@ export default function ResultDocumentsStudio() {
   const toggleAcOption = (
     key: keyof Pick<
       AdmitCardOptions,
-      'showFeeColumn' | 'showPhoto' | 'showRoomColumn' | 'showInstructions' | 'showSignatures' | 'showWatermark' | 'showCutLine'
+      'showFeeColumn' | 'showPhoto' | 'showQrCode' | 'showRoomColumn' | 'showInstructions' | 'showSignatures' | 'showWatermark' | 'showCutLine'
     >
   ) => {
     setAcOptions((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -565,7 +568,7 @@ export default function ResultDocumentsStudio() {
       <style>{`
         @media print {
           @page {
-            size: A4 portrait;
+            size: ${printKind === 'admitcards' ? 'A4 landscape' : 'A4 portrait'};
             margin: ${printKind === 'admitcards' ? '0mm' : '5mm'};
           }
           body * {
@@ -595,8 +598,9 @@ export default function ResultDocumentsStudio() {
             width: 200mm;
           }
           #docs-admit-print-zone .docs-print-page {
-            width: 794px;
-            height: 1122px;
+            width: 1122px;
+            height: 794px;
+            overflow: hidden;
           }
           .docs-print-page:last-child {
             page-break-after: auto;
@@ -663,7 +667,7 @@ export default function ResultDocumentsStudio() {
               >
                 <IdCard className="w-3 h-3" />
                 <span>Admit</span>
-                <span className="font-mono text-[10px] opacity-90">2/pg</span>
+                <span className="font-mono text-[10px] opacity-90">4/pg</span>
               </button>
             </div>
           </div>
@@ -910,27 +914,52 @@ export default function ResultDocumentsStudio() {
                 )}
               </select>
             ) : (
-              <select
-                aria-label="Select Admit Card Page"
-                value={acPageIdx}
-                disabled={admitPages.length === 0}
-                onChange={(e) => setAcPageIdx(Number(e.target.value))}
-                className="h-7 max-w-[230px] rounded-md border border-slate-300 bg-white px-2 text-[11px] font-bold text-slate-900 outline-none cursor-pointer disabled:opacity-45"
-              >
-                {admitPages.length === 0 ? (
-                  <option value={0}>No students</option>
-                ) : (
-                  admitPageGroups.map(([clsLabel, items]) => (
-                    <optgroup key={clsLabel} label={`${clsLabel} (${items.length} pg)`}>
-                      {items.map(({ idx, pair }) => (
-                        <option key={`ac-pair-${idx}`} value={idx}>
-                          Pg {idx + 1}: {pair.map((s) => s.name.split(' ')[0]).join(' + ')}
-                        </option>
-                      ))}
-                    </optgroup>
-                  ))
-                )}
-              </select>
+              <div className="flex items-center gap-1 shrink-0">
+                <div className="flex items-center rounded-md border border-teal-300 bg-white overflow-hidden shrink-0">
+                  {(
+                    [
+                      { id: 'front', label: 'Front' },
+                      { id: 'back', label: 'Back' },
+                      { id: 'both', label: 'Both' }
+                    ] as { id: AdmitCardPrintSide; label: string }[]
+                  ).map((s) => (
+                    <button
+                      key={s.id}
+                      type="button"
+                      onClick={() => setAcPreviewSide(s.id)}
+                      className={cn(
+                        'h-7 px-1.5 text-[10px] font-bold cursor-pointer whitespace-nowrap transition-colors',
+                        acPreviewSide === s.id
+                          ? 'bg-teal-600 text-white'
+                          : 'text-teal-900 hover:bg-teal-50'
+                      )}
+                    >
+                      {s.label}
+                    </button>
+                  ))}
+                </div>
+                <select
+                  aria-label="Select Admit Card Sheet"
+                  value={acPageIdx}
+                  disabled={admitPages.length === 0}
+                  onChange={(e) => setAcPageIdx(Number(e.target.value))}
+                  className="h-7 max-w-[205px] rounded-md border border-slate-300 bg-white px-2 text-[11px] font-bold text-slate-900 outline-none cursor-pointer disabled:opacity-45"
+                >
+                  {admitPages.length === 0 ? (
+                    <option value={0}>No students</option>
+                  ) : (
+                    admitPageGroups.map(([clsLabel, items]) => (
+                      <optgroup key={clsLabel} label={`${clsLabel} (${items.length} sht)`}>
+                        {items.map(({ idx, pair }) => (
+                          <option key={`ac-quad-${idx}`} value={idx}>
+                            Sheet {idx + 1}: {pair.map((s) => s.name.split(' ')[0]).join(', ')}
+                          </option>
+                        ))}
+                      </optgroup>
+                    ))
+                  )}
+                </select>
+              </div>
             )}
 
             <button
@@ -1012,7 +1041,7 @@ export default function ResultDocumentsStudio() {
                     value={acOptions.examFeeNote}
                     onChange={(e) => setAcOptions((prev) => ({ ...prev, examFeeNote: e.target.value }))}
                     placeholder="Mini fee note (e.g. Exam Fee: ₹300)"
-                    style={{ fontFamily: "'Noto Sans Bengali', sans-serif" }}
+                    style={{ fontFamily: "'Tiro Bangla', 'Noto Sans Bengali', Georgia, serif" }}
                     className="h-7 px-2 rounded-md border border-slate-300 text-[11px] text-slate-900 outline-none focus:border-teal-500"
                   />
                   <input
@@ -1023,18 +1052,56 @@ export default function ResultDocumentsStudio() {
                     className="h-7 px-2 rounded-md border border-slate-300 text-[11px] text-slate-900 outline-none focus:border-teal-500"
                   />
                 </div>
+                <div className="grid grid-cols-2 gap-1.5 pb-1.5 border-b border-slate-100">
+                  <label className="flex flex-col gap-0.5 text-[10px] font-bold text-slate-600">
+                    <span>Duplex Flip Align</span>
+                    <select
+                      value={acOptions.duplexFlip}
+                      onChange={(e) =>
+                        setAcOptions((prev) => ({
+                          ...prev,
+                          duplexFlip: e.target.value as AdmitCardDuplexFlip
+                        }))
+                      }
+                      className="h-7 px-1.5 rounded-md border border-teal-300 bg-teal-50/40 text-[10.5px] font-bold text-slate-900 outline-none cursor-pointer"
+                    >
+                      <option value="short-edge">Short Edge (L↔R)</option>
+                      <option value="long-edge">Long Edge (T↔B)</option>
+                      <option value="none">No Mirror</option>
+                    </select>
+                  </label>
+                  <label className="flex flex-col gap-0.5 text-[10px] font-bold text-slate-600">
+                    <span>Print Sides</span>
+                    <select
+                      value={acOptions.printSide}
+                      onChange={(e) =>
+                        setAcOptions((prev) => ({
+                          ...prev,
+                          printSide: e.target.value as AdmitCardPrintSide
+                        }))
+                      }
+                      className="h-7 px-1.5 rounded-md border border-indigo-300 bg-indigo-50/40 text-[10.5px] font-bold text-slate-900 outline-none cursor-pointer"
+                    >
+                      <option value="both">Front + Back</option>
+                      <option value="front">Front Only</option>
+                      <option value="back">Back Only</option>
+                    </select>
+                  </label>
+                </div>
+
                 <div className="grid grid-cols-2 gap-x-3 gap-y-1 pt-0.5">
                   {(
                     [
-                      ['showFeeColumn', 'Fee Status Col'],
+                      ['showQrCode', 'QR Code'],
+                      ['showFeeColumn', 'Fee Status'],
                       ['showPhoto', 'Student Photo'],
                       ['showRoomColumn', 'Room Col'],
                       ['showInstructions', 'Instructions'],
                       ['showSignatures', 'Signatures'],
                       ['showWatermark', 'Watermark'],
-                      ['showCutLine', 'Cut Line']
+                      ['showCutLine', 'Cut Lines']
                     ] as [
-                      'showFeeColumn' | 'showPhoto' | 'showRoomColumn' | 'showInstructions' | 'showSignatures' | 'showWatermark' | 'showCutLine',
+                      'showQrCode' | 'showFeeColumn' | 'showPhoto' | 'showRoomColumn' | 'showInstructions' | 'showSignatures' | 'showWatermark' | 'showCutLine',
                       string
                     ][]
                   ).map(([key, label]) => (
@@ -1062,7 +1129,7 @@ export default function ResultDocumentsStudio() {
           <div className="absolute left-2.5 right-2.5 sm:max-w-[620px] top-[calc(100%+4px)] rounded-xl border border-amber-300 bg-white shadow-2xl overflow-hidden z-50">
             <div className="px-3 py-1.5 bg-gradient-to-r from-amber-600 to-orange-600 text-white flex items-center justify-between gap-2">
               <span
-                style={{ fontFamily: "'Noto Sans Bengali', sans-serif" }}
+                style={{ fontFamily: "'Tiro Bangla', 'Noto Sans Bengali', Georgia, serif" }}
                 className="text-[11.5px] font-extrabold flex items-center gap-1.5"
               >
                 <CalendarDays className="w-3.5 h-3.5" />
@@ -1097,7 +1164,7 @@ export default function ResultDocumentsStudio() {
                 <option key={sub} value={sub} />
               ))}
             </datalist>
-            <div className="p-2.5 max-h-[320px] overflow-y-auto space-y-1.5" style={{ fontFamily: "'Noto Sans Bengali', sans-serif" }}>
+            <div className="p-2.5 max-h-[320px] overflow-y-auto space-y-1.5" style={{ fontFamily: "'Tiro Bangla', 'Noto Sans Bengali', Georgia, serif" }}>
               <div className="grid grid-cols-12 gap-1 text-[10px] font-bold text-slate-600 px-0.5">
                 <span className="col-span-3">তাৰিখ</span>
                 <span className="col-span-2">বাৰ</span>
@@ -1238,24 +1305,64 @@ export default function ResultDocumentsStudio() {
             </div>
           )
         ) : activeAdmitPage.length > 0 ? (
-          <div className="flex justify-center min-w-fit">
-            <div
-              style={{
-                width: '794px',
-                zoom: acZoom,
-                WebkitFontSmoothing: 'antialiased',
-                textRendering: 'geometricPrecision'
-              } as React.CSSProperties}
-              className="shadow-2xl bg-white"
-            >
-              <AdmitCardPairSheet
-                template={acTemplate}
-                students={activeAdmitPage}
-                school={schoolInfo}
-                schedule={acSchedule}
-                options={acOptions}
-              />
-            </div>
+          <div className="flex flex-col items-center gap-5 min-w-fit">
+            {(acPreviewSide === 'front' || acPreviewSide === 'both') && (
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between px-1 text-[11px] font-bold text-slate-700">
+                  <span>Sheet {acPageIdx + 1} · FRONT (A4 Landscape · 4 Admit Cards with QR)</span>
+                  <span className="font-mono text-[10px] text-teal-700">{activeAdmitPage.length} / 4 slots</span>
+                </div>
+                <div
+                  style={{
+                    width: '1122px',
+                    zoom: acZoom,
+                    WebkitFontSmoothing: 'antialiased',
+                    textRendering: 'geometricPrecision'
+                  } as React.CSSProperties}
+                  className="shadow-2xl bg-white"
+                >
+                  <AdmitCardQuadSheet
+                    template={acTemplate}
+                    students={activeAdmitPage}
+                    school={schoolInfo}
+                    schedule={acSchedule}
+                    options={acOptions}
+                    side="front"
+                    sheetNumber={acPageIdx + 1}
+                  />
+                </div>
+              </div>
+            )}
+
+            {(acPreviewSide === 'back' || acPreviewSide === 'both') && (
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between px-1 text-[11px] font-bold text-slate-700">
+                  <span>
+                    Sheet {acPageIdx + 1} · BACK (Mirrored {acOptions.duplexFlip === 'short-edge' ? 'L↔R Short Edge' : acOptions.duplexFlip === 'long-edge' ? 'T↔B Long Edge' : 'No Mirror'} · Exam Schedule)
+                  </span>
+                  <span className="font-mono text-[10px] text-amber-700">Duplex Back Page</span>
+                </div>
+                <div
+                  style={{
+                    width: '1122px',
+                    zoom: acZoom,
+                    WebkitFontSmoothing: 'antialiased',
+                    textRendering: 'geometricPrecision'
+                  } as React.CSSProperties}
+                  className="shadow-2xl bg-white"
+                >
+                  <AdmitCardQuadSheet
+                    template={acTemplate}
+                    students={activeAdmitPage}
+                    school={schoolInfo}
+                    schedule={acSchedule}
+                    options={acOptions}
+                    side="back"
+                    sheetNumber={acPageIdx + 1}
+                  />
+                </div>
+              </div>
+            )}
           </div>
         ) : (
           <div className="h-full min-h-[420px] flex flex-col items-center justify-center text-center p-6">
@@ -1264,7 +1371,7 @@ export default function ResultDocumentsStudio() {
             </div>
             <h3 className="text-sm font-black text-slate-900">No students match this filter</h3>
             <p className="text-xs text-slate-600 mt-1 max-w-sm">
-              Adjust the Source or Class dropdown above to generate two-per-page admit cards.
+              Adjust the Source or Class dropdown above to generate 4-up A4 landscape duplex admit cards.
             </p>
             <div className="flex flex-wrap items-center justify-center gap-2 mt-4">
               {searchQuery.trim() !== '' && (
@@ -1321,16 +1428,33 @@ export default function ResultDocumentsStudio() {
 
       <div id="docs-admit-print-zone" className="hidden">
         {printKind === 'admitcards' &&
-          acPrintTargets.map((pair, idx) => (
-            <div key={`docs-ac-${idx}`} className="docs-print-page">
-              <AdmitCardPairSheet
-                template={acTemplate}
-                students={pair}
-                school={schoolInfo}
-                schedule={acSchedule}
-                options={acOptions}
-              />
-            </div>
+          acPrintTargets.map((quad, idx) => (
+            <React.Fragment key={`docs-ac-sheet-${idx}`}>
+              {(acOptions.printSide === 'both' || acOptions.printSide === 'front') && (
+                <div className="docs-print-page">
+                  <AdmitCardQuadSheet
+                    template={acTemplate}
+                    students={quad}
+                    school={schoolInfo}
+                    schedule={acSchedule}
+                    options={acOptions}
+                    side="front"
+                  />
+                </div>
+              )}
+              {(acOptions.printSide === 'both' || acOptions.printSide === 'back') && (
+                <div className="docs-print-page">
+                  <AdmitCardQuadSheet
+                    template={acTemplate}
+                    students={quad}
+                    school={schoolInfo}
+                    schedule={acSchedule}
+                    options={acOptions}
+                    side="back"
+                  />
+                </div>
+              )}
+            </React.Fragment>
           ))}
       </div>
     </div>
