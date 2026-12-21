@@ -34,10 +34,51 @@ export interface CardMemberData {
 
 export type CardTheme = "blue" | "green" | "dark" | "minimal" | "kids" | "gold";
 
+export interface IdCardVisibleFields {
+  schoolAddress: boolean;
+  logo: boolean;
+  idNo: boolean;
+  classOrRole: boolean;
+  roll: boolean;
+  dob: boolean;
+  fatherName: boolean;
+  motherName: boolean;
+  mobile: boolean;
+  address: boolean;
+  cardTypeLabel: boolean;
+  principalSign: boolean;
+  sessionBar: boolean;
+  backSchoolName: boolean;
+  backQrIdBadge: boolean;
+  backReturnInfo: boolean;
+  backPhone: boolean;
+}
+
+export const DEFAULT_ID_CARD_FIELDS: IdCardVisibleFields = {
+  schoolAddress: true,
+  logo: true,
+  idNo: true,
+  classOrRole: true,
+  roll: false,
+  dob: true,
+  fatherName: true,
+  motherName: true,
+  mobile: true,
+  address: true,
+  cardTypeLabel: true,
+  principalSign: true,
+  sessionBar: true,
+  backSchoolName: true,
+  backQrIdBadge: true,
+  backReturnInfo: true,
+  backPhone: true,
+};
+
 interface IdCardTemplateProps {
   member: CardMemberData;
   theme?: CardTheme;
   side?: "front" | "back";
+  visibleFields?: Partial<IdCardVisibleFields>;
 }
 
 const THEME_STYLES = {
@@ -149,7 +190,12 @@ export default function IdCardTemplate({
   member,
   theme = "blue",
   side = "front",
+  visibleFields,
 }: IdCardTemplateProps) {
+  const fields: IdCardVisibleFields = {
+    ...DEFAULT_ID_CARD_FIELDS,
+    ...(visibleFields || {}),
+  };
   let styles = { ...THEME_STYLES[theme] };
   let svgColors = {
     dark: "#0b1329",
@@ -214,7 +260,7 @@ export default function IdCardTemplate({
     return (
       <div
         className={cn(
-          "w-[52mm] h-[84mm] relative overflow-hidden flex flex-col p-0",
+          "w-[52mm] h-[84mm] relative overflow-hidden flex flex-col p-0 select-text",
           styles.bg,
           "border border-slate-200 shadow-sm",
         )}
@@ -232,26 +278,28 @@ export default function IdCardTemplate({
         )}
 
         {/* Top Header Overlay with School Name */}
-        <div className="absolute top-0 left-0 right-0 z-10 flex flex-col items-center justify-start px-2 pt-[2.5mm]">
-          <p
-            className={cn(
-              "font-bold font-fjalla uppercase leading-none text-white text-center w-full",
-              (settings.idCardSchoolName || settings.schoolName || "Bhogamur Jatiya Vidya Niketon").length > 22
-                ? "text-[12.5px] tracking-wide"
-                : "text-[15px] tracking-wider"
-            )}
-            style={{ textShadow: '1px 1px 3px rgba(0,0,0,0.9)' }}
-          >
-            {settings.idCardSchoolName ||
-              settings.schoolName ||
-              "Bhogamur Jatiya Vidya Niketon"}
-          </p>
-          {/* Matching elegant accent bar */}
-          <div 
-            className="w-[20mm] h-[1.5px] mt-[1mm] opacity-95 rounded-full" 
-            style={{ backgroundColor: styles.accent }}
-          />
-        </div>
+        {fields.backSchoolName && (
+          <div className="absolute top-0 left-0 right-0 z-10 flex flex-col items-center justify-start px-2 pt-[2.5mm]">
+            <p
+              className={cn(
+                "font-bold font-fjalla uppercase leading-none text-white text-center w-full",
+                (settings.idCardSchoolName || settings.schoolName || "Bhogamur Jatiya Vidya Niketon").length > 22
+                  ? "text-[12.5px] tracking-wide"
+                  : "text-[15px] tracking-wider"
+              )}
+              style={{ textShadow: '1px 1px 3px rgba(0,0,0,0.9)' }}
+            >
+              {settings.idCardSchoolName ||
+                settings.schoolName ||
+                "Bhogamur Jatiya Vidya Niketon"}
+            </p>
+            {/* Matching elegant accent bar */}
+            <div 
+              className="w-[20mm] h-[1.5px] mt-[1mm] opacity-95 rounded-full" 
+              style={{ backgroundColor: styles.accent }}
+            />
+          </div>
+        )}
 
         {/* Abstract Background SVG (Top) */}
         <div className="absolute top-0 left-0 right-0 h-[15mm] pointer-events-none opacity-100 z-0 rotate-180">
@@ -302,28 +350,38 @@ export default function IdCardTemplate({
                 level="M"
                 includeMargin={false}
               />
-              <span className="text-[7.5px] font-mono font-bold text-slate-900 tracking-wider bg-slate-100 px-2 py-0.5 rounded border border-black/5 leading-none">
-                ID NO: {member.id}
-              </span>
+              {fields.backQrIdBadge && (
+                <span className="text-[7.5px] font-mono font-bold text-slate-900 tracking-wider bg-slate-100 px-2 py-0.5 rounded border border-black/5 leading-none">
+                  ID NO: {member.id}
+                </span>
+              )}
             </div>
           </div>
         </div>
 
         {/* Bottom Overlay Info */}
-        <div 
-          className="absolute bottom-0 left-0 right-0 z-20 flex flex-col justify-end pt-1.5 pb-2.5 px-4 w-full border-t border-black/10 text-center" 
-          style={{ backgroundColor: styles.primary, textShadow: '1px 1px 2px rgba(0,0,0,0.4)' }}
-        >
-          <p className="text-[7.5px] font-bold text-white uppercase tracking-wider leading-none mb-[2px]">
-            If found, return to:
-          </p>
-          <p className="text-[8.5px] font-bold text-white leading-none mb-[2px]">
-            {settings.address || "BHOGAMUR, NAGAON, ASSAM, 782140"}
-          </p>
-          <p className="text-[8px] font-bold text-white leading-none">
-            Ph: {settings.phone || "8638803208"}
-          </p>
-        </div>
+        {(fields.backReturnInfo || fields.backPhone) && (
+          <div 
+            className="absolute bottom-0 left-0 right-0 z-20 flex flex-col justify-end pt-1.5 pb-2.5 px-4 w-full border-t border-black/10 text-center" 
+            style={{ backgroundColor: styles.primary, textShadow: '1px 1px 2px rgba(0,0,0,0.4)' }}
+          >
+            {fields.backReturnInfo && (
+              <>
+                <p className="text-[7.5px] font-bold text-white uppercase tracking-wider leading-none mb-[2px]">
+                  If found, return to:
+                </p>
+                <p className="text-[8.5px] font-bold text-white leading-none mb-[2px]">
+                  {settings.address || "BHOGAMUR, NAGAON, ASSAM, 782140"}
+                </p>
+              </>
+            )}
+            {fields.backPhone && (
+              <p className="text-[8px] font-bold text-white leading-none">
+                Ph: {settings.phone || "8638803208"}
+              </p>
+            )}
+          </div>
+        )}
       </div>
     );
   }
@@ -332,7 +390,7 @@ export default function IdCardTemplate({
   return (
     <div
       className={cn(
-        "w-[52mm] h-[84mm] relative overflow-hidden flex flex-col",
+        "w-[52mm] h-[84mm] relative overflow-hidden flex flex-col select-text",
         styles.bg,
         "border border-slate-200 shadow-sm",
       )}
@@ -394,11 +452,13 @@ export default function IdCardTemplate({
             settings.schoolName ||
             "Bhogamur Jatiya Vidya Niketon"}
         </h2>
-        <p className="text-[10.5px] text-center font-semibold text-white/95 tracking-wide mt-0 leading-tight w-full mx-auto">
-          Bhogamur, Nagaon, Assam, 782140
-        </p>
+        {fields.schoolAddress && (
+          <p className="text-[10.5px] text-center font-semibold text-white/95 tracking-wide mt-0 leading-tight w-full mx-auto">
+            Bhogamur, Nagaon, Assam, 782140
+          </p>
+        )}
 
-        {settings.logoUrl && (
+        {fields.logo && settings.logoUrl && (
           <div className="absolute top-[46px] right-2 shrink-0 w-[10mm] h-[10mm] flex items-center justify-center z-30">
             <img
               src={settings.logoUrl}
@@ -439,14 +499,16 @@ export default function IdCardTemplate({
 
       {/* Details Area */}
       <div className="px-3 mt-1.5 space-y-0.5 relative z-20 flex-1">
-        <div className="flex items-center text-[8.5px] leading-snug border-b border-slate-100 pb-0.5">
-          <span className="font-bold w-[21mm] uppercase text-black shrink-0">
-            Id No.
-          </span>
-          <span className="font-black text-black">: {member.id}</span>
-        </div>
+        {fields.idNo && (
+          <div className="flex items-center text-[8.5px] leading-snug border-b border-slate-100 pb-0.5">
+            <span className="font-bold w-[21mm] uppercase text-black shrink-0">
+              Id No.
+            </span>
+            <span className="font-black text-black">: {member.id}</span>
+          </div>
+        )}
 
-        {member.type === "student" && (
+        {fields.classOrRole && member.type === "student" && (
           <div className="flex items-center text-[8.5px] leading-snug border-b border-slate-100 pb-0.5">
             <span className="font-bold w-[21mm] uppercase text-black shrink-0">
               Class
@@ -460,7 +522,16 @@ export default function IdCardTemplate({
           </div>
         )}
 
-        {member.type === "teacher" && (
+        {fields.roll && member.type === "student" && member.roll && (
+          <div className="flex items-center text-[8.5px] leading-snug border-b border-slate-100 pb-0.5">
+            <span className="font-bold w-[21mm] uppercase text-black shrink-0">
+              Roll No.
+            </span>
+            <span className="font-bold text-black">: {member.roll}</span>
+          </div>
+        )}
+
+        {fields.classOrRole && member.type === "teacher" && (
           <div className="flex items-center text-[8.5px] leading-snug border-b border-slate-100 pb-0.5">
             <span className="font-bold w-[21mm] uppercase text-black shrink-0">
               Subject
@@ -471,7 +542,7 @@ export default function IdCardTemplate({
           </div>
         )}
 
-        {(member.type === "staff" || member.type === "other-staff" || member.type === "administrator") && (
+        {fields.classOrRole && (member.type === "staff" || member.type === "other-staff" || member.type === "administrator") && (
           <div className="flex items-center text-[8.5px] leading-snug border-b border-slate-100 pb-0.5">
             <span className="font-bold w-[21mm] uppercase text-black shrink-0">
               Designation
@@ -482,24 +553,28 @@ export default function IdCardTemplate({
           </div>
         )}
 
-        <div className="flex items-center text-[8.5px] leading-snug border-b border-slate-100 pb-0.5">
-          <span className="font-bold w-[21mm] uppercase text-black shrink-0">
-            D.O.B
-          </span>
-          <span className="font-bold text-black">: {dob}</span>
-        </div>
+        {fields.dob && (
+          <div className="flex items-center text-[8.5px] leading-snug border-b border-slate-100 pb-0.5">
+            <span className="font-bold w-[21mm] uppercase text-black shrink-0">
+              D.O.B
+            </span>
+            <span className="font-bold text-black">: {dob}</span>
+          </div>
+        )}
 
         {member.type === "student" && (
           <>
-            <div className="flex items-center text-[8.5px] leading-snug border-b border-slate-100 pb-0.5">
-              <span className="font-bold w-[21mm] uppercase text-black shrink-0 mt-[1px]">
-                Father's Name
-              </span>
-              <span className="font-bold text-black leading-tight block w-full line-clamp-1">
-                : {parentName}
-              </span>
-            </div>
-            {motherName !== "N/A" && (
+            {fields.fatherName && (
+              <div className="flex items-center text-[8.5px] leading-snug border-b border-slate-100 pb-0.5">
+                <span className="font-bold w-[21mm] uppercase text-black shrink-0 mt-[1px]">
+                  Father's Name
+                </span>
+                <span className="font-bold text-black leading-tight block w-full line-clamp-1">
+                  : {parentName}
+                </span>
+              </div>
+            )}
+            {fields.motherName && motherName !== "N/A" && (
               <div className="flex items-center text-[8.5px] leading-snug border-b border-slate-100 pb-0.5">
                 <span className="font-bold w-[21mm] uppercase text-black shrink-0 mt-[1px]">
                   Mother's Name
@@ -512,70 +587,87 @@ export default function IdCardTemplate({
           </>
         )}
 
-        <div className="flex items-center text-[8.5px] leading-snug border-b border-slate-100 pb-0.5">
-          <span className="font-bold w-[21mm] uppercase text-black shrink-0">
-            Mobile No
-          </span>
-          <span className="font-bold text-black">: {phone}</span>
-        </div>
+        {fields.mobile && (
+          <div className="flex items-center text-[8.5px] leading-snug border-b border-slate-100 pb-0.5">
+            <span className="font-bold w-[21mm] uppercase text-black shrink-0">
+              Mobile No
+            </span>
+            <span className="font-bold text-black">: {phone}</span>
+          </div>
+        )}
 
-        <div className="flex items-start text-[8px] leading-[1.1] pt-0.5">
-          <span className="font-bold uppercase text-black shrink-0">
-            Address
-          </span>
-          <span className="font-semibold text-black flex-1 break-words ml-1">
-            : {addr}
-          </span>
-        </div>
+        {fields.address && (
+          <div className="flex items-start text-[8px] leading-[1.1] pt-0.5">
+            <span className="font-bold uppercase text-black shrink-0">
+              Address
+            </span>
+            <span className="font-semibold text-black flex-1 break-words ml-1">
+              : {addr}
+            </span>
+          </div>
+        )}
       </div>
 
       {/* Footer Details */}
-      <div className="absolute bottom-[12mm] left-0 right-0 px-3 flex justify-between items-end z-20">
-        <div className="text-left flex flex-col justify-end pb-[5mm] translate-y-[9mm]">
-           <span className="text-[12px] font-bold text-red-700 uppercase tracking-tight font-fjalla">
-              {member.type === "student"
-                ? "Student ID Card"
-                : member.type === "teacher"
-                ? "Teacher ID Card"
-                : member.type === "administrator"
-                ? "Administrator ID Card"
-                : "Staff ID Card"}
-           </span>
-        </div>
-        <div className="text-right flex flex-col items-end pt-1 pb-[1mm] translate-y-[5mm]">
-          <div className="flex flex-col items-center">
-            {settings.principalSignatureUrl ? (
-              <img
-                src={settings.principalSignatureUrl}
-                className="w-[18mm] h-[6mm] mb-[2px] object-contain"
-                alt="Signature"
-              />
-            ) : (
-              <img
-                src="https://api.dicebear.com/7.x/initials/svg?seed=Principal&backgroundColor=transparent&textColor=000000"
-                className="w-[12mm] h-[4mm] opacity-90 mb-[2px] object-cover"
-                alt="Signature"
-              />
+      {(fields.cardTypeLabel || fields.principalSign) && (
+        <div
+          className={cn(
+            "absolute left-0 right-0 px-3 flex justify-between items-end z-20",
+            fields.sessionBar ? "bottom-[12mm]" : "bottom-[4mm]"
+          )}
+        >
+          <div className="text-left flex flex-col justify-end pb-[5mm] translate-y-[9mm]">
+            {fields.cardTypeLabel && (
+              <span className="text-[12px] font-bold text-red-700 uppercase tracking-tight font-fjalla">
+                {member.type === "student"
+                  ? "Student ID Card"
+                  : member.type === "teacher"
+                  ? "Teacher ID Card"
+                  : member.type === "administrator"
+                  ? "Administrator ID Card"
+                  : "Staff ID Card"}
+              </span>
             )}
-            <div className="w-[18mm] h-[1.5px] bg-slate-400 mb-[2px]"></div>
-            <p className="text-[8px] uppercase font-bold text-slate-800 tracking-wider text-center">
-              Principal
-            </p>
           </div>
+          {fields.principalSign && (
+            <div className="text-right flex flex-col items-end pt-1 pb-[1mm] translate-y-[5mm]">
+              <div className="flex flex-col items-center">
+                {settings.principalSignatureUrl ? (
+                  <img
+                    src={settings.principalSignatureUrl}
+                    className="w-[18mm] h-[6mm] mb-[2px] object-contain"
+                    alt="Signature"
+                  />
+                ) : (
+                  <img
+                    src="https://api.dicebear.com/7.x/initials/svg?seed=Principal&backgroundColor=transparent&textColor=000000"
+                    className="w-[12mm] h-[4mm] opacity-90 mb-[2px] object-cover"
+                    alt="Signature"
+                  />
+                )}
+                <div className="w-[18mm] h-[1.5px] bg-slate-400 mb-[2px]"></div>
+                <p className="text-[8px] uppercase font-bold text-slate-800 tracking-wider text-center">
+                  Principal
+                </p>
+              </div>
+            </div>
+          )}
         </div>
-      </div>
+      )}
 
       {/* Bottom Bar */}
-      <div className="absolute bottom-0 left-0 right-0 h-[8mm] w-full overflow-hidden shrink-0 flex items-center justify-center z-30 px-2">
-        <div
-          className="absolute inset-0 w-full h-full"
-          style={{ backgroundColor: styles.primary, filter: "brightness(0.65)" }}
-        />
-        <div className="absolute inset-0 bg-white/10 w-1/2 skew-x-12 translate-x-1/2 pointer-events-none" />
-        <span className="relative z-10 text-white font-black text-[11px] tracking-widest uppercase font-sans drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]">
-          Session : {sessionText}
-        </span>
-      </div>
+      {fields.sessionBar && (
+        <div className="absolute bottom-0 left-0 right-0 h-[8mm] w-full overflow-hidden shrink-0 flex items-center justify-center z-30 px-2">
+          <div
+            className="absolute inset-0 w-full h-full"
+            style={{ backgroundColor: styles.primary, filter: "brightness(0.65)" }}
+          />
+          <div className="absolute inset-0 bg-white/10 w-1/2 skew-x-12 translate-x-1/2 pointer-events-none" />
+          <span className="relative z-10 text-white font-black text-[11px] tracking-widest uppercase font-sans drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]">
+            Session : {sessionText}
+          </span>
+        </div>
+      )}
     </div>
   );
 }

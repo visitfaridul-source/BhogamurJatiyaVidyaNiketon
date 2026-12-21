@@ -14,6 +14,7 @@ import {
   GraduationCap,
   CreditCard,
   RotateCcw,
+  SlidersHorizontal,
   X
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -21,7 +22,11 @@ import * as htmlToImage from "html-to-image";
 import jsPDF from "jspdf";
 import JSZip from "jszip";
 import { saveAs } from "file-saver";
-import IdCardTemplate, { CardTheme } from "@/components/id-card/IdCardTemplate";
+import IdCardTemplate, {
+  CardTheme,
+  IdCardVisibleFields,
+  DEFAULT_ID_CARD_FIELDS,
+} from "@/components/id-card/IdCardTemplate";
 import { useSchool } from "../../context/SchoolContext";
 import { useWebsite } from "@/context/WebsiteContext";
 import { db } from "@/firebase";
@@ -55,6 +60,92 @@ export default function IdCardGenerator() {
   const [searchTerm, setSearchTerm] = useState("");
   const [classFilter, setClassFilter] = useState("Nursery");
   const [roleOrDeptFilter, setRoleOrDeptFilter] = useState("All");
+
+  // Selective ID card text field visibility (persisted)
+  const [visibleFields, setVisibleFields] = useState<IdCardVisibleFields>(() => {
+    try {
+      const saved = localStorage.getItem("id_card_visible_fields_v1");
+      if (saved) {
+        return { ...DEFAULT_ID_CARD_FIELDS, ...JSON.parse(saved) };
+      }
+    } catch {
+      // Fallback to defaults
+    }
+    return DEFAULT_ID_CARD_FIELDS;
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem("id_card_visible_fields_v1", JSON.stringify(visibleFields));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [visibleFields]);
+
+  const toggleField = (key: keyof IdCardVisibleFields) => {
+    setVisibleFields((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  const applyFieldPreset = (preset: "minimal" | "standard" | "all") => {
+    if (preset === "minimal") {
+      setVisibleFields({
+        schoolAddress: false,
+        logo: true,
+        idNo: true,
+        classOrRole: true,
+        roll: false,
+        dob: false,
+        fatherName: false,
+        motherName: false,
+        mobile: true,
+        address: false,
+        cardTypeLabel: true,
+        principalSign: true,
+        sessionBar: true,
+        backSchoolName: true,
+        backQrIdBadge: true,
+        backReturnInfo: false,
+        backPhone: true,
+      });
+    } else if (preset === "standard") {
+      setVisibleFields({
+        ...DEFAULT_ID_CARD_FIELDS,
+        motherName: false,
+        roll: false,
+      });
+    } else {
+      setVisibleFields({
+        ...DEFAULT_ID_CARD_FIELDS,
+        roll: true,
+      });
+    }
+  };
+
+  const FRONT_FIELD_OPTIONS: { key: keyof IdCardVisibleFields; label: string }[] = [
+    { key: "schoolAddress", label: "School Addr" },
+    { key: "logo", label: "Logo" },
+    { key: "idNo", label: "ID No." },
+    { key: "classOrRole", label: "Class / Role" },
+    { key: "roll", label: "Roll No." },
+    { key: "dob", label: "D.O.B" },
+    { key: "fatherName", label: "Father Name" },
+    { key: "motherName", label: "Mother Name" },
+    { key: "mobile", label: "Mobile No" },
+    { key: "address", label: "Address" },
+    { key: "cardTypeLabel", label: "Card Label" },
+    { key: "principalSign", label: "Principal Sign" },
+    { key: "sessionBar", label: "Session Bar" },
+  ];
+
+  const BACK_FIELD_OPTIONS: { key: keyof IdCardVisibleFields; label: string }[] = [
+    { key: "backSchoolName", label: "School Name" },
+    { key: "backQrIdBadge", label: "QR ID Badge" },
+    { key: "backReturnInfo", label: "Return Addr" },
+    { key: "backPhone", label: "Phone No." },
+  ];
+
+  const enabledFieldCount = Object.values(visibleFields).filter(Boolean).length;
+  const totalFieldCount = Object.keys(visibleFields).length;
 
   // Other staff & Administrators list with real-time Firestore sync & LocalStorage fallback
   const [otherStaffList, setOtherStaffList] = useState<OtherStaffMember[]>(() => {
@@ -862,6 +953,88 @@ export default function IdCardGenerator() {
                   </div>
                 </div>
               </div>
+
+              {/* Selective Card Text Fields */}
+              <div className="bg-white rounded-xl border border-indigo-200/80 shadow-sm overflow-hidden">
+                <div className="px-3 py-2 bg-gradient-to-r from-emerald-900 via-teal-800 to-cyan-800 text-white flex items-center justify-between gap-1.5">
+                  <div className="flex items-center gap-1.5">
+                    <SlidersHorizontal className="w-3.5 h-3.5 text-emerald-300" />
+                    <h3 className="font-bold text-xs uppercase tracking-wider">Card Texts</h3>
+                  </div>
+                  <span className="text-[10px] font-mono font-bold text-cyan-200 tabular-nums">
+                    {enabledFieldCount}/{totalFieldCount}
+                  </span>
+                </div>
+                <div className="p-2.5 space-y-2.5">
+                  <div className="grid grid-cols-3 gap-1">
+                    <button
+                      type="button"
+                      onClick={() => applyFieldPreset("minimal")}
+                      className="h-6 rounded-md bg-slate-100 hover:bg-indigo-100 text-slate-700 hover:text-indigo-800 border border-slate-200 text-[10px] font-bold cursor-pointer transition-colors"
+                    >
+                      Minimal
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => applyFieldPreset("standard")}
+                      className="h-6 rounded-md bg-slate-100 hover:bg-indigo-100 text-slate-700 hover:text-indigo-800 border border-slate-200 text-[10px] font-bold cursor-pointer transition-colors"
+                    >
+                      Standard
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => applyFieldPreset("all")}
+                      className="h-6 rounded-md bg-slate-100 hover:bg-indigo-100 text-slate-700 hover:text-indigo-800 border border-slate-200 text-[10px] font-bold cursor-pointer transition-colors"
+                    >
+                      All
+                    </button>
+                  </div>
+
+                  <div>
+                    <div className="text-[10px] font-black uppercase tracking-wider text-slate-400 mb-1">
+                      Front Side
+                    </div>
+                    <div className="grid grid-cols-2 gap-x-2 gap-y-1">
+                      {FRONT_FIELD_OPTIONS.map((opt) => (
+                        <label
+                          key={opt.key}
+                          className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-700 cursor-pointer hover:text-indigo-700 py-0.5 select-none"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={visibleFields[opt.key]}
+                            onChange={() => toggleField(opt.key)}
+                            className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500/20 w-3.5 h-3.5 cursor-pointer shrink-0"
+                          />
+                          <span className="truncate">{opt.label}</span>
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="pt-2 border-t border-slate-100">
+                    <div className="text-[10px] font-black uppercase tracking-wider text-slate-400 mb-1">
+                      Back Side
+                    </div>
+                    <div className="grid grid-cols-2 gap-x-2 gap-y-1">
+                      {BACK_FIELD_OPTIONS.map((opt) => (
+                        <label
+                          key={opt.key}
+                          className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-700 cursor-pointer hover:text-indigo-700 py-0.5 select-none"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={visibleFields[opt.key]}
+                            onChange={() => toggleField(opt.key)}
+                            className="rounded border-slate-300 text-teal-600 focus:ring-teal-500/20 w-3.5 h-3.5 cursor-pointer shrink-0"
+                          />
+                          <span className="truncate">{opt.label}</span>
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
 
             {/* Preview Stage */}
@@ -902,6 +1075,7 @@ export default function IdCardGenerator() {
                       member={selectedStudents[0]}
                       theme={theme}
                       side={previewSide}
+                      visibleFields={visibleFields}
                     />
                   </div>
                 </div>
@@ -1021,6 +1195,7 @@ export default function IdCardGenerator() {
                             member={s}
                             theme={theme}
                             side="front"
+                            visibleFields={visibleFields}
                           />
                         </div>
                       ))}
@@ -1063,6 +1238,7 @@ export default function IdCardGenerator() {
                                   member={targetStudent}
                                   theme={theme}
                                   side="back"
+                                  visibleFields={visibleFields}
                                 />
                               </>
                             ) : (
