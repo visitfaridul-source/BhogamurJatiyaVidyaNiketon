@@ -1023,152 +1023,165 @@ export function SingleAdmitCardFront({
             </div>
           )}
 
-          {/* Official Segmented Fee Clearance Ledger Strip */}
-          {options.showFeeColumn && (
-            <div
-              className={cn(
-                'rounded-[2px] border overflow-hidden flex items-stretch text-[12px] leading-[1.1] shrink-0 bg-white',
-                t.isMono ? 'border-black' : t.tableBorder
-              )}
-            >
-              {/* Title Cell */}
-              <div
-                className={cn(
-                  'px-2 py-1 flex items-center justify-center font-extrabold whitespace-nowrap border-r shrink-0',
-                  t.isMono ? 'bg-neutral-200 text-black border-black' : cn(t.feeHeaderBg, t.feeHeaderText, t.tableBorder)
-                )}
-              >
-                মাচুল
-              </div>
-
-              {/* Status Badge Cell */}
-              <div
-                className={cn(
-                  'px-2 py-1 flex items-center gap-1 font-extrabold whitespace-nowrap border-r shrink-0',
-                  t.isMono
-                    ? 'bg-neutral-50 text-black border-black'
-                    : cn(
-                        t.tableBorder,
-                        student.fee.status === 'Clear'
-                          ? 'bg-emerald-50 text-emerald-800'
-                          : student.fee.status === 'Due' || student.fee.status === 'Overdue'
-                            ? 'bg-rose-50 text-rose-800'
-                            : 'bg-slate-50 text-slate-700'
-                      )
-                )}
-              >
-                {student.fee.status === 'Clear' ? (
-                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                ) : student.fee.status === 'Due' || student.fee.status === 'Overdue' ? (
-                  <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                ) : (
-                  <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-                )}
-                <span>{feeTone.labelAs}</span>
-              </div>
-
-              {/* Paid Amount Cell */}
-              <div
-                className={cn(
-                  'flex-1 min-w-0 px-2 py-1 flex items-center justify-between gap-1.5 border-r whitespace-nowrap',
-                  t.isMono ? 'border-black' : t.tableBorder
-                )}
-              >
-                <span className="font-semibold text-slate-600">জমা</span>
-                <span
+          {/* Unified Bottom Bar: Aligned 2×3 Fee Clearance Ledger (Left) + Principal Signature (Right) */}
+          {(options.showFeeColumn || options.showSignatures) && (
+            <div className="flex items-end justify-between gap-3 shrink-0">
+              {options.showFeeColumn && (
+                <div
                   className={cn(
-                    'font-sans font-extrabold tabular-nums tracking-tight',
-                    t.isMono ? 'text-black' : student.fee.paidAmount > 0 ? 'text-emerald-800' : 'text-slate-900'
+                    'flex-1 min-w-0 rounded-[2px] border overflow-hidden grid grid-cols-3 text-[12px] leading-[1.1] bg-white',
+                    t.isMono ? 'border-black' : t.tableBorder
                   )}
                 >
-                  {formatINR(student.fee.paidAmount)}
-                </span>
-              </div>
-
-              {/* Due Amount Cell */}
-              <div
-                className={cn(
-                  'flex-1 min-w-0 px-2 py-1 flex items-center justify-between gap-1.5 border-r whitespace-nowrap',
-                  t.isMono ? 'border-black' : t.tableBorder
-                )}
-              >
-                <span className="font-semibold text-slate-600">বাকী</span>
-                <span
-                  className={cn(
-                    'font-sans font-extrabold tabular-nums tracking-tight',
-                    t.isMono ? 'text-black' : student.fee.dueAmount > 0 ? 'text-rose-700' : 'text-slate-900'
-                  )}
-                >
-                  {formatINR(student.fee.dueAmount)}
-                </span>
-              </div>
-
-              {/* Manual Cashier Tick Boxes (Auto-ticked when verified, blank for pen when No Record) */}
-              <div
-                className={cn(
-                  'px-2 py-1 flex items-center gap-2.5 shrink-0 whitespace-nowrap font-sans font-bold text-[12px]',
-                  t.isMono ? 'bg-neutral-50 text-black' : cn(t.stripeBg, 'text-slate-800')
-                )}
-              >
-                <span className="inline-flex items-center gap-1">
-                  <span
+                  {/* Row 1, Col 1: Title Cell (মাচুল) */}
+                  <div
                     className={cn(
-                      'w-3 h-3 rounded-[1px] border-[1.5px] inline-flex items-center justify-center bg-white shrink-0',
-                      t.isMono ? 'border-black' : student.fee.status === 'Clear' ? 'border-emerald-700 bg-emerald-50' : 'border-slate-600'
+                      'px-2 py-[3px] flex items-center justify-center font-extrabold whitespace-nowrap border-b border-r',
+                      t.isMono ? 'bg-neutral-200 text-black border-black' : cn(t.feeHeaderBg, t.feeHeaderText, t.tableBorder)
                     )}
                   >
-                    {student.fee.status === 'Clear' && (
-                      <span className={cn('text-[12px] font-black leading-none -mt-[1px]', t.isMono ? 'text-black' : 'text-emerald-700')}>
-                        ✓
-                      </span>
-                    )}
-                  </span>
-                  <span>Paid</span>
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  <span
+                    মাচুল
+                  </div>
+
+                  {/* Row 1, Col 2: Status Badge Cell */}
+                  <div
                     className={cn(
-                      'w-3 h-3 rounded-[1px] border-[1.5px] inline-flex items-center justify-center bg-white shrink-0',
+                      'px-2 py-[3px] flex items-center justify-center gap-1 font-extrabold whitespace-nowrap border-b border-r',
                       t.isMono
-                        ? 'border-black'
-                        : student.fee.status === 'Due' || student.fee.status === 'Overdue'
-                          ? 'border-rose-700 bg-rose-50'
-                          : 'border-slate-600'
+                        ? 'bg-neutral-50 text-black border-black'
+                        : cn(
+                            t.tableBorder,
+                            student.fee.status === 'Clear'
+                              ? 'bg-emerald-50 text-emerald-800'
+                              : student.fee.status === 'Due' || student.fee.status === 'Overdue'
+                                ? 'bg-rose-50 text-rose-800'
+                                : 'bg-slate-50 text-slate-700'
+                          )
                     )}
                   >
-                    {(student.fee.status === 'Due' || student.fee.status === 'Overdue') && (
-                      <span className={cn('text-[12px] font-black leading-none -mt-[1px]', t.isMono ? 'text-black' : 'text-rose-700')}>
-                        ✓
-                      </span>
+                    {student.fee.status === 'Clear' ? (
+                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                    ) : student.fee.status === 'Due' || student.fee.status === 'Overdue' ? (
+                      <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                    ) : (
+                      <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
                     )}
-                  </span>
-                  <span>Due</span>
-                </span>
-              </div>
-            </div>
-          )}
+                    <span className="truncate">{feeTone.labelAs}</span>
+                  </div>
 
-          {/* 2-Column Signatures Row (NO Controller of Exams) */}
-          {options.showSignatures && (
-            <div className={cn('grid grid-cols-2 gap-12 px-3 items-end shrink-0', showSchedule ? 'pt-2.5' : 'pt-3')}>
-              <div className="text-center">
-                <div className={cn('border-t-[1.5px] pt-0.5 text-[12px] font-extrabold leading-[1.08]', t.sigLine, t.accentText)}>
-                  শ্ৰেণী শিক্ষক (Class Teacher)
+                  {/* Row 1, Col 3: Paid Amount Cell (জমা) */}
+                  <div
+                    className={cn(
+                      'px-2 py-[3px] flex items-center justify-between gap-1.5 border-b whitespace-nowrap',
+                      t.isMono ? 'border-black bg-white' : cn(t.tableBorder, 'bg-white')
+                    )}
+                  >
+                    <span className="font-semibold text-slate-600">জমা</span>
+                    <span
+                      className={cn(
+                        'font-sans font-extrabold tabular-nums tracking-tight',
+                        t.isMono ? 'text-black' : student.fee.paidAmount > 0 ? 'text-emerald-800' : 'text-slate-900'
+                      )}
+                    >
+                      {formatINR(student.fee.paidAmount)}
+                    </span>
+                  </div>
+
+                  {/* Row 2, Col 1: Due Amount Cell (বাকী) */}
+                  <div
+                    className={cn(
+                      'px-2 py-[3px] flex items-center justify-between gap-1.5 border-r whitespace-nowrap',
+                      t.isMono ? 'border-black bg-white' : cn(t.tableBorder, 'bg-white')
+                    )}
+                  >
+                    <span className="font-semibold text-slate-600">বাকী</span>
+                    <span
+                      className={cn(
+                        'font-sans font-extrabold tabular-nums tracking-tight',
+                        t.isMono ? 'text-black' : student.fee.dueAmount > 0 ? 'text-rose-700' : 'text-slate-900'
+                      )}
+                    >
+                      {formatINR(student.fee.dueAmount)}
+                    </span>
+                  </div>
+
+                  {/* Row 2, Col 2: Manual Cashier Paid Checkbox */}
+                  <div
+                    className={cn(
+                      'px-2 py-[3px] flex items-center justify-center gap-1.5 border-r whitespace-nowrap font-sans font-bold text-[12px]',
+                      t.isMono ? 'bg-neutral-50 text-black border-black' : cn(t.stripeBg, 'text-slate-800', t.tableBorder)
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        'w-3 h-3 rounded-[1px] border-[1.5px] inline-flex items-center justify-center bg-white shrink-0',
+                        t.isMono ? 'border-black' : student.fee.status === 'Clear' ? 'border-emerald-700 bg-emerald-50' : 'border-slate-600'
+                      )}
+                    >
+                      {student.fee.status === 'Clear' && (
+                        <span className={cn('text-[12px] font-black leading-none -mt-[1px]', t.isMono ? 'text-black' : 'text-emerald-700')}>
+                          ✓
+                        </span>
+                      )}
+                    </span>
+                    <span>Paid</span>
+                  </div>
+
+                  {/* Row 2, Col 3: Manual Cashier Due Checkbox */}
+                  <div
+                    className={cn(
+                      'px-2 py-[3px] flex items-center justify-center gap-1.5 whitespace-nowrap font-sans font-bold text-[12px]',
+                      t.isMono ? 'bg-neutral-50 text-black' : cn(t.stripeBg, 'text-slate-800')
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        'w-3 h-3 rounded-[1px] border-[1.5px] inline-flex items-center justify-center bg-white shrink-0',
+                        t.isMono
+                          ? 'border-black'
+                          : student.fee.status === 'Due' || student.fee.status === 'Overdue'
+                            ? 'border-rose-700 bg-rose-50'
+                            : 'border-slate-600'
+                      )}
+                    >
+                      {(student.fee.status === 'Due' || student.fee.status === 'Overdue') && (
+                        <span className={cn('text-[12px] font-black leading-none -mt-[1px]', t.isMono ? 'text-black' : 'text-rose-700')}>
+                          ✓
+                        </span>
+                      )}
+                    </span>
+                    <span>Due</span>
+                  </div>
                 </div>
-              </div>
-              <div className="text-center relative">
-                {school.principalSignatureUrl && (
-                  <img
-                    src={school.principalSignatureUrl}
-                    alt="Principal Signature"
-                    referrerPolicy="no-referrer"
-                    className={cn('mx-auto object-contain -mb-0.5', showSchedule ? 'h-4 -mt-2' : 'h-5')}
-                  />
-                )}
-                <div className={cn('border-t-[1.5px] pt-0.5 text-[12px] font-extrabold leading-[1.08]', t.sigLine, t.accentText)}>
-                  অধ্যক্ষ (Principal)
+              )}
+
+              {/* Principal Signature Only (NO Class Teacher / NO Controller of Exams) */}
+              {options.showSignatures && (
+                <div
+                  className={cn(
+                    'w-[138px] shrink-0 text-center flex flex-col justify-end relative',
+                    !options.showFeeColumn && 'ml-auto pt-4'
+                  )}
+                >
+                  {school.principalSignatureUrl && (
+                    <img
+                      src={school.principalSignatureUrl}
+                      alt="Principal Signature"
+                      referrerPolicy="no-referrer"
+                      className="h-6 mx-auto object-contain -mb-0.5"
+                    />
+                  )}
+                  <div
+                    className={cn(
+                      'border-t-[1.5px] pt-0.5 text-[12px] font-extrabold leading-[1.08] whitespace-nowrap',
+                      t.sigLine,
+                      t.accentText
+                    )}
+                  >
+                    অধ্যক্ষ (Principal)
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
           )}
         </div>

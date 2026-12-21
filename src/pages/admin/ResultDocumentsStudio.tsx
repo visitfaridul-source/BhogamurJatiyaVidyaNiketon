@@ -1226,7 +1226,7 @@ export default function ResultDocumentsStudio() {
                           ['showQrCode', 'Front QR Code'],
                           ['showScheduleOnFront', 'Exam Schedule'],
                           ['showFeeColumn', 'Fee Status Strip'],
-                          ['showSignatures', 'Teacher/Principal'],
+                          ['showSignatures', 'Principal Sign'],
                           ['showWatermark', 'Watermark']
                         ] as [AdmitCardToggleKey, string][]
                       ).map(([key, label]) => (
