@@ -935,28 +935,33 @@ export function SingleAdmitCardFront({
             )}
           </div>
 
-          {/* Economical Inline Assamese Exam Schedule Table with Vertical Left Spine */}
+          {/* Economical Inline Assamese Exam Schedule Section with Crafted Tiro Bangla Vertical Spine */}
           {showSchedule && (
             <div
               className={cn(
-                'flex-1 min-h-0 flex items-stretch rounded-[2px] border overflow-hidden bg-white',
-                t.isMono ? 'border-black' : t.tableBorder
+                'flex-1 min-h-0 flex items-stretch rounded-[3px] border-[1.5px] overflow-hidden bg-white',
+                t.isMono ? 'border-black' : t.sigLine
               )}
             >
-              {/* Print-Safe Vertical Title Spine (-rotate-90 preserves exact Assamese conjunct shaping) */}
+              {/* Print-Safe Vertical Title Section (-rotate-90 keeps authentic Tiro Bangla conjuncts razor-sharp) */}
               <div
                 className={cn(
-                  'w-[34px] shrink-0 border-r flex items-center justify-center overflow-hidden',
-                  t.isMono ? 'bg-neutral-100 border-black' : cn(t.stripeBg, t.tableBorder)
+                  'w-[30px] shrink-0 border-r-[1.5px] flex items-center justify-center overflow-hidden',
+                  t.isMono ? 'bg-neutral-100 border-black' : cn(t.stripeBg, t.sigLine)
                 )}
               >
-                <div className="-rotate-90 flex flex-col items-center justify-center text-center whitespace-nowrap leading-[1.06] gap-[1px]">
-                  <span className={cn('text-[12px] font-extrabold', t.titleColor)}>
+                <div
+                  style={{ fontFamily: TIRO_FONT }}
+                  className={cn(
+                    '-rotate-90 flex items-center justify-center gap-1.5 whitespace-nowrap leading-none',
+                    t.isMono ? 'text-black' : t.titleColor
+                  )}
+                >
+                  <span aria-hidden="true" className="w-2.5 h-[1px] bg-current opacity-50 shrink-0" />
+                  <span className="text-[13.5px] font-normal tracking-[0.02em] leading-none">
                     পৰীক্ষাৰ সময়সূচী
                   </span>
-                  <span className={cn('text-[12px] font-sans font-black tracking-wider uppercase', t.accentText)}>
-                    SCHEDULE
-                  </span>
+                  <span aria-hidden="true" className="w-2.5 h-[1px] bg-current opacity-50 shrink-0" />
                 </div>
               </div>
 
@@ -1121,7 +1126,7 @@ export function SingleAdmitCardFront({
                     )}
                   </div>
 
-                  {/* Row 1, Col 2: Paid Amount Cell (জমা) */}
+                  {/* Row 1, Col 2: Paid Amount Cell (জমা) — blank when 0 for clean pen entry */}
                   <div
                     className={cn(
                       'px-2.5 py-[3px] flex items-center justify-between gap-2 border-b border-r whitespace-nowrap',
@@ -1129,17 +1134,19 @@ export function SingleAdmitCardFront({
                     )}
                   >
                     <span className="font-semibold text-slate-600">জমা</span>
-                    <span
-                      className={cn(
-                        'font-sans font-extrabold tabular-nums tracking-tight',
-                        t.isMono ? 'text-black' : student.fee.paidAmount > 0 ? 'text-emerald-800' : 'text-slate-900'
-                      )}
-                    >
-                      {formatINR(student.fee.paidAmount)}
-                    </span>
+                    {student.fee.paidAmount > 0 && (
+                      <span
+                        className={cn(
+                          'font-sans font-extrabold tabular-nums tracking-tight',
+                          t.isMono ? 'text-black' : 'text-emerald-800'
+                        )}
+                      >
+                        {formatINR(student.fee.paidAmount)}
+                      </span>
+                    )}
                   </div>
 
-                  {/* Row 1, Col 3: Due Amount Cell (বাকী) */}
+                  {/* Row 1, Col 3: Due Amount Cell (বাকী) — blank when 0 for clean pen entry */}
                   <div
                     className={cn(
                       'px-2.5 py-[3px] flex items-center justify-between gap-2 border-b whitespace-nowrap',
@@ -1147,14 +1154,16 @@ export function SingleAdmitCardFront({
                     )}
                   >
                     <span className="font-semibold text-slate-600">বাকী</span>
-                    <span
-                      className={cn(
-                        'font-sans font-extrabold tabular-nums tracking-tight',
-                        t.isMono ? 'text-black' : student.fee.dueAmount > 0 ? 'text-rose-700' : 'text-slate-900'
-                      )}
-                    >
-                      {formatINR(student.fee.dueAmount)}
-                    </span>
+                    {student.fee.dueAmount > 0 && (
+                      <span
+                        className={cn(
+                          'font-sans font-extrabold tabular-nums tracking-tight',
+                          t.isMono ? 'text-black' : 'text-rose-700'
+                        )}
+                      >
+                        {formatINR(student.fee.dueAmount)}
+                      </span>
+                    )}
                   </div>
 
                   {/* Row 2, Col 2: Manual Cashier Paid Checkbox */}
@@ -1321,8 +1330,11 @@ export function SingleAdmitCardBack({
               )}
             </div>
             <div className="min-w-0">
-              <div className={cn('text-[12.5px] font-extrabold leading-[1.1] truncate', t.titleColor)}>
-                পৰীক্ষাৰ সময়সূচী · SCHEDULE
+              <div
+                style={{ fontFamily: TIRO_FONT }}
+                className={cn('text-[13.5px] font-normal leading-[1.1] truncate', t.titleColor)}
+              >
+                পৰীক্ষাৰ সময়সূচী
               </div>
               {options.showExamSession && (displayExamName || school.sessionLabel) && (
                 <div className={cn('text-[12px] leading-[1.1] truncate', t.headerSub)}>
