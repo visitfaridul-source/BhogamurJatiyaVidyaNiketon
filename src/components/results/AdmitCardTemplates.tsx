@@ -696,98 +696,166 @@ export function SingleAdmitCardFront({
                   )}
                 </div>
 
-                {/* Mother's Name */}
-                {options.showMotherName && student.motherName && student.motherName !== '-' && (
-                  <div className={cn('flex-1 flex items-stretch min-w-0 border-b last:border-b-0', t.isMono ? 'border-black' : t.tableBorder)}>
+                {/* Row 2 (Adaptive Economical Single Row): Mother | Class | Roll | DOB */}
+                {((options.showMotherName && student.motherName && student.motherName !== '-') ||
+                  options.showClassRoll ||
+                  options.showIdDob) && (() => {
+                  const hasMother = Boolean(
+                    options.showMotherName && student.motherName && student.motherName !== '-'
+                  );
+                  const compactClassLabel = student.className
+                    ? `${student.className}${student.section ? `-${student.section}` : ''}`
+                    : '—';
+
+                  return (
                     <div
                       className={cn(
-                        'w-[44px] shrink-0 px-1 text-[12px] font-bold border-r flex items-center justify-center',
-                        showSchedule ? 'py-[1.5px]' : 'py-1',
-                        t.isMono ? 'border-black text-black bg-neutral-100' : cn(t.tableBorder, 'text-slate-600 bg-slate-50')
+                        'flex-1 flex items-stretch min-w-0 border-b last:border-b-0',
+                        t.isMono ? 'border-black' : t.tableBorder
                       )}
                     >
-                      মাতা
-                    </div>
-                    <div className={cn('flex-1 min-w-0 px-1.5 flex items-center', showSchedule ? 'py-[1.5px]' : 'py-1')}>
-                      <span className="text-[12px] font-bold text-slate-800 uppercase truncate leading-[1.1]">
-                        {student.motherName}
-                      </span>
-                    </div>
-                  </div>
-                )}
-
-                {/* Economical Single Row: Class | Roll | DOB */}
-                {(options.showClassRoll || options.showIdDob) && (
-                  <div className={cn('flex-1 flex items-stretch min-w-0 border-b last:border-b-0', t.isMono ? 'border-black' : t.tableBorder)}>
-                    {options.showClassRoll && (
-                      <>
+                      {hasMother && (
                         <div
                           className={cn(
-                            'flex-[1.28] flex items-stretch min-w-0 border-r',
-                            t.isMono ? 'border-black' : t.tableBorder
+                            'flex-1 min-w-0 flex items-stretch',
+                            (options.showClassRoll || options.showIdDob) &&
+                              cn('border-r', t.isMono ? 'border-black' : t.tableBorder)
                           )}
                         >
                           <div
                             className={cn(
-                              'w-[42px] shrink-0 px-1 text-[12px] font-bold border-r flex items-center justify-center',
+                              'shrink-0 px-0.5 text-[12px] font-bold border-r flex items-center justify-center',
+                              options.showClassRoll || options.showIdDob ? 'w-[33px]' : 'w-[44px]',
                               showSchedule ? 'py-[2px]' : 'py-1',
-                              t.isMono ? 'border-black text-black bg-neutral-100' : cn(t.tableBorder, 'text-slate-600 bg-slate-50')
+                              t.isMono
+                                ? 'border-black text-black bg-neutral-100'
+                                : cn(t.tableBorder, 'text-slate-600 bg-slate-50')
                             )}
                           >
-                            শ্ৰেণী
+                            মাতা
                           </div>
-                          <div className={cn('flex-1 min-w-0 px-1.5 flex items-center', showSchedule ? 'py-[2px]' : 'py-1')}>
-                            <span className="text-[12px] font-extrabold text-slate-950 tracking-tight truncate leading-[1.1]">
-                              {student.className || '—'}
-                              {student.section ? ` - ${student.section}` : ''}
-                            </span>
-                          </div>
-                        </div>
-
-                        <div
-                          className={cn(
-                            'flex-[0.68] flex items-stretch min-w-0',
-                            options.showIdDob && cn('border-r', t.isMono ? 'border-black' : t.tableBorder)
-                          )}
-                        >
                           <div
                             className={cn(
-                              'w-[36px] shrink-0 px-1 text-[12px] font-bold border-r flex items-center justify-center',
-                              showSchedule ? 'py-[2px]' : 'py-1',
-                              t.isMono ? 'border-black text-black bg-neutral-100' : cn(t.tableBorder, 'text-slate-600 bg-slate-50')
+                              'flex-1 min-w-0 flex items-center',
+                              options.showClassRoll || options.showIdDob ? 'px-1' : 'px-1.5',
+                              showSchedule ? 'py-[2px]' : 'py-1'
                             )}
                           >
-                            ৰোল
-                          </div>
-                          <div className={cn('flex-1 min-w-0 px-1.5 flex items-center justify-center', showSchedule ? 'py-[2px]' : 'py-1', t.isMono ? 'bg-white' : t.stripeBg)}>
-                            <span className={cn('text-[12.5px] font-sans font-black tabular-nums tracking-tight truncate leading-[1.1]', t.accentText)}>
-                              {student.roll || '—'}
+                            <span
+                              title={student.motherName}
+                              className="text-[12px] font-bold text-slate-800 uppercase tracking-tight truncate leading-[1.1]"
+                            >
+                              {student.motherName}
                             </span>
                           </div>
                         </div>
-                      </>
-                    )}
+                      )}
 
-                    {options.showIdDob && (
-                      <div className="flex-[1.12] flex items-stretch min-w-0">
-                        <div
-                          className={cn(
-                            'w-[38px] shrink-0 px-1 text-[12px] font-bold border-r flex items-center justify-center',
-                            showSchedule ? 'py-[2px]' : 'py-1',
-                            t.isMono ? 'border-black text-black bg-neutral-100' : cn(t.tableBorder, 'text-slate-600 bg-slate-50')
-                          )}
-                        >
-                          জন্ম
+                      {options.showClassRoll && (
+                        <>
+                          <div
+                            className={cn(
+                              'flex items-stretch min-w-0 border-r',
+                              hasMother ? 'shrink-0' : 'flex-[1.28]',
+                              t.isMono ? 'border-black' : t.tableBorder
+                            )}
+                          >
+                            <div
+                              className={cn(
+                                'shrink-0 px-0.5 text-[12px] font-bold border-r flex items-center justify-center',
+                                hasMother ? 'w-[35px]' : 'w-[42px]',
+                                showSchedule ? 'py-[2px]' : 'py-1',
+                                t.isMono
+                                  ? 'border-black text-black bg-neutral-100'
+                                  : cn(t.tableBorder, 'text-slate-600 bg-slate-50')
+                              )}
+                            >
+                              শ্ৰেণী
+                            </div>
+                            <div
+                              className={cn(
+                                'flex items-center min-w-0',
+                                hasMother ? 'px-1 max-w-[74px]' : 'flex-1 px-1.5',
+                                showSchedule ? 'py-[2px]' : 'py-1'
+                              )}
+                            >
+                              <span className="text-[12px] font-extrabold text-slate-950 tracking-tight truncate whitespace-nowrap leading-[1.1]">
+                                {compactClassLabel}
+                              </span>
+                            </div>
+                          </div>
+
+                          <div
+                            className={cn(
+                              'flex items-stretch min-w-0',
+                              hasMother ? 'shrink-0' : 'flex-[0.68]',
+                              options.showIdDob &&
+                                cn('border-r', t.isMono ? 'border-black' : t.tableBorder)
+                            )}
+                          >
+                            <div
+                              className={cn(
+                                'shrink-0 px-0.5 text-[12px] font-bold border-r flex items-center justify-center',
+                                hasMother ? 'w-[30px]' : 'w-[36px]',
+                                showSchedule ? 'py-[2px]' : 'py-1',
+                                t.isMono
+                                  ? 'border-black text-black bg-neutral-100'
+                                  : cn(t.tableBorder, 'text-slate-600 bg-slate-50')
+                              )}
+                            >
+                              ৰোল
+                            </div>
+                            <div
+                              className={cn(
+                                'flex items-center justify-center min-w-0',
+                                hasMother ? 'min-w-[24px] px-1' : 'flex-1 px-1.5',
+                                showSchedule ? 'py-[2px]' : 'py-1',
+                                t.isMono ? 'bg-white' : t.stripeBg
+                              )}
+                            >
+                              <span
+                                className={cn(
+                                  'text-[12px] font-sans font-black tabular-nums tracking-tight whitespace-nowrap leading-[1.1]',
+                                  t.accentText
+                                )}
+                              >
+                                {student.roll || '—'}
+                              </span>
+                            </div>
+                          </div>
+                        </>
+                      )}
+
+                      {options.showIdDob && (
+                        <div className={cn('flex items-stretch min-w-0', hasMother ? 'shrink-0' : 'flex-[1.12]')}>
+                          <div
+                            className={cn(
+                              'shrink-0 px-0.5 text-[12px] font-bold border-r flex items-center justify-center',
+                              hasMother ? 'w-[30px]' : 'w-[38px]',
+                              showSchedule ? 'py-[2px]' : 'py-1',
+                              t.isMono
+                                ? 'border-black text-black bg-neutral-100'
+                                : cn(t.tableBorder, 'text-slate-600 bg-slate-50')
+                            )}
+                          >
+                            জন্ম
+                          </div>
+                          <div
+                            className={cn(
+                              'flex items-center min-w-0',
+                              hasMother ? 'px-1' : 'flex-1 px-1.5',
+                              showSchedule ? 'py-[2px]' : 'py-1'
+                            )}
+                          >
+                            <span className="text-[12px] font-sans font-bold text-slate-900 tabular-nums tracking-tight whitespace-nowrap leading-[1.1]">
+                              {student.dob || '—'}
+                            </span>
+                          </div>
                         </div>
-                        <div className={cn('flex-1 min-w-0 px-1.5 flex items-center', showSchedule ? 'py-[2px]' : 'py-1')}>
-                          <span className="text-[12px] font-sans font-bold text-slate-900 tabular-nums tracking-tight truncate leading-[1.1]">
-                            {student.dob || '—'}
-                          </span>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
+                      )}
+                    </div>
+                  );
+                })()}
 
                 {/* Optional Lower Row: ID fallback (when QR hidden) and/or Exam Center */}
                 {((!options.showQrCode && options.showIdDob) || options.examCenter?.trim()) && (
