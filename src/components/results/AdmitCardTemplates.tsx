@@ -429,9 +429,9 @@ export function SingleAdmitCardFront({
 
       <div
         className={cn(
-          'relative z-10 flex flex-col h-full m-[3px] overflow-hidden',
+          'relative z-10 flex flex-col h-full m-[2px] overflow-hidden',
           t.innerBorder,
-          t.railBg && 'ml-[9px]'
+          t.railBg && 'ml-[8px]'
         )}
       >
         {t.isOrnate && (
@@ -444,11 +444,11 @@ export function SingleAdmitCardFront({
         )}
 
         {/* Header Band */}
-        <div className={cn('px-2.5 py-1.5 flex items-center justify-between gap-2 shrink-0', t.headerBg)}>
-          <div className="flex items-center gap-2 min-w-0">
+        <div className={cn('px-2 py-1 flex items-center justify-between gap-2 shrink-0', t.headerBg)}>
+          <div className="flex items-center gap-1.5 min-w-0">
             <div
               className={cn(
-                'w-9 h-9 rounded-full shrink-0 overflow-hidden flex items-center justify-center border',
+                'w-8 h-8 rounded-full shrink-0 overflow-hidden flex items-center justify-center border',
                 t.isMono ? 'border-black bg-white' : 'border-white/55 bg-white'
               )}
             >
@@ -464,19 +464,19 @@ export function SingleAdmitCardFront({
               )}
             </div>
             <div className="min-w-0">
-              <div className={cn('text-[12.5px] font-extrabold leading-tight uppercase tracking-wide truncate', t.headerText)}>
+              <div className={cn('text-[13.5px] font-extrabold leading-[1.1] uppercase tracking-tight truncate', t.headerText)}>
                 {school.schoolName || 'School Name'}
               </div>
-              <div className={cn('text-[8px] leading-tight truncate', t.headerSub)}>
-                {[school.address, school.phone].filter(Boolean).join(' · ') || 'Official Examination Authority'}
+              <div className={cn('text-[12px] leading-[1.1] truncate', t.headerSub)}>
+                {[school.address, school.phone].filter(Boolean).join(' · ') || 'Examination Authority'}
               </div>
             </div>
           </div>
           <div className="text-right shrink-0">
-            <div className={cn('text-[10.5px] font-extrabold leading-tight tracking-wide', t.titleColor)}>
-              প্ৰৱেশ পত্ৰ · ADMIT CARD
+            <div className={cn('text-[12.5px] font-extrabold leading-[1.1] tracking-tight whitespace-nowrap', t.titleColor)}>
+              প্ৰৱেশ পত্ৰ · ADMIT
             </div>
-            <div className={cn('text-[8px] font-semibold leading-tight mt-0.5 max-w-[165px] truncate', t.headerSub)}>
+            <div className={cn('text-[12px] font-semibold leading-[1.1] max-w-[175px] truncate', t.headerSub)}>
               {student.examName || 'Examination'}
               {school.sessionLabel ? ` · ${school.sessionLabel}` : ''}
             </div>
@@ -484,81 +484,87 @@ export function SingleAdmitCardFront({
         </div>
 
         {/* Main Body */}
-        <div className="flex-1 flex flex-col justify-between px-2.5 py-2 gap-1.5 min-h-0">
+        <div className="flex-1 flex flex-col justify-between px-2 py-1.5 gap-1 min-h-0">
           {/* Student Details + Photo & QR Side Column */}
-          <div className="flex items-stretch gap-2 flex-1 min-h-0">
+          <div className="flex items-stretch gap-1.5 flex-1 min-h-0">
             {/* Details Box */}
             <div
               className={cn(
-                'flex-1 rounded-[2px] border px-2.5 py-2 flex flex-col justify-between text-[10px] leading-snug min-w-0',
+                'flex-1 rounded-[2px] border px-2 py-1.5 flex flex-col justify-between text-[12px] leading-[1.2] min-w-0',
                 t.isMono ? 'border-black bg-white' : 'border-slate-300/90 bg-slate-50/80'
               )}
             >
-              <div className="space-y-1.5">
-                <div className="flex items-baseline gap-1.5 border-b border-slate-200/80 pb-1 min-w-0">
-                  <span className="text-[9px] font-semibold text-slate-600 shrink-0 w-[86px]">পৰীক্ষাৰ্থী (Name):</span>
-                  <span className={cn('text-[11.5px] font-extrabold uppercase truncate', t.accentText)}>
+              <div className="space-y-1">
+                <div className="flex items-baseline gap-1.5 border-b border-slate-200/80 pb-0.5 min-w-0">
+                  <span className="text-[12px] font-semibold text-slate-600 shrink-0 w-[44px]">নাম:</span>
+                  <span className={cn('text-[13.5px] font-extrabold uppercase truncate leading-[1.15]', t.accentText)}>
                     {student.name || '-'}
                   </span>
                 </div>
                 <div className="flex items-baseline gap-1.5 min-w-0">
-                  <span className="text-[9px] font-semibold text-slate-600 shrink-0 w-[86px]">পিতাৰ নাম (Father):</span>
-                  <span className="font-bold text-slate-900 uppercase truncate">{student.fatherName || '—'}</span>
+                  <span className="text-[12px] font-semibold text-slate-600 shrink-0 w-[44px]">পিতা:</span>
+                  <span className="text-[12.5px] font-bold text-slate-900 uppercase truncate leading-[1.15]">
+                    {student.fatherName || '—'}
+                  </span>
                 </div>
                 {student.motherName && student.motherName !== '-' && (
                   <div className="flex items-baseline gap-1.5 min-w-0">
-                    <span className="text-[9px] font-semibold text-slate-600 shrink-0 w-[86px]">মাতৃৰ নাম (Mother):</span>
-                    <span className="font-bold text-slate-800 uppercase truncate">{student.motherName}</span>
+                    <span className="text-[12px] font-semibold text-slate-600 shrink-0 w-[44px]">মাতা:</span>
+                    <span className="text-[12px] font-bold text-slate-800 uppercase truncate leading-[1.15]">
+                      {student.motherName}
+                    </span>
                   </div>
                 )}
 
-                <div className="grid grid-cols-2 gap-x-2 gap-y-1 pt-1 border-t border-slate-200/80">
+                <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 pt-1 border-t border-slate-200/80">
                   <div className="flex items-baseline gap-1 min-w-0">
-                    <span className="text-[8.5px] font-semibold text-slate-600 shrink-0">শ্ৰেণী (Class):</span>
-                    <span className="font-extrabold text-slate-950 truncate">
+                    <span className="text-[12px] font-semibold text-slate-600 shrink-0">শ্ৰেণী:</span>
+                    <span className="text-[12px] font-extrabold text-slate-950 truncate">
                       {student.className || '-'}
                       {student.section ? ` - ${student.section}` : ''}
                     </span>
                   </div>
                   <div className="flex items-baseline gap-1 min-w-0">
-                    <span className="text-[8.5px] font-semibold text-slate-600 shrink-0">ক্ৰমিক নং (Roll):</span>
-                    <span className="font-mono font-extrabold text-slate-950 tabular-nums truncate">
+                    <span className="text-[12px] font-semibold text-slate-600 shrink-0">ৰোল:</span>
+                    <span className="text-[12px] font-sans font-extrabold text-slate-950 tabular-nums tracking-tight truncate">
                       {student.roll || '-'}
                     </span>
                   </div>
                   <div className="flex items-baseline gap-1 min-w-0">
-                    <span className="text-[8.5px] font-semibold text-slate-600 shrink-0">নামভৰ্তি নং (ID):</span>
-                    <span className="font-mono font-bold text-slate-900 truncate">{student.studentId || '-'}</span>
+                    <span className="text-[12px] font-semibold text-slate-600 shrink-0">ID:</span>
+                    <span className="text-[12px] font-sans font-bold text-slate-900 tracking-tight truncate">
+                      {student.studentId || '-'}
+                    </span>
                   </div>
                   <div className="flex items-baseline gap-1 min-w-0">
-                    <span className="text-[8.5px] font-semibold text-slate-600 shrink-0">জন্ম তাৰিখ (DOB):</span>
-                    <span className="font-mono font-semibold text-slate-900 tabular-nums truncate">
+                    <span className="text-[12px] font-semibold text-slate-600 shrink-0">জন্ম:</span>
+                    <span className="text-[12px] font-sans font-semibold text-slate-900 tabular-nums tracking-tight truncate">
                       {student.dob || '—'}
                     </span>
                   </div>
                 </div>
 
                 {options.examCenter?.trim() && (
-                  <div className="flex items-baseline gap-1 pt-1 border-t border-slate-200/80 min-w-0">
-                    <span className="text-[8.5px] font-semibold text-slate-600 shrink-0">কেন্দ্ৰ (Center):</span>
-                    <span className="font-bold text-slate-900 truncate">{options.examCenter}</span>
+                  <div className="flex items-baseline gap-1 pt-0.5 border-t border-slate-200/80 min-w-0">
+                    <span className="text-[12px] font-semibold text-slate-600 shrink-0">কেন্দ্ৰ:</span>
+                    <span className="text-[12px] font-bold text-slate-900 truncate">{options.examCenter}</span>
                   </div>
                 )}
               </div>
 
-              <div className="text-[8px] font-bold text-slate-600 pt-1 border-t border-dashed border-slate-300 flex items-center justify-between gap-1">
-                <span>পৰীক্ষাৰ সময়সূচী পাছফালে চাওক (Schedule on Back)</span>
-                <span className="font-mono uppercase text-[7.5px] text-slate-500">FRONT</span>
+              <div className="text-[12px] font-bold text-slate-600 pt-0.5 border-t border-dashed border-slate-300 flex items-center justify-between gap-1 leading-[1.1]">
+                <span className="truncate">সময়সূচী পাছফালে (Back Page)</span>
+                <span className="font-sans font-extrabold uppercase text-[12px] text-slate-500 shrink-0">FRONT</span>
               </div>
             </div>
 
             {/* Right Rail: Passport Photo + Scannable Vector QR Code */}
             {(options.showPhoto || options.showQrCode) && (
-              <div className="w-[82px] shrink-0 flex flex-col justify-between gap-1.5 items-center">
+              <div className="w-[78px] shrink-0 flex flex-col justify-between gap-1 items-center">
                 {options.showPhoto && (
                   <div
                     className={cn(
-                      'w-[78px] h-[88px] rounded-[2px] border overflow-hidden flex flex-col items-center justify-center bg-white shrink-0',
+                      'w-[76px] h-[86px] rounded-[2px] border overflow-hidden flex flex-col items-center justify-center bg-white shrink-0',
                       t.isMono ? 'border-black' : 'border-slate-400'
                     )}
                   >
@@ -571,8 +577,8 @@ export function SingleAdmitCardFront({
                       />
                     ) : (
                       <div className="flex flex-col items-center justify-center text-slate-700 p-1 text-center">
-                        <span className="text-sm font-black text-slate-900">{getInitials(student.name)}</span>
-                        <span className="text-[7px] font-bold uppercase tracking-wider mt-0.5">Photo</span>
+                        <span className="text-[14px] font-black text-slate-900 leading-none">{getInitials(student.name)}</span>
+                        <span className="text-[12px] font-bold mt-0.5 leading-none">Photo</span>
                       </div>
                     )}
                   </div>
@@ -581,20 +587,20 @@ export function SingleAdmitCardFront({
                 {options.showQrCode && (
                   <div
                     className={cn(
-                      'w-[78px] rounded-[2px] border bg-white p-1 flex flex-col items-center justify-center shrink-0',
+                      'w-[76px] rounded-[2px] border bg-white p-1 flex flex-col items-center justify-center shrink-0',
                       t.isMono ? 'border-black' : 'border-slate-300'
                     )}
                   >
                     <QRCodeSVG
                       value={qrValue}
-                      size={66}
+                      size={64}
                       level="M"
                       fgColor={t.qrFg}
                       bgColor="#ffffff"
                       marginSize={0}
                     />
-                    <span className="text-[6px] font-mono font-bold tracking-wider uppercase text-slate-700 mt-0.5 leading-none">
-                      SCAN VERIFY
+                    <span className="text-[12px] font-sans font-bold tracking-tight uppercase text-slate-700 mt-0.5 leading-none">
+                      SCAN
                     </span>
                   </div>
                 )}
@@ -606,30 +612,30 @@ export function SingleAdmitCardFront({
           {options.showFeeColumn && (
             <div
               className={cn(
-                'rounded-[2px] border px-2 py-1 flex items-center justify-between gap-2 text-[8.5px] shrink-0',
+                'rounded-[2px] border px-2 py-0.5 flex items-center justify-between gap-2 text-[12px] leading-[1.15] shrink-0',
                 t.feeCardBg
               )}
             >
               <div className="flex items-center gap-1.5 min-w-0">
-                <span className={cn('font-extrabold whitespace-nowrap', t.accentText)}>মাচুলৰ স্থিতি:</span>
+                <span className={cn('font-extrabold whitespace-nowrap', t.accentText)}>মাচুল:</span>
                 <span
                   className={cn(
-                    'px-1.5 py-[1px] rounded-[2px] border inline-flex items-center gap-0.5 font-extrabold whitespace-nowrap text-[8px]',
+                    'px-1.5 py-0 rounded-[2px] border inline-flex items-center gap-0.5 font-extrabold whitespace-nowrap text-[12px] leading-[1.15]',
                     feeTone.bg,
                     feeTone.text
                   )}
                 >
                   {student.fee.status === 'Clear' ? (
-                    <CheckCircle2 className="w-2.5 h-2.5 shrink-0" />
+                    <CheckCircle2 className="w-3 h-3 shrink-0" />
                   ) : student.fee.status === 'Due' || student.fee.status === 'Overdue' ? (
-                    <AlertCircle className="w-2.5 h-2.5 shrink-0" />
+                    <AlertCircle className="w-3 h-3 shrink-0" />
                   ) : (
-                    <ShieldCheck className="w-2.5 h-2.5 shrink-0" />
+                    <ShieldCheck className="w-3 h-3 shrink-0" />
                   )}
                   {feeTone.labelAs}
                 </span>
               </div>
-              <div className="flex items-center gap-2 font-mono tabular-nums whitespace-nowrap text-[8px] font-bold">
+              <div className="flex items-center gap-2 font-sans tabular-nums tracking-tight whitespace-nowrap text-[12px] font-bold">
                 <span className="text-slate-700">জমা: {formatINR(student.fee.paidAmount)}</span>
                 <span className={!t.isMono && student.fee.dueAmount > 0 ? 'text-rose-700 font-black' : 'text-slate-800'}>
                   বাকী: {formatINR(student.fee.dueAmount)}
@@ -641,9 +647,9 @@ export function SingleAdmitCardFront({
 
           {/* 2-Column Signatures Row (NO Controller of Exams) */}
           {options.showSignatures && (
-            <div className="grid grid-cols-2 gap-16 pt-3 px-4 items-end shrink-0">
+            <div className="grid grid-cols-2 gap-12 pt-3 px-3 items-end shrink-0">
               <div className="text-center">
-                <div className={cn('border-t-[1.5px] pt-0.5 text-[8.5px] font-extrabold leading-tight', t.sigLine, t.accentText)}>
+                <div className={cn('border-t-[1.5px] pt-0.5 text-[12px] font-extrabold leading-[1.1]', t.sigLine, t.accentText)}>
                   শ্ৰেণী শিক্ষক (Class Teacher)
                 </div>
               </div>
@@ -656,7 +662,7 @@ export function SingleAdmitCardFront({
                     className="h-5 mx-auto object-contain -mb-0.5"
                   />
                 )}
-                <div className={cn('border-t-[1.5px] pt-0.5 text-[8.5px] font-extrabold leading-tight', t.sigLine, t.accentText)}>
+                <div className={cn('border-t-[1.5px] pt-0.5 text-[12px] font-extrabold leading-[1.1]', t.sigLine, t.accentText)}>
                   অধ্যক্ষ (Principal)
                 </div>
               </div>
@@ -702,9 +708,9 @@ export function SingleAdmitCardBack({
 
       <div
         className={cn(
-          'relative z-10 flex flex-col h-full m-[3px] overflow-hidden',
+          'relative z-10 flex flex-col h-full m-[2px] overflow-hidden',
           t.innerBorder,
-          t.railBg && 'ml-[9px]'
+          t.railBg && 'ml-[8px]'
         )}
       >
         {t.isOrnate && (
@@ -717,7 +723,7 @@ export function SingleAdmitCardBack({
         )}
 
         {/* Compact Back Header Band tying this back face unambiguously to its student */}
-        <div className={cn('px-2.5 py-1.5 flex items-center justify-between gap-2 shrink-0', t.headerBg)}>
+        <div className={cn('px-2 py-1 flex items-center justify-between gap-2 shrink-0', t.headerBg)}>
           <div className="flex items-center gap-1.5 min-w-0">
             <div
               className={cn(
@@ -737,38 +743,38 @@ export function SingleAdmitCardBack({
               )}
             </div>
             <div className="min-w-0">
-              <div className={cn('text-[10.5px] font-extrabold leading-tight truncate', t.titleColor)}>
-                পৰীক্ষাৰ সময়সূচী · EXAM SCHEDULE
+              <div className={cn('text-[12.5px] font-extrabold leading-[1.1] truncate', t.titleColor)}>
+                পৰীক্ষাৰ সময়সূচী · SCHEDULE
               </div>
-              <div className={cn('text-[7.5px] leading-tight truncate', t.headerSub)}>
-                {student.examName || 'Examination'} · {school.schoolName}
+              <div className={cn('text-[12px] leading-[1.1] truncate', t.headerSub)}>
+                {student.examName || 'Examination'}
               </div>
             </div>
           </div>
 
-          <div className={cn('text-right shrink-0 max-w-[205px]', t.headerText)}>
-            <div className="text-[9.5px] font-extrabold uppercase truncate leading-tight">
+          <div className={cn('text-right shrink-0 max-w-[235px]', t.headerText)}>
+            <div className="text-[12px] font-extrabold uppercase truncate leading-[1.1]">
               {student.name || '-'}
             </div>
-            <div className={cn('text-[8px] font-mono tabular-nums truncate leading-tight', t.headerSub)}>
+            <div className={cn('text-[12px] font-sans tabular-nums tracking-tight truncate leading-[1.1]', t.headerSub)}>
               {student.className}
-              {student.section ? `-${student.section}` : ''} · Roll {student.roll || '-'} · {student.studentId || '-'}
+              {student.section ? `-${student.section}` : ''} · R:{student.roll || '-'} · {student.studentId || '-'}
             </div>
           </div>
         </div>
 
         {/* Body: Full Assamese Exam Schedule Table + Instructions + Cashier & Invigilator Strip */}
-        <div className="flex-1 flex flex-col justify-between px-2.5 py-2 gap-1.5 min-h-0">
+        <div className="flex-1 flex flex-col justify-between px-2 py-1 gap-1 min-h-0">
           <div className="flex-1 min-h-0 overflow-hidden flex flex-col">
-            <table className={cn('w-full border-collapse border text-[9.5px] leading-tight', t.tableBorder)}>
+            <table className={cn('w-full table-fixed border-collapse border text-[12px] leading-[1.15]', t.tableBorder)}>
               <thead>
                 <tr className={cn(t.tableHeadBg, t.tableHeadText)}>
-                  <th className={cn('py-1 px-1.5 text-left font-bold border w-[78px]', t.tableBorder)}>তাৰিখ</th>
-                  <th className={cn('py-1 px-1.5 text-left font-bold border w-[78px]', t.tableBorder)}>বাৰ</th>
-                  <th className={cn('py-1 px-1.5 text-left font-bold border', t.tableBorder)}>বিষয়</th>
-                  <th className={cn('py-1 px-1.5 text-center font-bold border w-[84px]', t.tableBorder)}>সময়</th>
+                  <th className={cn('py-[2.5px] px-1 text-left font-bold border w-[86px]', t.tableBorder)}>তাৰিখ</th>
+                  <th className={cn('py-[2.5px] px-1.5 text-left font-bold border w-[84px]', t.tableBorder)}>বাৰ</th>
+                  <th className={cn('py-[2.5px] px-1.5 text-left font-bold border', t.tableBorder)}>বিষয়</th>
+                  <th className={cn('py-[2.5px] px-1 text-center font-bold border w-[96px]', t.tableBorder)}>সময়</th>
                   {options.showRoomColumn && (
-                    <th className={cn('py-1 px-1 text-center font-bold border w-[42px]', t.tableBorder)}>কোঠা</th>
+                    <th className={cn('py-[2.5px] px-1 text-center font-bold border w-[44px]', t.tableBorder)}>কোঠা</th>
                   )}
                 </tr>
               </thead>
@@ -777,7 +783,7 @@ export function SingleAdmitCardBack({
                   <tr>
                     <td
                       colSpan={options.showRoomColumn ? 5 : 4}
-                      className={cn('py-6 text-center text-slate-600 border', t.tableBorder)}
+                      className={cn('py-6 text-center text-slate-600 border text-[12px]', t.tableBorder)}
                     >
                       পৰীক্ষাৰ সময়সূচী সংযোগ কৰা হোৱা নাই
                     </td>
@@ -785,20 +791,20 @@ export function SingleAdmitCardBack({
                 ) : (
                   visibleSchedule.map((row, idx) => (
                     <tr key={row.id || idx} className={idx % 2 === 1 ? t.stripeBg : 'bg-white'}>
-                      <td className={cn('py-[4px] px-1.5 font-mono font-bold text-slate-900 border whitespace-nowrap tabular-nums text-[9px]', t.tableBorder)}>
+                      <td className={cn('py-[2.5px] px-1 font-sans font-bold text-slate-900 border whitespace-nowrap tabular-nums tracking-tight text-[12px]', t.tableBorder)}>
                         {row.date || '—'}
                       </td>
-                      <td className={cn('py-[4px] px-1.5 text-slate-900 border whitespace-nowrap', t.tableBorder)}>
+                      <td className={cn('py-[2.5px] px-1.5 text-slate-900 border whitespace-nowrap text-[12px]', t.tableBorder)}>
                         {row.day || '—'}
                       </td>
-                      <td className={cn('py-[4px] px-1.5 font-bold text-slate-950 border truncate max-w-[180px]', t.tableBorder)}>
+                      <td className={cn('py-[2.5px] px-1.5 font-bold text-slate-950 border truncate max-w-[185px] text-[12px]', t.tableBorder)}>
                         {row.subject || '—'}
                       </td>
-                      <td className={cn('py-[4px] px-1 text-center font-mono text-slate-900 border whitespace-nowrap tabular-nums text-[8.5px]', t.tableBorder)}>
+                      <td className={cn('py-[2.5px] px-1 text-center font-sans text-slate-900 border whitespace-nowrap tabular-nums tracking-tight text-[12px]', t.tableBorder)}>
                         {row.time || '—'}
                       </td>
                       {options.showRoomColumn && (
-                        <td className={cn('py-[4px] px-1 text-center font-mono font-bold text-slate-950 border tabular-nums text-[9px]', t.tableBorder)}>
+                        <td className={cn('py-[2.5px] px-1 text-center font-sans font-bold text-slate-950 border tabular-nums tracking-tight text-[12px]', t.tableBorder)}>
                           {row.room || '—'}
                         </td>
                       )}
@@ -808,8 +814,8 @@ export function SingleAdmitCardBack({
               </tbody>
             </table>
             {schedule.length > maxRows && (
-              <div className="text-[7.5px] text-slate-600 mt-0.5 text-right">
-                + {schedule.length - maxRows} more subject(s)
+              <div className="text-[12px] text-slate-600 mt-0.5 text-right leading-none">
+                + {schedule.length - maxRows} more
               </div>
             )}
           </div>
@@ -818,37 +824,35 @@ export function SingleAdmitCardBack({
           {options.showInstructions && (
             <div
               className={cn(
-                'text-[8px] leading-snug px-2 py-1 rounded-[2px] border shrink-0',
+                'text-[12px] leading-[1.15] px-1.5 py-0.5 rounded-[2px] border shrink-0',
                 t.isMono ? 'border-black/70 text-black' : 'border-slate-300 bg-slate-50/80 text-slate-800'
               )}
             >
-              <strong className={t.accentText}>নিৰ্দেশনাৱলী: </strong>
-              ১) প্ৰৱেশ পত্ৰ অবিহনে পৰীক্ষা গৃহত প্ৰৱেশ নিষিদ্ধ।
-              {' '}২) পৰীক্ষা আৰম্ভ হোৱাৰ ৩০ মিনিট আগতে উপস্থিত থাকিব।
-              {' '}৩) মোবাইল বা যিকোনো ইলেক্ট্ৰনিক সঁজুলি অনা সম্পূৰ্ণ নিষিদ্ধ।
+              <strong className={t.accentText}>নিৰ্দেশনা: </strong>
+              ১) প্ৰৱেশ পত্ৰ অবিহনে প্ৰৱেশ নিষিদ্ধ। ২) ৩০ মিনিট আগতে উপস্থিত থাকিব। ৩) মোবাইল/ইলেক্ট্ৰনিক সঁজুলি নিষিদ্ধ।
             </div>
           )}
 
           {/* Back Bottom Verification Bar: Fee Ledger Check + Tiny Matching QR + Invigilator Sign */}
-          <div className="flex items-end justify-between gap-2 pt-0.5 shrink-0">
+          <div className="flex items-end justify-between gap-1.5 shrink-0">
             <div
               className={cn(
-                'flex-1 rounded-[2px] border px-2 py-1 flex items-center justify-between gap-2 text-[8px]',
+                'flex-1 min-w-0 rounded-[2px] border px-1.5 py-0.5 flex items-center justify-between gap-2 text-[12px] leading-[1.15]',
                 t.isMono ? 'border-black bg-white' : 'border-slate-300 bg-slate-50/70'
               )}
             >
               <div className="min-w-0">
-                <div className="font-bold text-slate-800 truncate">
-                  {options.examFeeNote || 'পৰীক্ষাৰ মাচুল / Exam Fee'}
+                <div className="font-bold text-slate-800 truncate text-[12px]">
+                  {options.examFeeNote || 'পৰীক্ষাৰ মাচুল'}
                 </div>
-                <div className="flex items-center gap-2 text-[7.5px] text-slate-700 font-semibold">
+                <div className="flex items-center gap-2 text-[12px] text-slate-700 font-semibold whitespace-nowrap">
                   <span className={feeTone.text}>স্থিতি: {feeTone.labelAs}</span>
                   <span>ৰচিদ: {student.fee.txCount}</span>
                 </div>
               </div>
-              <div className="text-center shrink-0 pt-2">
-                <div className={cn('w-20 border-t border-dotted', t.sigLine)} />
-                <div className="text-[7px] font-bold text-slate-700 leading-tight mt-0.5">হিচাপৰক্ষক / Cashier</div>
+              <div className="text-center shrink-0 pt-2.5">
+                <div className={cn('w-[66px] border-t border-dotted', t.sigLine)} />
+                <div className="text-[12px] font-bold text-slate-700 leading-none mt-0.5">Cashier</div>
               </div>
             </div>
 
@@ -856,7 +860,7 @@ export function SingleAdmitCardBack({
               <div className={cn('p-0.5 rounded-[2px] border bg-white shrink-0', t.isMono ? 'border-black' : 'border-slate-300')}>
                 <QRCodeSVG
                   value={qrValue}
-                  size={36}
+                  size={34}
                   level="L"
                   fgColor={t.qrFg}
                   bgColor="#ffffff"
@@ -865,9 +869,9 @@ export function SingleAdmitCardBack({
               </div>
             )}
 
-            <div className="text-center shrink-0 pt-2 w-[96px]">
+            <div className="text-center shrink-0 pt-2.5 w-[108px]">
               <div className={cn('border-t-[1.5px]', t.sigLine)} />
-              <div className={cn('text-[7.5px] font-extrabold leading-tight mt-0.5', t.accentText)}>
+              <div className={cn('text-[12px] font-extrabold leading-none mt-0.5 whitespace-nowrap', t.accentText)}>
                 পৰীক্ষকৰ স্বাক্ষৰ
               </div>
             </div>
@@ -931,7 +935,7 @@ export function AdmitCardQuadSheet({
       return (
         <div
           style={{ width: `${CARD_WIDTH_PX}px`, height: `${CARD_HEIGHT_PX}px` }}
-          className="rounded-[3px] border border-dashed border-slate-200 flex items-center justify-center text-slate-400 text-[11px] font-semibold print:border-transparent"
+          className="rounded-[3px] border border-dashed border-slate-200 flex items-center justify-center text-slate-400 text-[12px] font-semibold print:border-transparent"
         >
           <span className="print:hidden">Empty slot</span>
         </div>
