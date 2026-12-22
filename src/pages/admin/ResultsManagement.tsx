@@ -1691,32 +1691,32 @@ export default function ResultsManagement() {
         </div>
 
         {/* Color-Coded Workspace Tab Bar + Class Selector */}
-        <div className="rounded-b-xl bg-gradient-to-r from-slate-50 via-indigo-50/50 to-slate-50 border-t border-indigo-100 px-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
-          <div className="flex items-center gap-1 overflow-x-auto scrollbar-none py-2">
+        <div className="rounded-b-xl bg-gradient-to-r from-blue-100/80 via-indigo-100/75 to-teal-100/70 border-t border-indigo-200 px-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+          <div className="flex items-center gap-2 overflow-x-auto scrollbar-none py-2.5">
             {[
               {
                 id: 'records' as const,
                 label: 'Records',
                 icon: ClipboardList,
-                activeClass: 'bg-blue-600 text-white shadow-xs',
-                inactiveClass: 'text-slate-600 hover:text-blue-700 hover:bg-blue-50',
-                iconInactive: 'text-blue-500'
+                activeClass: 'bg-blue-600 text-white border-blue-600 shadow-sm',
+                inactiveClass: 'bg-blue-50 text-blue-800 border-blue-200 hover:bg-blue-100',
+                iconInactive: 'text-blue-600'
               },
               {
                 id: 'analytics' as const,
                 label: 'Analytics',
                 icon: BarChart3,
-                activeClass: 'bg-indigo-600 text-white shadow-xs',
-                inactiveClass: 'text-slate-600 hover:text-indigo-700 hover:bg-indigo-50',
-                iconInactive: 'text-indigo-500'
+                activeClass: 'bg-violet-600 text-white border-violet-600 shadow-sm',
+                inactiveClass: 'bg-violet-50 text-violet-800 border-violet-200 hover:bg-violet-100',
+                iconInactive: 'text-violet-600'
               },
               {
                 id: 'merit' as const,
                 label: 'Merit List',
                 icon: Award,
-                activeClass: 'bg-amber-500 text-white shadow-xs',
-                inactiveClass: 'text-slate-600 hover:text-amber-700 hover:bg-amber-50',
-                iconInactive: 'text-amber-500'
+                activeClass: 'bg-amber-500 text-white border-amber-500 shadow-sm',
+                inactiveClass: 'bg-amber-50 text-amber-900 border-amber-300/80 hover:bg-amber-100',
+                iconInactive: 'text-amber-600'
               },
               ...(!isStudentOrParent
                 ? [
@@ -1724,8 +1724,8 @@ export default function ResultsManagement() {
                       id: 'rules' as const,
                       label: 'Portal & Rules',
                       icon: SlidersHorizontal,
-                      activeClass: 'bg-teal-600 text-white shadow-xs',
-                      inactiveClass: 'text-slate-600 hover:text-teal-700 hover:bg-teal-50',
+                      activeClass: 'bg-teal-600 text-white border-teal-600 shadow-sm',
+                      inactiveClass: 'bg-teal-50 text-teal-800 border-teal-200 hover:bg-teal-100',
                       iconInactive: 'text-teal-600'
                     }
                   ]
@@ -1739,7 +1739,7 @@ export default function ResultsManagement() {
                   type="button"
                   onClick={() => setActiveWorkspaceTab(tab.id)}
                   className={cn(
-                    'h-8 px-3 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer',
+                    'h-8 px-3.5 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer',
                     active ? tab.activeClass : tab.inactiveClass
                   )}
                 >
@@ -1750,28 +1750,33 @@ export default function ResultsManagement() {
             })}
           </div>
 
-          <div className="flex items-center gap-2 pb-2 sm:pb-0">
-            <label className="text-xs font-semibold text-indigo-700 whitespace-nowrap" htmlFor="global-result-class">
-              Class
-            </label>
-            <select
-              id="global-result-class"
-              aria-label="Active Class"
-              value={selectedClassFilter}
-              onChange={(e) => {
-                setSelectedClassFilter(e.target.value);
-                setExportExcelClass(e.target.value);
-                setSectionFilter('ALL');
-                setSelectedResultIds([]);
-              }}
-              className="h-8 px-2.5 bg-white border border-indigo-200 rounded-lg text-xs font-semibold text-indigo-950 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 transition-colors cursor-pointer"
-            >
-              {uniqueClasses.map((className) => (
-                <option key={className} value={className}>
-                  {className}
-                </option>
-              ))}
-            </select>
+          <div className="flex items-center pb-2.5 sm:pb-0">
+            <div className="inline-flex items-center rounded-lg overflow-hidden border border-indigo-400/70 bg-white shadow-xs">
+              <label
+                className="h-8 px-3 inline-flex items-center bg-indigo-600 text-white text-xs font-semibold whitespace-nowrap"
+                htmlFor="global-result-class"
+              >
+                Class
+              </label>
+              <select
+                id="global-result-class"
+                aria-label="Active Class"
+                value={selectedClassFilter}
+                onChange={(e) => {
+                  setSelectedClassFilter(e.target.value);
+                  setExportExcelClass(e.target.value);
+                  setSectionFilter('ALL');
+                  setSelectedResultIds([]);
+                }}
+                className="h-8 px-2.5 bg-indigo-50/60 text-xs font-semibold text-indigo-950 focus:outline-none focus:bg-white transition-colors cursor-pointer"
+              >
+                {uniqueClasses.map((className) => (
+                  <option key={className} value={className}>
+                    {className}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
         </div>
       </div>
