@@ -120,6 +120,20 @@ export const defaultWhatsAppConfig: WhatsAppNotificationConfig = {
   examScheduleTemplate: 'Dear Parents & Students of {class}, the upcoming examination will commence from {exam_date}. Please ensure regular revision. - {school_name}'
 };
 
+export interface ResultGradingRules {
+  passPercentage: number;
+  distinctionPercentage: number;
+  requireSubjectPass: boolean;
+  subjectPassPercentage: number;
+}
+
+export const DEFAULT_RESULT_GRADING_RULES: ResultGradingRules = {
+  passPercentage: 40,
+  distinctionPercentage: 75,
+  requireSubjectPass: false,
+  subjectPassPercentage: 33
+};
+
 export interface WebsiteSettings {
   // Core
   schoolName: string;
@@ -235,6 +249,7 @@ export interface WebsiteSettings {
   
   feeStructures: FeeStructureTier[];
   restrictedResultClasses?: string[];
+  resultGradingRules?: ResultGradingRules;
   enableFaceAttendance?: boolean;
   enableQrAttendance?: boolean;
   whatsappConfig?: WhatsAppNotificationConfig;
@@ -468,6 +483,7 @@ const defaultSettings: WebsiteSettings = {
     }
   ],
   restrictedResultClasses: [],
+  resultGradingRules: DEFAULT_RESULT_GRADING_RULES,
   enableFaceAttendance: true,
   enableQrAttendance: true,
   whatsappConfig: defaultWhatsAppConfig

@@ -4,8 +4,19 @@ import { useSchool, StudentResult, SubjectMark } from '../../context/SchoolConte
 import { useAuth } from '../../context/AuthContext';
 import { useConfirm } from '../../context/ConfirmationContext';
 import { useWebsite } from '../../context/WebsiteContext';
-import { Search, Plus, Edit2, Trash2, CheckCircle2, XCircle, FileSpreadsheet, ChevronDown, Download, Award, BookOpen, Printer, Sparkles, TrendingUp, ExternalLink, Lock, Unlock, ShieldAlert, ListOrdered, RotateCcw, X, ClipboardList, CheckSquare, Square, FileText } from 'lucide-react';
+import { Search, Plus, Edit2, Trash2, CheckCircle2, XCircle, FileSpreadsheet, ChevronDown, Download, Award, BookOpen, Printer, Sparkles, TrendingUp, ExternalLink, Lock, Unlock, ShieldAlert, ListOrdered, RotateCcw, X, ClipboardList, CheckSquare, Square, FileText, Eye, ArrowUpDown, BarChart3, SlidersHorizontal } from 'lucide-react';
 import { SELECTED_DOCS_STORAGE_KEY } from './ResultDocumentsStudio';
+import ResultAnalyticsView from '../../components/results/ResultAnalyticsView';
+import ResultMeritListView from '../../components/results/ResultMeritListView';
+import ResultDetailDrawer from '../../components/results/ResultDetailDrawer';
+import ResultPortalRulesView from '../../components/results/ResultPortalRulesView';
+import {
+  computeScopedRanks,
+  evaluateSubjectsWithRules,
+  getResultTotals,
+  resolveGradingRules,
+  exportSelectedResultsExcel
+} from '../../components/results/resultAnalytics';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn, formatSerialRoll, findMatchingStudent, resolveResultRoll } from '../../lib/utils';
 import html2pdf from 'html2pdf.js';
@@ -118,6 +129,12 @@ export default function ResultsManagement() {
   const [isUpdatingRestriction, setIsUpdatingRestriction] = useState(false);
   const [selectedResultIds, setSelectedResultIds] = useState<string[]>([]);
   const [showToolsMenu, setShowToolsMenu] = useState(false);
+  const [activeWorkspaceTab, setActiveWorkspaceTab] = useState<'records' | 'analytics' | 'merit' | 'rules'>('records');
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'Pass' | 'Fail'>('ALL');
+  const [sectionFilter, setSectionFilter] = useState<string>('ALL');
+  const [sortBy, setSortBy] = useState<'roll' | 'name' | 'score' | 'rank'>('roll');
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
+  const [inspectedResult, setInspectedResult] = useState<StudentResult | null>(null);
   const toolsMenuRef = React.useRef<HTMLDivElement | null>(null);
 
   React.useEffect(() => {
@@ -575,67 +592,107 @@ export default function ResultsManagement() {
 
   const [formData, setFormData] = useState(initialFormState);
 
+  const activeGradingRules = React.useMemo(
+    () => resolveGradingRules(settings.resultGradingRules),
+    [settings.resultGradingRules]
+  );
+
   const calculateResults = (subjects: SubjectMark[]) => {
-    let totalMax = 0;
-    let totalObtained = 0;
-    subjects.forEach(sub => {
-      totalMax += Number(sub.maxMarks) || 0;
-      totalObtained += Number(sub.obtainedMarks) || 0;
-    });
-
-    const percentage = totalMax > 0 ? (totalObtained / totalMax) * 100 : 0;
-    
-    let grade = 'F';
-    if (percentage >= 90) grade = 'A+';
-    else if (percentage >= 80) grade = 'A';
-    else if (percentage >= 70) grade = 'B+';
-    else if (percentage >= 60) grade = 'B';
-    else if (percentage >= 50) grade = 'C';
-    else if (percentage >= 40) grade = 'D';
-
-    const status = percentage >= 40 ? 'Pass' : 'Fail';
-
-    return { totalObtained, percentage, grade, status };
+    const evaluated = evaluateSubjectsWithRules(subjects, activeGradingRules);
+    return {
+      totalObtained: evaluated.totalObtained,
+      percentage: evaluated.percentage,
+      grade: evaluated.grade,
+      status: evaluated.status
+    };
   };
 
-  const filteredResults = results
-    .filter(r => 
-      (selectedClassFilter === '' || isTargetClassMatch(r.className, selectedClassFilter)) &&
-      (selectedExamFilter === 'ALL' || isMatchingExam(r.examName, selectedExamFilter)) &&
-      (r.studentName.toLowerCase().includes(searchTerm.toLowerCase()) || 
-       r.studentId.toLowerCase().includes(searchTerm.toLowerCase()) ||
-       r.examName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-       (r.roll && r.roll.toLowerCase().includes(searchTerm.toLowerCase())))
-    )
-    .sort((a, b) => {
-      // Sort by class first if filtering all classes
-      if (!selectedClassFilter && a.className !== b.className) {
-        return (a.className || '').localeCompare(b.className || '');
-      }
-      // Sort by exam name next if multiple exams
-      if (a.examName !== b.examName) {
-        return (a.examName || '').localeCompare(b.examName || '');
-      }
-      // Sort section-wise: compare section from student record or class name suffix
-      const studentA = findMatchingStudent(students, a.studentId, a.studentName, a.className);
-      const studentB = findMatchingStudent(students, b.studentId, b.studentName, b.className);
-      const secA = (studentA?.section || '').trim() || (a.className?.includes('-') ? a.className.split('-')[1].trim() : '');
-      const secB = (studentB?.section || '').trim() || (b.className?.includes('-') ? b.className.split('-')[1].trim() : '');
-      if (secA !== secB) {
-        return secA.localeCompare(secB, undefined, { numeric: true, sensitivity: 'base' });
-      }
-      // Sort by roll number matching student entry in serial 1, 2, 3... order
-      const rollA = resolveResultRoll(studentA, a);
-      const rollB = resolveResultRoll(studentB, b);
-      const numA = parseInt(rollA, 10);
-      const numB = parseInt(rollB, 10);
-      const hasA = !isNaN(numA) && numA > 0;
-      const hasB = !isNaN(numB) && numB > 0;
-      if (hasA && hasB) return numA - numB;
-      if (hasA && !hasB) return -1;
-      if (!hasA && hasB) return 1;
-      return (a.studentName || '').localeCompare(b.studentName || '');
+  const classAllResults = React.useMemo(
+    () => results.filter(r => selectedClassFilter === '' || isTargetClassMatch(r.className, selectedClassFilter)),
+    [results, selectedClassFilter]
+  );
+
+  const availableSections = React.useMemo(() => {
+    const set = new Set<string>();
+    classAllResults.forEach(r => {
+      const st = findMatchingStudent(students, r.studentId, r.studentName, r.className);
+      const sec = (st?.section || '').trim() || (r.className?.includes('-') ? r.className.split('-')[1].trim() : '');
+      if (sec) set.add(sec);
     });
+    return Array.from(set).sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
+  }, [classAllResults, students]);
+
+  const scopedRankMap = React.useMemo(() => computeScopedRanks(classAllResults), [classAllResults]);
+
+  const classResultCounts = React.useMemo(() => {
+    const map: Record<string, number> = {};
+    results.forEach(r => {
+      const base = (r.className || '').split('-')[0].trim();
+      if (base) map[base] = (map[base] || 0) + 1;
+    });
+    return map;
+  }, [results]);
+
+  const filteredResults = React.useMemo(() => {
+    const q = searchTerm.trim().toLowerCase();
+    return classAllResults
+      .filter(r => {
+        if (selectedExamFilter !== 'ALL' && !isMatchingExam(r.examName, selectedExamFilter)) return false;
+        if (statusFilter !== 'ALL' && r.status !== statusFilter) return false;
+        if (sectionFilter !== 'ALL') {
+          const st = findMatchingStudent(students, r.studentId, r.studentName, r.className);
+          const sec = (st?.section || '').trim() || (r.className?.includes('-') ? r.className.split('-')[1].trim() : '');
+          if (sec !== sectionFilter) return false;
+        }
+        if (q) {
+          const hit =
+            (r.studentName || '').toLowerCase().includes(q) ||
+            (r.studentId || '').toLowerCase().includes(q) ||
+            (r.examName || '').toLowerCase().includes(q) ||
+            (r.roll ? r.roll.toLowerCase().includes(q) : false);
+          if (!hit) return false;
+        }
+        return true;
+      })
+      .sort((a, b) => {
+        const dir = sortDir === 'asc' ? 1 : -1;
+        if (sortBy === 'name') {
+          return (a.studentName || '').localeCompare(b.studentName || '') * dir;
+        }
+        if (sortBy === 'score') {
+          const diff = (Number(a.percentage) || 0) - (Number(b.percentage) || 0);
+          if (Math.abs(diff) > 0.001) return diff * dir;
+          return (Number(a.totalMarks) || 0) - (Number(b.totalMarks) || 0);
+        }
+        if (sortBy === 'rank') {
+          const ra = scopedRankMap.get(a.id) ?? 9999;
+          const rb = scopedRankMap.get(b.id) ?? 9999;
+          if (ra !== rb) return (ra - rb) * dir;
+          return (a.studentName || '').localeCompare(b.studentName || '');
+        }
+        // Default: Exam -> Section -> Serial Roll -> Name
+        if (a.examName !== b.examName && selectedExamFilter === 'ALL') {
+          return (a.examName || '').localeCompare(b.examName || '');
+        }
+        const studentA = findMatchingStudent(students, a.studentId, a.studentName, a.className);
+        const studentB = findMatchingStudent(students, b.studentId, b.studentName, b.className);
+        const secA = (studentA?.section || '').trim() || (a.className?.includes('-') ? a.className.split('-')[1].trim() : '');
+        const secB = (studentB?.section || '').trim() || (b.className?.includes('-') ? b.className.split('-')[1].trim() : '');
+        if (secA !== secB) {
+          return secA.localeCompare(secB, undefined, { numeric: true, sensitivity: 'base' }) * dir;
+        }
+        const rollA = resolveResultRoll(studentA, a);
+        const rollB = resolveResultRoll(studentB, b);
+        const numA = parseInt(rollA, 10);
+        const numB = parseInt(rollB, 10);
+        const hasA = !isNaN(numA) && numA > 0;
+        const hasB = !isNaN(numB) && numB > 0;
+        if (hasA && hasB) return (numA - numB) * dir;
+        if (hasA && !hasB) return -1 * dir;
+        if (!hasA && hasB) return 1 * dir;
+        return (a.studentName || '').localeCompare(b.studentName || '') * dir;
+      });
+  }, [classAllResults, selectedExamFilter, statusFilter, sectionFilter, searchTerm, sortBy, sortDir, students, scopedRankMap]);
 
   // Dynamic counts per individual exam for selected class
   const examCounts = React.useMemo(() => {
@@ -1311,11 +1368,30 @@ export default function ResultsManagement() {
     : filteredResults.length > 0
       ? Math.round((passCount / filteredResults.length) * 100)
       : 0;
-  const hasActiveFilters = searchTerm.trim() !== '' || selectedExamFilter !== 'ALL';
+  const hasActiveFilters =
+    searchTerm.trim() !== '' ||
+    selectedExamFilter !== 'ALL' ||
+    statusFilter !== 'ALL' ||
+    sectionFilter !== 'ALL';
+
+  const isCurrentClassLocked = Boolean(
+    settings.restrictedResultClasses?.includes(selectedClassFilter)
+  );
+
+  const activeExamLabel = selectedExamFilter === 'ALL' ? 'All Exams' : selectedExamFilter;
 
   const selectedResultSet = new Set(selectedResultIds);
   const allFilteredSelected =
     filteredResults.length > 0 && filteredResults.every(r => selectedResultSet.has(r.id));
+
+  const toggleSort = (col: 'roll' | 'name' | 'score' | 'rank') => {
+    if (sortBy === col) {
+      setSortDir(prev => (prev === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortBy(col);
+      setSortDir(col === 'score' ? 'desc' : 'asc');
+    }
+  };
 
   const toggleSelectAllFiltered = () => {
     if (allFilteredSelected) {
@@ -1332,10 +1408,39 @@ export default function ResultsManagement() {
     setSelectedResultIds(prev => (prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]));
   };
 
-  const handleOpenDocsStudio = () => {
-    const targetIds = selectedResultIds.length > 0
-      ? selectedResultIds
-      : filteredResults.map(r => r.id);
+  const handleBulkDeleteSelected = async () => {
+    if (selectedResultIds.length === 0) return;
+    const ok = await confirm({
+      title: `Delete ${selectedResultIds.length} Selected Results`,
+      message: 'This will permanently remove the selected result records. This action cannot be undone.',
+      variant: 'danger',
+      confirmLabel: 'Delete Selected',
+      cancelLabel: 'Cancel'
+    });
+    if (ok) {
+      const removeSet = new Set(selectedResultIds);
+      setResults(results.filter(r => !removeSet.has(r.id)));
+      setSelectedResultIds([]);
+    }
+  };
+
+  const handleExportSelectedExcel = () => {
+    const selectedRows = results.filter(r => selectedResultSet.has(r.id));
+    if (selectedRows.length === 0) return;
+    exportSelectedResultsExcel(
+      selectedRows,
+      students,
+      scopedRankMap,
+      `Selected_Results_${selectedClassFilter}`
+    );
+  };
+
+  const handleOpenDocsStudio = (overrideIds?: string[]) => {
+    const targetIds = overrideIds && overrideIds.length > 0
+      ? overrideIds
+      : selectedResultIds.length > 0
+        ? selectedResultIds
+        : filteredResults.map(r => r.id);
     try {
       sessionStorage.setItem(SELECTED_DOCS_STORAGE_KEY, JSON.stringify(targetIds));
     } catch {
@@ -1345,7 +1450,7 @@ export default function ResultsManagement() {
       state: {
         tab: 'marksheets',
         selectedResultIds: targetIds,
-        scope: selectedResultIds.length > 0 ? 'selected' : 'class',
+        scope: (overrideIds && overrideIds.length > 0) || selectedResultIds.length > 0 ? 'selected' : 'class',
         className: selectedClassFilter || 'Class 10',
         examName: selectedExamFilter !== 'ALL' ? selectedExamFilter : 'ALL'
       }
@@ -1359,237 +1464,321 @@ export default function ResultsManagement() {
     return 'text-rose-700';
   };
 
+  const resetTableFilters = () => {
+    setSearchTerm('');
+    setSelectedExamFilter('ALL');
+    setStatusFilter('ALL');
+    setSectionFilter('ALL');
+  };
+
   return (
     <div className="space-y-4">
-      {/* Calm Single-Row Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-xl font-semibold text-slate-900 tracking-tight leading-tight">
-            Results
-          </h1>
-          <p className="text-xs text-slate-500 mt-0.5 flex flex-wrap items-center gap-1.5">
-            <span className="tabular-nums">{examCounts.ALL} records</span>
-            <span aria-hidden="true">·</span>
-            <span>{selectedClassFilter}</span>
-            {selectedExamFilter !== 'ALL' && (
-              <>
-                <span aria-hidden="true">·</span>
-                <span>{selectedExamFilter}</span>
-              </>
-            )}
-          </p>
-        </div>
-
-        {/* Focused Action Zone: Secondary Tools Menu + Marksheets + Single Primary CTA */}
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <div className="relative" ref={toolsMenuRef}>
-            <button
-              type="button"
-              onClick={() => setShowToolsMenu((prev) => !prev)}
-              aria-expanded={showToolsMenu}
-              aria-haspopup="menu"
-              className="h-9 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <span>More Tools</span>
-              <ChevronDown className={cn('w-3.5 h-3.5 text-slate-400 transition-transform duration-150', showToolsMenu && 'rotate-180')} />
-            </button>
-
-            {showToolsMenu && (
-              <div
-                role="menu"
-                className="absolute right-0 mt-1.5 w-60 rounded-xl border border-slate-200 bg-white shadow-lg py-1.5 z-50"
-              >
-                <div className="px-3 py-1 text-[11px] font-medium text-slate-400">
-                  Documents &amp; Reports
-                </div>
-                {!isStudentOrParent && (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setShowToolsMenu(false);
-                      setShowConsolidatedStudio(true);
-                    }}
-                    className="w-full px-3 py-2 text-left text-xs text-slate-700 hover:bg-slate-50 flex items-center gap-2.5 cursor-pointer"
-                  >
-                    <Award className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                    <span>4-Exam Studio</span>
-                  </button>
-                )}
-                {user?.role === 'Super Admin' && (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setShowToolsMenu(false);
-                      setShowBulkDownloadModal(true);
-                    }}
-                    className="w-full px-3 py-2 text-left text-xs text-slate-700 hover:bg-slate-50 flex items-center gap-2.5 cursor-pointer"
-                  >
-                    <Download className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                    <span>Bulk PDF Download</span>
-                  </button>
-                )}
+      {/* Colorized Institutional Command Header + Workspace Tabs */}
+      <div className="rounded-xl border border-indigo-200/80 bg-white shadow-xs print:hidden">
+        {/* Top Gradient Header Band */}
+        <div className="rounded-t-xl bg-gradient-to-r from-indigo-950 via-indigo-900 to-blue-900 px-5 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h1 className="text-xl font-semibold text-white tracking-tight leading-tight">
+                Result Management
+              </h1>
+              {user?.role === 'Super Admin' ? (
                 <button
                   type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setShowToolsMenu(false);
-                    window.open('/#/result', '_blank');
-                  }}
-                  className="w-full px-3 py-2 text-left text-xs text-slate-700 hover:bg-slate-50 flex items-center gap-2.5 cursor-pointer"
+                  disabled={isUpdatingRestriction}
+                  onClick={() => toggleClassRestriction(selectedClassFilter)}
+                  className={cn(
+                    'h-6 px-2.5 rounded-md text-xs font-medium inline-flex items-center gap-1.5 border transition-colors cursor-pointer disabled:opacity-50',
+                    isCurrentClassLocked
+                      ? 'bg-rose-500/25 border-rose-400/40 text-rose-100 hover:bg-rose-500/35'
+                      : 'bg-emerald-500/20 border-emerald-400/35 text-emerald-100 hover:bg-emerald-500/30'
+                  )}
+                  title={isCurrentClassLocked ? 'Click to publish this class on the student portal' : 'Click to lock this class from the student portal'}
                 >
-                  <ExternalLink className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                  <span>Open Student Portal</span>
+                  {isCurrentClassLocked ? <Lock className="w-3 h-3" /> : <Unlock className="w-3 h-3" />}
+                  <span>{selectedClassFilter} {isCurrentClassLocked ? 'Locked' : 'Published'}</span>
                 </button>
+              ) : (
+                <span
+                  className={cn(
+                    'h-6 px-2.5 rounded-md text-xs font-medium inline-flex items-center gap-1.5 border',
+                    isCurrentClassLocked
+                      ? 'bg-rose-500/25 border-rose-400/40 text-rose-100'
+                      : 'bg-emerald-500/20 border-emerald-400/35 text-emerald-100'
+                  )}
+                >
+                  {isCurrentClassLocked ? <Lock className="w-3 h-3" /> : <Unlock className="w-3 h-3" />}
+                  <span>{selectedClassFilter} {isCurrentClassLocked ? 'Locked' : 'Published'}</span>
+                </span>
+              )}
+            </div>
+            <p className="text-xs text-indigo-200 mt-1 flex flex-wrap items-center gap-1.5">
+              <span className="tabular-nums font-medium text-white/90">{examCounts.ALL} records</span>
+              <span aria-hidden="true" className="text-indigo-400">·</span>
+              <span>{activeExamLabel}</span>
+              <span aria-hidden="true" className="text-indigo-400">·</span>
+              <span className="tabular-nums">Pass mark {activeGradingRules.passPercentage}%</span>
+            </p>
+          </div>
 
-                {!isStudentOrParent && (
-                  <>
-                    <div className="my-1.5 border-t border-slate-100" />
-                    <div className="px-3 py-1 text-[11px] font-medium text-slate-400">
-                      Data &amp; Import
-                    </div>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        setShowToolsMenu(false);
-                        navigate('/admin/results/import');
-                      }}
-                      className="w-full px-3 py-2 text-left text-xs text-slate-700 hover:bg-slate-50 flex items-center gap-2.5 cursor-pointer"
-                    >
-                      <FileSpreadsheet className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                      <span>Import Results</span>
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        setShowToolsMenu(false);
-                        navigate('/admin/results/imported');
-                      }}
-                      className="w-full px-3 py-2 text-left text-xs text-slate-700 hover:bg-slate-50 flex items-center gap-2.5 cursor-pointer"
-                    >
-                      <ClipboardList className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                      <span>Imported Students</span>
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        setShowToolsMenu(false);
-                        setShowExportExcelModal(true);
-                      }}
-                      className="w-full px-3 py-2 text-left text-xs text-slate-700 hover:bg-slate-50 flex items-center gap-2.5 cursor-pointer"
-                    >
-                      <Download className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                      <span>Export Excel Options...</span>
-                    </button>
+          {/* Colorized Action Zone */}
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <div className="relative" ref={toolsMenuRef}>
+              <button
+                type="button"
+                onClick={() => setShowToolsMenu((prev) => !prev)}
+                aria-expanded={showToolsMenu}
+                aria-haspopup="menu"
+                className="h-9 px-3 rounded-lg border border-white/20 bg-white/10 hover:bg-white/20 text-white text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <span>More Tools</span>
+                <ChevronDown className={cn('w-3.5 h-3.5 text-indigo-200 transition-transform duration-150', showToolsMenu && 'rotate-180')} />
+              </button>
 
-                    <div className="my-1.5 border-t border-slate-100" />
-                    <div className="px-3 py-1 text-[11px] font-medium text-slate-400">
-                      Maintenance
-                    </div>
+              {showToolsMenu && (
+                <div
+                  role="menu"
+                  className="absolute right-0 mt-1.5 w-60 rounded-xl border border-slate-200 bg-white shadow-lg py-1.5 z-50"
+                >
+                  <div className="px-3 py-1 text-[11px] font-medium text-slate-400">
+                    Documents &amp; Reports
+                  </div>
+                  {!isStudentOrParent && (
                     <button
                       type="button"
                       role="menuitem"
                       onClick={() => {
                         setShowToolsMenu(false);
-                        syncAllRollNumbersWithStudents();
+                        setShowConsolidatedStudio(true);
                       }}
-                      className="w-full px-3 py-2 text-left text-xs text-slate-700 hover:bg-slate-50 flex items-center gap-2.5 cursor-pointer"
+                      className="w-full px-3 py-2 text-left text-xs text-slate-700 hover:bg-indigo-50/70 flex items-center gap-2.5 cursor-pointer"
                     >
-                      <ListOrdered className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                      <span>Sync Roll Numbers</span>
+                      <Award className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                      <span>4-Exam Studio</span>
                     </button>
-                  </>
-                )}
-
-                {user?.role === 'Super Admin' && (
+                  )}
+                  {user?.role === 'Super Admin' && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setShowToolsMenu(false);
+                        setShowBulkDownloadModal(true);
+                      }}
+                      className="w-full px-3 py-2 text-left text-xs text-slate-700 hover:bg-indigo-50/70 flex items-center gap-2.5 cursor-pointer"
+                    >
+                      <Download className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                      <span>Bulk PDF Download</span>
+                    </button>
+                  )}
                   <button
                     type="button"
                     role="menuitem"
                     onClick={() => {
                       setShowToolsMenu(false);
-                      setShowRestrictionModal(true);
+                      navigate('/result');
                     }}
-                    className="w-full px-3 py-2 text-left text-xs text-rose-700 hover:bg-rose-50 flex items-center gap-2.5 cursor-pointer"
+                    className="w-full px-3 py-2 text-left text-xs text-slate-700 hover:bg-indigo-50/70 flex items-center gap-2.5 cursor-pointer"
                   >
-                    <Lock className="w-3.5 h-3.5 text-rose-500 shrink-0" />
-                    <span>Lock / Restrict Classes</span>
+                    <ExternalLink className="w-3.5 h-3.5 text-teal-600 shrink-0" />
+                    <span>Open Student Portal</span>
                   </button>
-                )}
-              </div>
+
+                  {!isStudentOrParent && (
+                    <>
+                      <div className="my-1.5 border-t border-slate-100" />
+                      <div className="px-3 py-1 text-[11px] font-medium text-slate-400">
+                        Data &amp; Import
+                      </div>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setShowToolsMenu(false);
+                          navigate('/admin/results/import');
+                        }}
+                        className="w-full px-3 py-2 text-left text-xs text-slate-700 hover:bg-indigo-50/70 flex items-center gap-2.5 cursor-pointer"
+                      >
+                        <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                        <span>Import Results</span>
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setShowToolsMenu(false);
+                          navigate('/admin/results/imported');
+                        }}
+                        className="w-full px-3 py-2 text-left text-xs text-slate-700 hover:bg-indigo-50/70 flex items-center gap-2.5 cursor-pointer"
+                      >
+                        <ClipboardList className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                        <span>Imported Students</span>
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setShowToolsMenu(false);
+                          setShowExportExcelModal(true);
+                        }}
+                        className="w-full px-3 py-2 text-left text-xs text-slate-700 hover:bg-indigo-50/70 flex items-center gap-2.5 cursor-pointer"
+                      >
+                        <Download className="w-3.5 h-3.5 text-sky-600 shrink-0" />
+                        <span>Export Excel Options...</span>
+                      </button>
+
+                      <div className="my-1.5 border-t border-slate-100" />
+                      <div className="px-3 py-1 text-[11px] font-medium text-slate-400">
+                        Maintenance
+                      </div>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setShowToolsMenu(false);
+                          syncAllRollNumbersWithStudents();
+                        }}
+                        className="w-full px-3 py-2 text-left text-xs text-slate-700 hover:bg-indigo-50/70 flex items-center gap-2.5 cursor-pointer"
+                      >
+                        <ListOrdered className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                        <span>Sync Roll Numbers</span>
+                      </button>
+                    </>
+                  )}
+
+                  {user?.role === 'Super Admin' && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setShowToolsMenu(false);
+                        setActiveWorkspaceTab('rules');
+                      }}
+                      className="w-full px-3 py-2 text-left text-xs text-slate-700 hover:bg-indigo-50/70 flex items-center gap-2.5 cursor-pointer"
+                    >
+                      <SlidersHorizontal className="w-3.5 h-3.5 text-violet-600 shrink-0" />
+                      <span>Grading &amp; Portal Locks</span>
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {!isStudentOrParent && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => handleOpenDocsStudio()}
+                  className="h-9 px-3 rounded-lg bg-sky-500 hover:bg-sky-400 text-white text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  title="Open Marksheets & Admit Cards Studio"
+                >
+                  <FileText className="w-3.5 h-3.5 text-sky-100" />
+                  <span>
+                    Marksheets &amp; Admit{selectedResultIds.length > 0 ? ` (${selectedResultIds.length})` : ''}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleOpenModal()}
+                  className="h-9 px-3.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-xs"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add Result</span>
+                </button>
+              </>
             )}
           </div>
+        </div>
 
-          {!isStudentOrParent && (
-            <>
-              <button
-                type="button"
-                onClick={handleOpenDocsStudio}
-                className="h-9 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                title="Open Marksheets & Admit Cards Studio"
-              >
-                <FileText className="w-3.5 h-3.5 text-slate-500" />
-                <span>
-                  Marksheets &amp; Admit{selectedResultIds.length > 0 ? ` (${selectedResultIds.length})` : ''}
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={() => handleOpenModal()}
-                className="h-9 px-3.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>Add Result</span>
-              </button>
-            </>
-          )}
+        {/* Color-Coded Workspace Tab Bar + Class Selector */}
+        <div className="rounded-b-xl bg-gradient-to-r from-slate-50 via-indigo-50/50 to-slate-50 border-t border-indigo-100 px-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+          <div className="flex items-center gap-1 overflow-x-auto scrollbar-none py-2">
+            {[
+              {
+                id: 'records' as const,
+                label: 'Records',
+                icon: ClipboardList,
+                activeClass: 'bg-blue-600 text-white shadow-xs',
+                inactiveClass: 'text-slate-600 hover:text-blue-700 hover:bg-blue-50',
+                iconInactive: 'text-blue-500'
+              },
+              {
+                id: 'analytics' as const,
+                label: 'Analytics',
+                icon: BarChart3,
+                activeClass: 'bg-indigo-600 text-white shadow-xs',
+                inactiveClass: 'text-slate-600 hover:text-indigo-700 hover:bg-indigo-50',
+                iconInactive: 'text-indigo-500'
+              },
+              {
+                id: 'merit' as const,
+                label: 'Merit List',
+                icon: Award,
+                activeClass: 'bg-amber-500 text-white shadow-xs',
+                inactiveClass: 'text-slate-600 hover:text-amber-700 hover:bg-amber-50',
+                iconInactive: 'text-amber-500'
+              },
+              ...(!isStudentOrParent
+                ? [
+                    {
+                      id: 'rules' as const,
+                      label: 'Portal & Rules',
+                      icon: SlidersHorizontal,
+                      activeClass: 'bg-teal-600 text-white shadow-xs',
+                      inactiveClass: 'text-slate-600 hover:text-teal-700 hover:bg-teal-50',
+                      iconInactive: 'text-teal-600'
+                    }
+                  ]
+                : [])
+            ].map((tab) => {
+              const Icon = tab.icon;
+              const active = activeWorkspaceTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveWorkspaceTab(tab.id)}
+                  className={cn(
+                    'h-8 px-3 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer',
+                    active ? tab.activeClass : tab.inactiveClass
+                  )}
+                >
+                  <Icon className={cn('w-3.5 h-3.5', active ? 'text-white' : tab.iconInactive)} />
+                  <span>{tab.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex items-center gap-2 pb-2 sm:pb-0">
+            <label className="text-xs font-semibold text-indigo-700 whitespace-nowrap" htmlFor="global-result-class">
+              Class
+            </label>
+            <select
+              id="global-result-class"
+              aria-label="Active Class"
+              value={selectedClassFilter}
+              onChange={(e) => {
+                setSelectedClassFilter(e.target.value);
+                setExportExcelClass(e.target.value);
+                setSectionFilter('ALL');
+                setSelectedResultIds([]);
+              }}
+              className="h-8 px-2.5 bg-white border border-indigo-200 rounded-lg text-xs font-semibold text-indigo-950 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 transition-colors cursor-pointer"
+            >
+              {uniqueClasses.map((className) => (
+                <option key={className} value={className}>
+                  {className}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
       </div>
 
-      {/* Flat 4-Column Summary Strip (Single-Elevation Hairline Grid) */}
-      <div className="bg-white rounded-xl border border-slate-200 grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-slate-200 overflow-hidden">
-        <div className="px-4 py-3">
-          <div className="text-xs text-slate-500 font-medium">Records Shown</div>
-          <div className="mt-1 flex items-baseline gap-1.5 tabular-nums">
-            <span className="text-lg font-semibold text-slate-900">{filteredResults.length}</span>
-            <span className="text-xs text-slate-400">of {examCounts.ALL}</span>
-          </div>
-        </div>
-        <div className="px-4 py-3">
-          <div className="text-xs text-slate-500 font-medium">Passed</div>
-          <div className="mt-1 flex items-baseline gap-1.5 tabular-nums">
-            <span className="text-lg font-semibold text-slate-900">{passCount}</span>
-            <span className="text-xs font-medium text-emerald-700">{passPctDisplay}%</span>
-          </div>
-        </div>
-        <div className="px-4 py-3">
-          <div className="text-xs text-slate-500 font-medium">Failed</div>
-          <div className="mt-1 flex items-baseline gap-1.5 tabular-nums">
-            <span className={cn('text-lg font-semibold', failCount > 0 ? 'text-rose-700' : 'text-slate-900')}>
-              {failCount}
-            </span>
-            {failCount > 0 && (
-              <span className="text-xs text-slate-400">need review</span>
-            )}
-          </div>
-        </div>
-        <div className="px-4 py-3">
-          <div className="text-xs text-slate-500 font-medium">Class Average</div>
-          <div className="mt-1 flex items-baseline gap-1.5 tabular-nums">
-            <span className="text-lg font-semibold text-slate-900">{avgPctDisplay}%</span>
-            <span className="text-xs text-slate-400">{selectedClassFilter}</span>
-          </div>
-        </div>
-      </div>
-
-      {/* Main Results Workspace Card */}
-      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden flex flex-col min-h-[420px] max-h-[calc(100vh-228px)]">
-        {/* Clean Two-Zone Filter Toolbar */}
-        <div className="px-4 py-2.5 border-b border-slate-200 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-2.5 bg-white">
-          {/* Calm Segmented Exam Filter */}
+      {/* TAB: ANALYTICS */}
+      {activeWorkspaceTab === 'analytics' && (
+        <div className="space-y-4">
           <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg overflow-x-auto scrollbar-none w-fit max-w-full">
             {[
               { id: 'ALL', label: 'All Exams', count: examCounts.ALL },
@@ -1603,377 +1792,551 @@ export default function ResultsManagement() {
                 <button
                   key={tab.id}
                   type="button"
-                  onClick={() => {
-                    setSelectedExamFilter(tab.id);
-                    if (tab.id !== 'ALL') {
-                      setExportExcelExam(tab.id);
-                    }
-                  }}
+                  onClick={() => setSelectedExamFilter(tab.id)}
                   className={cn(
                     'h-7 px-2.5 rounded-md text-xs font-medium transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer',
-                    isActive
-                      ? 'bg-white text-slate-900 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
+                    isActive ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
                   )}
                 >
                   <span>{tab.label}</span>
-                  <span className="text-[11px] font-mono tabular-nums text-slate-400">
-                    {tab.count}
-                  </span>
+                  <span className="text-[11px] font-mono tabular-nums text-slate-400">{tab.count}</span>
                 </button>
               );
             })}
           </div>
-
-          {/* Search, Class Dropdown, Reset & Quick Export */}
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative flex-1 sm:flex-initial sm:w-56">
-              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400 pointer-events-none" />
-              <input
-                type="text"
-                placeholder="Search name, ID, or roll"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full h-8 pl-8 pr-7 bg-white border border-slate-200 rounded-lg text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-slate-400 transition-colors"
-              />
-              {searchTerm && (
-                <button
-                  type="button"
-                  onClick={() => setSearchTerm('')}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
-                  aria-label="Clear search"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
-
-            <select
-              aria-label="Filter by Class"
-              value={selectedClassFilter}
-              onChange={(e) => {
-                setSelectedClassFilter(e.target.value);
-                setExportExcelClass(e.target.value);
-              }}
-              className="h-8 px-2.5 bg-white border border-slate-200 rounded-lg text-xs font-medium text-slate-700 focus:outline-none focus:border-slate-400 transition-colors cursor-pointer"
-            >
-              {uniqueClasses.map((className) => (
-                <option key={className} value={className}>
-                  {className}
-                </option>
-              ))}
-            </select>
-
-            {hasActiveFilters && (
-              <button
-                type="button"
-                onClick={() => {
-                  setSearchTerm('');
-                  setSelectedExamFilter('ALL');
-                }}
-                className="h-8 px-2.5 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 text-xs font-medium inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>Reset</span>
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={() => {
-                const targetExam = selectedExamFilter !== 'ALL' ? selectedExamFilter : 'ALL';
-                handleExportClassExcel(selectedClassFilter, targetExam, 'ALL');
-              }}
-              disabled={isExportingExcel}
-              className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-50 text-slate-700 text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
-              title={`Export ${selectedClassFilter} result sheet to Excel`}
-            >
-              <Download className="w-3.5 h-3.5 text-slate-500" />
-              <span>Export</span>
-            </button>
-          </div>
+          <ResultAnalyticsView
+            className={selectedClassFilter}
+            examLabel={activeExamLabel}
+            filteredResults={filteredResults}
+            classAllResults={classAllResults}
+            students={students}
+            gradingRules={activeGradingRules}
+            isStudentOrParent={isStudentOrParent}
+            onInspectResult={(r) => setInspectedResult(r)}
+            onEditResult={(r) => handleOpenModal(r)}
+          />
         </div>
+      )}
 
-        {/* Contextual Selection Bar (Visible only when rows are checked) */}
-        {selectedResultIds.length > 0 && !isStudentOrParent && (
-          <div className="px-4 py-2 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div className="flex items-center gap-2 text-slate-700">
-              <span className="font-semibold text-slate-900 tabular-nums">
-                {selectedResultIds.length} selected
-              </span>
-              <span aria-hidden="true" className="text-slate-300">·</span>
-              <button
-                type="button"
-                onClick={() => setSelectedResultIds([])}
-                className="text-slate-500 hover:text-slate-800 underline underline-offset-2 cursor-pointer"
-              >
-                Clear
-              </button>
-            </div>
-            <button
-              type="button"
-              onClick={handleOpenDocsStudio}
-              className="h-7 px-3 rounded-md bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
-            >
-              <FileText className="w-3.5 h-3.5" />
-              <span>Generate Marksheets &amp; Admit</span>
-            </button>
+      {/* TAB: MERIT LIST */}
+      {activeWorkspaceTab === 'merit' && (
+        <div className="space-y-4">
+          <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg overflow-x-auto scrollbar-none w-fit max-w-full print:hidden">
+            {[
+              { id: 'ALL', label: 'All Exams', count: examCounts.ALL },
+              { id: 'Unit Test 1', label: 'Unit 1', count: examCounts.ut1 },
+              { id: 'Unit Test 2', label: 'Unit 2', count: examCounts.ut2 },
+              { id: 'Half Yearly Examination', label: 'Half Yearly', count: examCounts.hy },
+              { id: 'Annual Examination', label: 'Annual', count: examCounts.annual }
+            ].map((tab) => {
+              const isActive = selectedExamFilter === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setSelectedExamFilter(tab.id)}
+                  className={cn(
+                    'h-7 px-2.5 rounded-md text-xs font-medium transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer',
+                    isActive ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                  )}
+                >
+                  <span>{tab.label}</span>
+                  <span className="text-[11px] font-mono tabular-nums text-slate-400">{tab.count}</span>
+                </button>
+              );
+            })}
           </div>
-        )}
+          <ResultMeritListView
+            schoolName={settings.schoolName || 'School'}
+            className={selectedClassFilter}
+            examLabel={activeExamLabel}
+            results={filteredResults}
+            students={students}
+            onInspectResult={(r) => setInspectedResult(r)}
+          />
+        </div>
+      )}
 
-        {/* Breathable Hairline Results Table */}
-        <div className="overflow-auto flex-1">
-          <table className="w-full text-left text-xs text-slate-700 border-collapse">
-            <thead className="bg-slate-50 text-slate-500 font-medium border-b border-slate-200 sticky top-0 z-10">
-              <tr>
-                <th className="pl-4 pr-2 py-2.5 w-10 text-center">
+      {/* TAB: PORTAL & RULES */}
+      {activeWorkspaceTab === 'rules' && !isStudentOrParent && (
+        <ResultPortalRulesView
+          classes={uniqueClasses}
+          restrictedClasses={settings.restrictedResultClasses || []}
+          classResultCounts={classResultCounts}
+          gradingRules={activeGradingRules}
+          isSuperAdmin={user?.role === 'Super Admin'}
+          isUpdatingRestriction={isUpdatingRestriction}
+          onToggleClassRestriction={toggleClassRestriction}
+          onSaveGradingRules={async (newRules) => {
+            await updateSettings({ resultGradingRules: newRules });
+          }}
+          onOpenImport={() => navigate('/admin/results/import')}
+          onOpenImportedStudents={() => navigate('/admin/results/imported')}
+          onOpenConsolidatedStudio={() => setShowConsolidatedStudio(true)}
+          onOpenDocumentsStudio={() => handleOpenDocsStudio()}
+          onOpenStudentPortal={() => navigate('/result')}
+        />
+      )}
+
+      {/* TAB: RECORDS */}
+      {activeWorkspaceTab === 'records' && (
+        <div className="space-y-4">
+          {/* Flat 4-Column Summary Strip */}
+          <div className="bg-white rounded-xl border border-slate-200 grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-slate-200 overflow-hidden">
+            <div className="px-4 py-3">
+              <div className="text-xs text-slate-500 font-medium">Records Shown</div>
+              <div className="mt-1 flex items-baseline gap-1.5 tabular-nums">
+                <span className="text-lg font-semibold text-slate-900">{filteredResults.length}</span>
+                <span className="text-xs text-slate-400">of {examCounts.ALL}</span>
+              </div>
+            </div>
+            <div className="px-4 py-3">
+              <div className="text-xs text-slate-500 font-medium">Passed</div>
+              <div className="mt-1 flex items-baseline gap-1.5 tabular-nums">
+                <span className="text-lg font-semibold text-slate-900">{passCount}</span>
+                <span className="text-xs font-medium text-emerald-700">{passPctDisplay}%</span>
+              </div>
+            </div>
+            <div className="px-4 py-3">
+              <div className="text-xs text-slate-500 font-medium">Failed</div>
+              <div className="mt-1 flex items-baseline gap-1.5 tabular-nums">
+                <span className={cn('text-lg font-semibold', failCount > 0 ? 'text-rose-700' : 'text-slate-900')}>
+                  {failCount}
+                </span>
+                {failCount > 0 && (
                   <button
                     type="button"
-                    onClick={toggleSelectAllFiltered}
-                    className="inline-flex items-center justify-center text-slate-500 hover:text-slate-900 cursor-pointer"
-                    title={allFilteredSelected ? 'Deselect visible rows' : 'Select visible rows'}
-                    aria-label={allFilteredSelected ? 'Deselect visible rows' : 'Select visible rows'}
+                    onClick={() => setStatusFilter(prev => (prev === 'Fail' ? 'ALL' : 'Fail'))}
+                    className="text-xs text-rose-700 hover:underline underline-offset-2 cursor-pointer"
                   >
-                    {allFilteredSelected ? <CheckSquare className="w-4 h-4 text-slate-900" /> : <Square className="w-4 h-4" />}
+                    {statusFilter === 'Fail' ? 'showing failed' : 'review'}
                   </button>
-                </th>
-                <th className="px-2 py-2.5 w-16 text-center">Roll</th>
-                <th className="px-3 py-2.5">Student</th>
-                <th className="px-3 py-2.5 w-28">Class</th>
-                <th className="px-3 py-2.5">Examination</th>
-                <th className="px-3 py-2.5 text-right w-28">Score</th>
-                <th className="px-3 py-2.5 text-center w-16">Grade</th>
-                <th className="px-3 py-2.5 text-center w-24">Status</th>
-                <th className="pl-2 pr-4 py-2.5 text-right w-28">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {filteredResults.map((result) => {
-                const matchedStudent = findMatchingStudent(students, result.studentId, result.studentName, result.className);
-                const displayRoll = resolveResultRoll(matchedStudent, result);
-                const isSelectedRow = selectedResultSet.has(result.id);
-                return (
-                  <tr
-                    key={result.id}
-                    className={cn(
-                      'transition-colors h-11',
-                      isSelectedRow ? 'bg-slate-50' : 'bg-white hover:bg-slate-50/75'
-                    )}
-                  >
-                    <td className="pl-4 pr-2 py-2 text-center">
-                      <input
-                        type="checkbox"
-                        checked={isSelectedRow}
-                        onChange={() => toggleSelectResult(result.id)}
-                        className="rounded border-slate-300 text-slate-900 focus:ring-slate-400 cursor-pointer"
-                        aria-label={`Select ${result.studentName}`}
-                      />
-                    </td>
-                    <td className="px-2 py-2 text-center whitespace-nowrap font-mono font-medium text-slate-700 tabular-nums">
-                      {displayRoll || '-'}
-                    </td>
-                    <td className="px-3 py-2">
-                      <div className="flex items-baseline justify-between gap-2 min-w-0">
-                        <span className="font-semibold text-slate-900 truncate">
-                          {result.studentName}
-                        </span>
-                        <span className="text-[11px] font-mono text-slate-400 tabular-nums shrink-0">
-                          {result.studentId}
-                        </span>
-                      </div>
-                    </td>
-                    <td className="px-3 py-2 whitespace-nowrap text-slate-700">
-                      {result.className}
-                    </td>
-                    <td className="px-3 py-2 whitespace-nowrap text-slate-600">
-                      {result.examName}
-                    </td>
-                    <td className="px-3 py-2 text-right whitespace-nowrap tabular-nums">
-                      <span className="font-semibold text-slate-900 font-mono">
-                        {result.percentage}%
-                      </span>
-                      <span className="text-[11px] text-slate-400 ml-1.5 font-mono">
-                        ({result.totalMarks})
-                      </span>
-                    </td>
-                    <td className={cn('px-3 py-2 text-center font-mono font-semibold', getGradeTextClass(result.grade))}>
-                      {result.grade}
-                    </td>
-                    <td className="px-3 py-2 text-center whitespace-nowrap">
-                      {result.status === 'Pass' ? (
-                        <span className="inline-flex items-center gap-1 text-emerald-700 font-medium">
-                          <CheckCircle2 className="w-3.5 h-3.5" />
-                          <span>Pass</span>
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 text-rose-700 font-medium">
-                          <XCircle className="w-3.5 h-3.5" />
-                          <span>Fail</span>
-                        </span>
+                )}
+              </div>
+            </div>
+            <div className="px-4 py-3">
+              <div className="text-xs text-slate-500 font-medium">Class Average</div>
+              <div className="mt-1 flex items-baseline gap-1.5 tabular-nums">
+                <span className="text-lg font-semibold text-slate-900">{avgPctDisplay}%</span>
+                <span className="text-xs text-slate-400">{selectedClassFilter}</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Main Results Register Card */}
+          <div className="bg-white rounded-xl border border-slate-200 overflow-hidden flex flex-col min-h-[420px] max-h-[calc(100vh-260px)]">
+            {/* Clean Two-Zone Filter Toolbar */}
+            <div className="px-4 py-2.5 border-b border-slate-200 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-2.5 bg-white">
+              {/* Calm Segmented Exam Filter */}
+              <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg overflow-x-auto scrollbar-none w-fit max-w-full">
+                {[
+                  { id: 'ALL', label: 'All Exams', count: examCounts.ALL },
+                  { id: 'Unit Test 1', label: 'Unit 1', count: examCounts.ut1 },
+                  { id: 'Unit Test 2', label: 'Unit 2', count: examCounts.ut2 },
+                  { id: 'Half Yearly Examination', label: 'Half Yearly', count: examCounts.hy },
+                  { id: 'Annual Examination', label: 'Annual', count: examCounts.annual }
+                ].map((tab) => {
+                  const isActive = selectedExamFilter === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedExamFilter(tab.id);
+                        if (tab.id !== 'ALL') {
+                          setExportExcelExam(tab.id);
+                        }
+                      }}
+                      className={cn(
+                        'h-7 px-2.5 rounded-md text-xs font-medium transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer',
+                        isActive
+                          ? 'bg-white text-slate-900 shadow-xs'
+                          : 'text-slate-600 hover:text-slate-900'
                       )}
-                    </td>
-                    <td className="pl-2 pr-4 py-2 text-right whitespace-nowrap">
-                      <div className="inline-flex items-center justify-end gap-1">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const printWindow = window.open('', '_blank');
-                            if (printWindow) {
-                              printWindow.document.write(`
-                                <html>
-                                  <head>
-                                    <title>Exam Result - ${result.studentName}</title>
-                                  </head>
-                                  <body>
-                                    <div style="padding: 40px; font-family: sans-serif; max-width: 800px; margin: 0 auto;">
-                                      <h1 style="text-align: center; color: #1e293b; margin-bottom: 5px;">Student Exam Result</h1>
-                                      <h3 style="text-align: center; color: #475569; margin-top: 0; margin-bottom: 30px;">${result.examName}</h3>
-                                      
-                                      <table style="width: 100%; margin-bottom: 20px; border-collapse: collapse;">
-                                        <tr>
-                                          <td style="padding: 10px; border: 1px solid #cbd5e1; font-weight: bold; background: #f8fafc;">Student Name</td>
-                                          <td style="padding: 10px; border: 1px solid #cbd5e1;">${result.studentName}</td>
-                                          <td style="padding: 10px; border: 1px solid #cbd5e1; font-weight: bold; background: #f8fafc;">Admission No</td>
-                                          <td style="padding: 10px; border: 1px solid #cbd5e1;">${result.studentId}</td>
-                                        </tr>
-                                        <tr>
-                                          <td style="padding: 10px; border: 1px solid #cbd5e1; font-weight: bold; background: #f8fafc;">Class</td>
-                                          <td style="padding: 10px; border: 1px solid #cbd5e1;">${result.className}</td>
-                                          <td style="padding: 10px; border: 1px solid #cbd5e1; font-weight: bold; background: #f8fafc;">Roll No</td>
-                                          <td style="padding: 10px; border: 1px solid #cbd5e1;">${displayRoll}</td>
-                                        </tr>
-                                      </table>
+                    >
+                      <span>{tab.label}</span>
+                      <span className="text-[11px] font-mono tabular-nums text-slate-400">
+                        {tab.count}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
 
-                                      <h4 style="margin-bottom: 10px; color: #1e293b;">Subject Marks</h4>
-                                      <table style="width: 100%; border-collapse: collapse; margin-bottom: 20px;">
-                                        <thead>
-                                          <tr style="background: #f1f5f9;">
-                                            <th style="padding: 10px; border: 1px solid #cbd5e1; text-align: left;">Subject</th>
-                                            <th style="padding: 10px; border: 1px solid #cbd5e1; text-align: center;">Max Marks</th>
-                                            <th style="padding: 10px; border: 1px solid #cbd5e1; text-align: center;">Obtained Marks</th>
-                                          </tr>
-                                        </thead>
-                                        <tbody>
-                                          ${result.subjects.map((s: any) => `
-                                            <tr>
-                                              <td style="padding: 10px; border: 1px solid #cbd5e1;">${s.subject}</td>
-                                              <td style="padding: 10px; border: 1px solid #cbd5e1; text-align: center;">${s.maxMarks}</td>
-                                              <td style="padding: 10px; border: 1px solid #cbd5e1; text-align: center;">${s.obtainedMarks}</td>
-                                            </tr>
-                                          `).join('')}
-                                        </tbody>
-                                      </table>
+              {/* Search, Section, Status, Reset & Quick Export */}
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="relative flex-1 sm:flex-initial sm:w-52">
+                  <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400 pointer-events-none" />
+                  <input
+                    type="text"
+                    placeholder="Search name, ID, or roll"
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    className="w-full h-8 pl-8 pr-7 bg-white border border-slate-200 rounded-lg text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-slate-400 transition-colors"
+                  />
+                  {searchTerm && (
+                    <button
+                      type="button"
+                      onClick={() => setSearchTerm('')}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                      aria-label="Clear search"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
 
-                                      <table style="width: 100%; border-collapse: collapse;">
-                                        <tr>
-                                          <td style="padding: 10px; border: 1px solid #cbd5e1; font-weight: bold; background: #f8fafc;">Total Marks</td>
-                                          <td style="padding: 10px; border: 1px solid #cbd5e1;">${result.totalMarks}</td>
-                                          <td style="padding: 10px; border: 1px solid #cbd5e1; font-weight: bold; background: #f8fafc;">Percentage</td>
-                                          <td style="padding: 10px; border: 1px solid #cbd5e1;">${result.percentage}%</td>
-                                        </tr>
-                                        <tr>
-                                          <td style="padding: 10px; border: 1px solid #cbd5e1; font-weight: bold; background: #f8fafc;">Grade</td>
-                                          <td style="padding: 10px; border: 1px solid #cbd5e1; color: ${result.status === 'Pass' ? '#16a34a' : '#dc2626'}">${result.grade}</td>
-                                          <td style="padding: 10px; border: 1px solid #cbd5e1; font-weight: bold; background: #f8fafc;">Status</td>
-                                          <td style="padding: 10px; border: 1px solid #cbd5e1; font-weight: bold; color: ${result.status === 'Pass' ? '#16a34a' : '#dc2626'}">${result.status}</td>
-                                        </tr>
-                                      </table>
-                                      ${result.remarks ? `<p style="margin-top: 20px; padding: 15px; background: #f8fafc; border-left: 4px solid #94a3b8;"><strong>Remarks:</strong> ${result.remarks}</p>` : ''}
-                                    </div>
-                                  </body>
-                                </html>
-                              `);
-                              printWindow.document.close();
-                              printWindow.focus();
-                              printWindow.print();
-                            }
-                          }}
-                          className="w-7 h-7 inline-flex items-center justify-center rounded-md text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
-                          title="Print / Download Result"
-                          aria-label={`Print result for ${result.studentName}`}
-                        >
-                          <Download className="w-3.5 h-3.5" />
-                        </button>
-                        {!isStudentOrParent && (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => handleOpenModal(result)}
-                              className="w-7 h-7 inline-flex items-center justify-center rounded-md text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
-                              title="Edit Result"
-                              aria-label={`Edit result for ${result.studentName}`}
-                            >
-                              <Edit2 className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDelete(result.id)}
-                              className="w-7 h-7 inline-flex items-center justify-center rounded-md text-slate-500 hover:text-rose-700 hover:bg-rose-50 transition-colors cursor-pointer"
-                              title="Delete Result"
-                              aria-label={`Delete result for ${result.studentName}`}
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </>
-                        )}
-                      </div>
-                    </td>
+                {availableSections.length > 0 && (
+                  <select
+                    aria-label="Filter by Section"
+                    value={sectionFilter}
+                    onChange={(e) => setSectionFilter(e.target.value)}
+                    className="h-8 px-2.5 bg-white border border-slate-200 rounded-lg text-xs font-medium text-slate-700 focus:outline-none focus:border-slate-400 transition-colors cursor-pointer"
+                  >
+                    <option value="ALL">All Sections</option>
+                    {availableSections.map((sec) => (
+                      <option key={sec} value={sec}>
+                        Sec {sec}
+                      </option>
+                    ))}
+                  </select>
+                )}
+
+                <select
+                  aria-label="Filter by Status"
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value as 'ALL' | 'Pass' | 'Fail')}
+                  className="h-8 px-2.5 bg-white border border-slate-200 rounded-lg text-xs font-medium text-slate-700 focus:outline-none focus:border-slate-400 transition-colors cursor-pointer"
+                >
+                  <option value="ALL">All Status</option>
+                  <option value="Pass">Passed</option>
+                  <option value="Fail">Failed</option>
+                </select>
+
+                {hasActiveFilters && (
+                  <button
+                    type="button"
+                    onClick={resetTableFilters}
+                    className="h-8 px-2.5 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 text-xs font-medium inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>Reset</span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    const targetExam = selectedExamFilter !== 'ALL' ? selectedExamFilter : 'ALL';
+                    handleExportClassExcel(selectedClassFilter, targetExam, sectionFilter);
+                  }}
+                  disabled={isExportingExcel}
+                  className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-50 text-slate-700 text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                  title={`Export ${selectedClassFilter} result sheet to Excel`}
+                >
+                  <Download className="w-3.5 h-3.5 text-slate-500" />
+                  <span>Export</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Contextual Selection Bar */}
+            {selectedResultIds.length > 0 && !isStudentOrParent && (
+              <div className="px-4 py-2 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="flex items-center gap-2 text-slate-700">
+                  <span className="font-semibold text-slate-900 tabular-nums">
+                    {selectedResultIds.length} selected
+                  </span>
+                  <span aria-hidden="true" className="text-slate-300">·</span>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedResultIds([])}
+                    className="text-slate-500 hover:text-slate-800 underline underline-offset-2 cursor-pointer"
+                  >
+                    Clear
+                  </button>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleExportSelectedExcel}
+                    className="h-7 px-2.5 rounded-md border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                  >
+                    <Download className="w-3.5 h-3.5 text-slate-500" />
+                    <span>Export Excel</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleBulkDeleteSelected}
+                    className="h-7 px-2.5 rounded-md border border-rose-200 bg-white hover:bg-rose-50 text-rose-700 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Delete</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleOpenDocsStudio()}
+                    className="h-7 px-3 rounded-md bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                  >
+                    <FileText className="w-3.5 h-3.5" />
+                    <span>Marksheets &amp; Admit</span>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Breathable Hairline Results Table */}
+            <div className="overflow-auto flex-1">
+              <table className="w-full text-left text-xs text-slate-700 border-collapse">
+                <thead className="bg-slate-50 text-slate-500 font-medium border-b border-slate-200 sticky top-0 z-10">
+                  <tr>
+                    <th className="pl-4 pr-2 py-2.5 w-10 text-center">
+                      <button
+                        type="button"
+                        onClick={toggleSelectAllFiltered}
+                        className="inline-flex items-center justify-center text-slate-500 hover:text-slate-900 cursor-pointer"
+                        title={allFilteredSelected ? 'Deselect visible rows' : 'Select visible rows'}
+                        aria-label={allFilteredSelected ? 'Deselect visible rows' : 'Select visible rows'}
+                      >
+                        {allFilteredSelected ? <CheckSquare className="w-4 h-4 text-slate-900" /> : <Square className="w-4 h-4" />}
+                      </button>
+                    </th>
+                    <th className="px-2 py-2.5 w-16 text-center">
+                      <button
+                        type="button"
+                        onClick={() => toggleSort('rank')}
+                        className="inline-flex items-center gap-1 hover:text-slate-900 cursor-pointer"
+                      >
+                        <span>Rank</span>
+                        <ArrowUpDown className="w-3 h-3 opacity-60" />
+                      </button>
+                    </th>
+                    <th className="px-2 py-2.5 w-16 text-center">
+                      <button
+                        type="button"
+                        onClick={() => toggleSort('roll')}
+                        className="inline-flex items-center gap-1 hover:text-slate-900 cursor-pointer"
+                      >
+                        <span>Roll</span>
+                        <ArrowUpDown className="w-3 h-3 opacity-60" />
+                      </button>
+                    </th>
+                    <th className="px-3 py-2.5">
+                      <button
+                        type="button"
+                        onClick={() => toggleSort('name')}
+                        className="inline-flex items-center gap-1 hover:text-slate-900 cursor-pointer"
+                      >
+                        <span>Student</span>
+                        <ArrowUpDown className="w-3 h-3 opacity-60" />
+                      </button>
+                    </th>
+                    <th className="px-3 py-2.5 w-24">Class</th>
+                    <th className="px-3 py-2.5">Examination</th>
+                    <th className="px-3 py-2.5 text-right w-32">
+                      <button
+                        type="button"
+                        onClick={() => toggleSort('score')}
+                        className="inline-flex items-center gap-1 hover:text-slate-900 cursor-pointer ml-auto"
+                      >
+                        <span>Score</span>
+                        <ArrowUpDown className="w-3 h-3 opacity-60" />
+                      </button>
+                    </th>
+                    <th className="px-3 py-2.5 text-center w-16">Grade</th>
+                    <th className="px-3 py-2.5 text-center w-24">Status</th>
+                    <th className="pl-2 pr-4 py-2.5 text-right w-28">Actions</th>
                   </tr>
-                );
-              })}
-              {filteredResults.length === 0 && (
-                <tr>
-                  <td colSpan={9} className="px-6 py-14 text-center">
-                    <div className="max-w-xs mx-auto flex flex-col items-center gap-2">
-                      <p className="text-sm font-medium text-slate-800">
-                        No results found
-                      </p>
-                      <p className="text-xs text-slate-500">
-                        {hasActiveFilters
-                          ? 'Try clearing your search or switching the exam filter.'
-                          : `Add a result for ${selectedClassFilter} to get started.`}
-                      </p>
-                      {hasActiveFilters ? (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSearchTerm('');
-                            setSelectedExamFilter('ALL');
-                          }}
-                          className="mt-2 h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium cursor-pointer"
-                        >
-                          Reset Filters
-                        </button>
-                      ) : !isStudentOrParent ? (
-                        <button
-                          type="button"
-                          onClick={() => handleOpenModal()}
-                          className="mt-2 h-8 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
-                        >
-                          <Plus className="w-3.5 h-3.5" />
-                          <span>Add Result</span>
-                        </button>
-                      ) : null}
-                    </div>
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {filteredResults.map((result) => {
+                    const matchedStudent = findMatchingStudent(students, result.studentId, result.studentName, result.className);
+                    const displayRoll = resolveResultRoll(matchedStudent, result);
+                    const isSelectedRow = selectedResultSet.has(result.id);
+                    const rank = scopedRankMap.get(result.id);
+                    const totals = getResultTotals(result);
+                    const sec = (matchedStudent?.section || '').trim();
+                    return (
+                      <tr
+                        key={result.id}
+                        onClick={() => setInspectedResult(result)}
+                        className={cn(
+                          'transition-colors h-11 cursor-pointer',
+                          isSelectedRow ? 'bg-slate-50' : 'bg-white hover:bg-slate-50/75'
+                        )}
+                      >
+                        <td className="pl-4 pr-2 py-2 text-center" onClick={(e) => e.stopPropagation()}>
+                          <input
+                            type="checkbox"
+                            checked={isSelectedRow}
+                            onChange={() => toggleSelectResult(result.id)}
+                            className="rounded border-slate-300 text-slate-900 focus:ring-slate-400 cursor-pointer"
+                            aria-label={`Select ${result.studentName}`}
+                          />
+                        </td>
+                        <td className="px-2 py-2 text-center whitespace-nowrap font-mono font-semibold text-slate-600 tabular-nums">
+                          {rank ? `#${rank}` : '-'}
+                        </td>
+                        <td className="px-2 py-2 text-center whitespace-nowrap font-mono font-medium text-slate-700 tabular-nums">
+                          {displayRoll || '-'}
+                        </td>
+                        <td className="px-3 py-2">
+                          <div className="flex items-baseline justify-between gap-2 min-w-0">
+                            <span className="font-semibold text-slate-900 truncate">
+                              {result.studentName}
+                            </span>
+                            <span className="text-[11px] font-mono text-slate-400 tabular-nums shrink-0">
+                              {result.studentId}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="px-3 py-2 whitespace-nowrap text-slate-700">
+                          {result.className}
+                          {sec ? <span className="text-slate-400">-{sec}</span> : null}
+                        </td>
+                        <td className="px-3 py-2 whitespace-nowrap text-slate-600">
+                          <span>{result.examName}</span>
+                          {totals.failedSubjectCount > 0 && (
+                            <span className="ml-2 text-[11px] text-rose-600 font-medium tabular-nums">
+                              · {totals.failedSubjectCount} subj low
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-3 py-2 text-right whitespace-nowrap tabular-nums">
+                          <span className="font-semibold text-slate-900 font-mono">
+                            {result.percentage}%
+                          </span>
+                          <span className="text-[11px] text-slate-400 ml-1.5 font-mono">
+                            ({totals.obtained}{totals.max > 0 ? `/${totals.max}` : ''})
+                          </span>
+                        </td>
+                        <td className={cn('px-3 py-2 text-center font-mono font-semibold', getGradeTextClass(result.grade))}>
+                          {result.grade}
+                        </td>
+                        <td className="px-3 py-2 text-center whitespace-nowrap">
+                          {result.status === 'Pass' ? (
+                            <span className="inline-flex items-center gap-1 text-emerald-700 font-medium">
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                              <span>Pass</span>
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 text-rose-700 font-medium">
+                              <XCircle className="w-3.5 h-3.5" />
+                              <span>Fail</span>
+                            </span>
+                          )}
+                        </td>
+                        <td className="pl-2 pr-4 py-2 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                          <div className="inline-flex items-center justify-end gap-1">
+                            <button
+                              type="button"
+                              onClick={() => setInspectedResult(result)}
+                              className="w-7 h-7 inline-flex items-center justify-center rounded-md text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
+                              title="View / Download Statement"
+                              aria-label={`View result for ${result.studentName}`}
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                            </button>
+                            {!isStudentOrParent && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenModal(result)}
+                                  className="w-7 h-7 inline-flex items-center justify-center rounded-md text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
+                                  title="Edit Result"
+                                  aria-label={`Edit result for ${result.studentName}`}
+                                >
+                                  <Edit2 className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDelete(result.id)}
+                                  className="w-7 h-7 inline-flex items-center justify-center rounded-md text-slate-500 hover:text-rose-700 hover:bg-rose-50 transition-colors cursor-pointer"
+                                  title="Delete Result"
+                                  aria-label={`Delete result for ${result.studentName}`}
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                  {filteredResults.length === 0 && (
+                    <tr>
+                      <td colSpan={10} className="px-6 py-14 text-center">
+                        <div className="max-w-xs mx-auto flex flex-col items-center gap-2">
+                          <p className="text-sm font-medium text-slate-800">
+                            No results found
+                          </p>
+                          <p className="text-xs text-slate-500">
+                            {hasActiveFilters
+                              ? 'Try clearing your search or adjusting the section/status filters.'
+                              : `Add a result for ${selectedClassFilter} to get started.`}
+                          </p>
+                          {hasActiveFilters ? (
+                            <button
+                              type="button"
+                              onClick={resetTableFilters}
+                              className="mt-2 h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium cursor-pointer"
+                            >
+                              Reset Filters
+                            </button>
+                          ) : !isStudentOrParent ? (
+                            <button
+                              type="button"
+                              onClick={() => handleOpenModal()}
+                              className="mt-2 h-8 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
+                            >
+                              <Plus className="w-3.5 h-3.5" />
+                              <span>Add Result</span>
+                            </button>
+                          ) : null}
+                        </div>
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
 
-        {/* Quiet Footer */}
-        <div className="px-4 py-2 bg-slate-50/70 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 tabular-nums">
-          <span>
-            Showing <strong className="font-medium text-slate-700">{filteredResults.length}</strong> of {examCounts.ALL} records
-          </span>
-          <span className="flex items-center gap-2">
-            <span>Pass rate <strong className="font-medium text-slate-700">{passPctDisplay}%</strong></span>
-            <span aria-hidden="true">·</span>
-            <span>Average <strong className="font-medium text-slate-700">{avgPctDisplay}%</strong></span>
-          </span>
+            {/* Quiet Footer */}
+            <div className="px-4 py-2 bg-slate-50/70 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 tabular-nums">
+              <span>
+                Showing <strong className="font-medium text-slate-700">{filteredResults.length}</strong> of {examCounts.ALL} records
+              </span>
+              <span className="flex items-center gap-2">
+                <span>Pass rate <strong className="font-medium text-slate-700">{passPctDisplay}%</strong></span>
+                <span aria-hidden="true">·</span>
+                <span>Average <strong className="font-medium text-slate-700">{avgPctDisplay}%</strong></span>
+              </span>
+            </div>
+          </div>
         </div>
-      </div>
+      )}
+
+      {/* Slide-Over Student Result Inspector Drawer (Safe JSX Preview + PDF Download) */}
+      <ResultDetailDrawer
+        result={inspectedResult}
+        schoolName={settings.schoolName || 'School'}
+        schoolLogo={settings.logoUrl}
+        schoolAddress={settings.address || ''}
+        principalSignatureUrl={settings.principalSignatureUrl}
+        students={students}
+        classRank={inspectedResult ? scopedRankMap.get(inspectedResult.id) : undefined}
+        classAveragePct={Number(avgPctDisplay) || 0}
+        gradingRules={activeGradingRules}
+        isStudentOrParent={isStudentOrParent}
+        onClose={() => setInspectedResult(null)}
+        onEdit={(r) => handleOpenModal(r)}
+        onDelete={(id) => handleDelete(id)}
+        onOpenInStudio={(r) => {
+          setInspectedResult(null);
+          handleOpenDocsStudio([r.id]);
+        }}
+      />
 
       {/* Add/Edit Modal */}
       {showModal && (
