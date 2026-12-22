@@ -551,7 +551,7 @@ export default function ResultDocumentsStudio() {
   const addScheduleRow = () => {
     setAcSchedule((prev) => [
       ...prev,
-      { id: `sch-${Date.now()}`, date: '', day: 'সোমবাৰ', subject: 'নতুন বিষয়', time: '09:00 - 12:00', room: '101' }
+      { id: `sch-${Date.now()}`, date: '', day: 'সোমবাৰ', subject: 'নতুন বিষয়', time: '09:00 - 12:00', room: '' }
     ]);
   };
 

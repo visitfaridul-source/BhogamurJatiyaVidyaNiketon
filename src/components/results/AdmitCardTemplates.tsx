@@ -118,12 +118,12 @@ export const ASSAMESE_SUBJECT_PRESETS = [
 ];
 
 export const DEFAULT_ASSAMESE_SCHEDULE: AdmitScheduleRow[] = [
-  { id: 'sch-1', date: '10/03/2026', day: 'মঙলবাৰ', subject: 'অসমীয়া', time: '09:00 - 12:00', room: '101' },
-  { id: 'sch-2', date: '12/03/2026', day: 'বৃহস্পতিবাৰ', subject: 'ইংৰাজী', time: '09:00 - 12:00', room: '101' },
-  { id: 'sch-3', date: '14/03/2026', day: 'শনিবাৰ', subject: 'গণিত', time: '09:00 - 12:00', room: '102' },
-  { id: 'sch-4', date: '16/03/2026', day: 'সোমবাৰ', subject: 'সাধাৰণ বিজ্ঞান', time: '09:00 - 12:00', room: '102' },
-  { id: 'sch-5', date: '18/03/2026', day: 'বুধবাৰ', subject: 'সমাজ বিজ্ঞান', time: '09:00 - 12:00', room: '103' },
-  { id: 'sch-6', date: '20/03/2026', day: 'শুক্ৰবাৰ', subject: 'হিন্দী / ঐচ্ছিক', time: '09:00 - 11:30', room: '103' }
+  { id: 'sch-1', date: '10/03/2026', day: 'মঙলবাৰ', subject: 'অসমীয়া', time: '09:00 - 12:00', room: '' },
+  { id: 'sch-2', date: '12/03/2026', day: 'বৃহস্পতিবাৰ', subject: 'ইংৰাজী', time: '09:00 - 12:00', room: '' },
+  { id: 'sch-3', date: '14/03/2026', day: 'শনিবাৰ', subject: 'গণিত', time: '09:00 - 12:00', room: '' },
+  { id: 'sch-4', date: '16/03/2026', day: 'সোমবাৰ', subject: 'সাধাৰণ বিজ্ঞান', time: '09:00 - 12:00', room: '' },
+  { id: 'sch-5', date: '18/03/2026', day: 'বুধবাৰ', subject: 'সমাজ বিজ্ঞান', time: '09:00 - 12:00', room: '' },
+  { id: 'sch-6', date: '20/03/2026', day: 'শুক্ৰবাৰ', subject: 'হিন্দী / ঐচ্ছিক', time: '09:00 - 11:30', room: '' }
 ];
 
 export interface AdmitCardFeeSummary {
@@ -1073,7 +1073,7 @@ export function SingleAdmitCardFront({
                           )}
                           {options.showRoomColumn && (
                             <td className="py-[1px] px-1 text-center font-sans font-bold text-slate-950 tabular-nums tracking-tight text-[12px]">
-                              {row.room || '—'}
+                              {(row.room || '').trim()}
                             </td>
                           )}
                         </tr>
@@ -1421,7 +1421,7 @@ export function SingleAdmitCardBack({
                       )}
                       {options.showRoomColumn && (
                         <td className={cn('py-[2.5px] px-1 text-center font-sans font-bold text-slate-950 border tabular-nums tracking-tight text-[12px]', t.tableBorder)}>
-                          {row.room || '—'}
+                          {(row.room || '').trim()}
                         </td>
                       )}
                     </tr>
