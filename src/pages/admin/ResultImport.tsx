@@ -923,6 +923,16 @@ export default function ResultImport() {
               <Users className="w-3 h-3" />
               <span>Load Students</span>
             </button>
+
+            <button
+              type="button"
+              onClick={handleExecuteImport}
+              disabled={isImporting || stats.actionable === 0}
+              className="h-7 px-2.5 rounded-lg bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-45 disabled:cursor-not-allowed text-white text-[11px] font-bold flex items-center gap-1 shadow-sm cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <CheckCircle2 className="w-3 h-3" />
+              <span>{isImporting ? 'Importing...' : `Confirm Import (${stats.actionable})`}</span>
+            </button>
           </div>
 
           {/* 3-Mode Workspace Switcher */}
@@ -1453,15 +1463,7 @@ export default function ResultImport() {
             )}
           </div>
           <div className="flex items-center gap-2">
-            <span className="hidden sm:inline text-slate-500">Ready to import <strong className="text-emerald-700">{stats.actionable}</strong> record(s)</span>
-            <button
-              type="button"
-              onClick={handleExecuteImport}
-              disabled={isImporting || stats.actionable === 0}
-              className="h-6 px-3 rounded-md bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-45 text-white text-[11px] font-bold cursor-pointer whitespace-nowrap"
-            >
-              {isImporting ? 'Importing...' : `Confirm Import (${stats.actionable})`}
-            </button>
+            <span className="text-slate-500">Ready to import <strong className="text-emerald-700">{stats.actionable}</strong> record(s)</span>
           </div>
         </div>
       </div>
