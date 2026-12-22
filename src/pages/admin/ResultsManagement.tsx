@@ -1886,44 +1886,67 @@ export default function ResultsManagement() {
       {/* TAB: RECORDS */}
       {activeWorkspaceTab === 'records' && (
         <div className="space-y-4">
-          {/* Flat 4-Column Summary Strip */}
-          <div className="bg-white rounded-xl border border-slate-200 grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-slate-200 overflow-hidden">
-            <div className="px-4 py-3">
-              <div className="text-xs text-slate-500 font-medium">Records Shown</div>
-              <div className="mt-1 flex items-baseline gap-1.5 tabular-nums">
-                <span className="text-lg font-semibold text-slate-900">{filteredResults.length}</span>
-                <span className="text-xs text-slate-400">of {examCounts.ALL}</span>
+          {/* Colorized 4-Column Summary Strip */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="rounded-xl border border-blue-200 bg-gradient-to-br from-blue-50 to-sky-50/70 px-4 py-3 flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="text-xs text-blue-700 font-semibold">Records Shown</div>
+                <div className="mt-1 flex items-baseline gap-1.5 tabular-nums">
+                  <span className="text-xl font-bold text-blue-950">{filteredResults.length}</span>
+                  <span className="text-xs font-medium text-blue-600/80">of {examCounts.ALL}</span>
+                </div>
+              </div>
+              <div className="w-9 h-9 rounded-lg bg-blue-600/10 text-blue-600 flex items-center justify-center shrink-0">
+                <ClipboardList className="w-4 h-4" />
               </div>
             </div>
-            <div className="px-4 py-3">
-              <div className="text-xs text-slate-500 font-medium">Passed</div>
-              <div className="mt-1 flex items-baseline gap-1.5 tabular-nums">
-                <span className="text-lg font-semibold text-slate-900">{passCount}</span>
-                <span className="text-xs font-medium text-emerald-700">{passPctDisplay}%</span>
+
+            <div className="rounded-xl border border-emerald-200 bg-gradient-to-br from-emerald-50 to-teal-50/70 px-4 py-3 flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="text-xs text-emerald-700 font-semibold">Passed</div>
+                <div className="mt-1 flex items-baseline gap-1.5 tabular-nums">
+                  <span className="text-xl font-bold text-emerald-950">{passCount}</span>
+                  <span className="text-xs font-semibold text-emerald-700">{passPctDisplay}%</span>
+                </div>
+              </div>
+              <div className="w-9 h-9 rounded-lg bg-emerald-600/10 text-emerald-600 flex items-center justify-center shrink-0">
+                <CheckCircle2 className="w-4 h-4" />
               </div>
             </div>
-            <div className="px-4 py-3">
-              <div className="text-xs text-slate-500 font-medium">Failed</div>
-              <div className="mt-1 flex items-baseline gap-1.5 tabular-nums">
-                <span className={cn('text-lg font-semibold', failCount > 0 ? 'text-rose-700' : 'text-slate-900')}>
-                  {failCount}
-                </span>
-                {failCount > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setStatusFilter(prev => (prev === 'Fail' ? 'ALL' : 'Fail'))}
-                    className="text-xs text-rose-700 hover:underline underline-offset-2 cursor-pointer"
-                  >
-                    {statusFilter === 'Fail' ? 'showing failed' : 'review'}
-                  </button>
-                )}
+
+            <div className="rounded-xl border border-rose-200 bg-gradient-to-br from-rose-50 to-red-50/60 px-4 py-3 flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="text-xs text-rose-700 font-semibold">Failed</div>
+                <div className="mt-1 flex items-baseline gap-1.5 tabular-nums">
+                  <span className={cn('text-xl font-bold', failCount > 0 ? 'text-rose-700' : 'text-rose-950')}>
+                    {failCount}
+                  </span>
+                  {failCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setStatusFilter(prev => (prev === 'Fail' ? 'ALL' : 'Fail'))}
+                      className="text-xs font-medium text-rose-700 hover:underline underline-offset-2 cursor-pointer"
+                    >
+                      {statusFilter === 'Fail' ? 'showing failed' : 'review'}
+                    </button>
+                  )}
+                </div>
+              </div>
+              <div className="w-9 h-9 rounded-lg bg-rose-600/10 text-rose-600 flex items-center justify-center shrink-0">
+                <XCircle className="w-4 h-4" />
               </div>
             </div>
-            <div className="px-4 py-3">
-              <div className="text-xs text-slate-500 font-medium">Class Average</div>
-              <div className="mt-1 flex items-baseline gap-1.5 tabular-nums">
-                <span className="text-lg font-semibold text-slate-900">{avgPctDisplay}%</span>
-                <span className="text-xs text-slate-400">{selectedClassFilter}</span>
+
+            <div className="rounded-xl border border-amber-200 bg-gradient-to-br from-amber-50 to-orange-50/60 px-4 py-3 flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="text-xs text-amber-800 font-semibold">Class Average</div>
+                <div className="mt-1 flex items-baseline gap-1.5 tabular-nums">
+                  <span className="text-xl font-bold text-amber-950">{avgPctDisplay}%</span>
+                  <span className="text-xs font-medium text-amber-700/80">{selectedClassFilter}</span>
+                </div>
+              </div>
+              <div className="w-9 h-9 rounded-lg bg-amber-500/15 text-amber-600 flex items-center justify-center shrink-0">
+                <TrendingUp className="w-4 h-4" />
               </div>
             </div>
           </div>
