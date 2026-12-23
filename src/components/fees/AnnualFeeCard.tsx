@@ -1,5 +1,5 @@
 import React from 'react';
-import { Award, GraduationCap, Phone, MapPin, Scissors, Star } from 'lucide-react';
+import { Award, GraduationCap, Phone, Scissors, Star } from 'lucide-react';
 import type { Student } from '@/context/SchoolContext';
 import type { Topper } from '@/context/WebsiteContext';
 import { cn, formatSerialRoll } from '@/lib/utils';
@@ -153,12 +153,12 @@ function computeBackGridLayout(
   if (density === 'showcase') {
     return {
       cols: 3,
-      photoSize: 52,
+      photoSize: 50,
       cardPadding: 'p-1',
       gapClass: 'gap-1.5',
-      nameClass: 'text-[8px]',
-      pctClass: 'text-[8px]',
-      metaClass: 'text-[6.5px]',
+      nameClass: 'text-[9px]',
+      pctClass: 'text-[9px]',
+      metaClass: 'text-[7.5px]',
       showRankLine: true,
       hslcLimit: 6,
       hsLimit: 6
@@ -171,12 +171,12 @@ function computeBackGridLayout(
       (hsCount > 0 ? Math.ceil(Math.min(hsCount, 12) / 4) : 0);
     return {
       cols: 4,
-      photoSize: rowsNeeded <= 3 ? 46 : rowsNeeded === 4 ? 38 : 32,
+      photoSize: rowsNeeded <= 3 ? 44 : rowsNeeded === 4 ? 36 : 30,
       cardPadding: rowsNeeded <= 3 ? 'p-1' : 'px-0.5 py-0.5',
       gapClass: rowsNeeded <= 3 ? 'gap-1.5' : 'gap-1',
-      nameClass: rowsNeeded <= 3 ? 'text-[7.5px]' : 'text-[6.5px]',
-      pctClass: rowsNeeded <= 3 ? 'text-[7.5px]' : 'text-[7px]',
-      metaClass: 'text-[6px]',
+      nameClass: rowsNeeded <= 3 ? 'text-[8.5px]' : 'text-[7.5px]',
+      pctClass: rowsNeeded <= 3 ? 'text-[8.5px]' : 'text-[8px]',
+      metaClass: 'text-[7px]',
       showRankLine: rowsNeeded <= 4,
       hslcLimit: 12,
       hsLimit: 12
@@ -186,12 +186,12 @@ function computeBackGridLayout(
   if (density === 'dense') {
     return {
       cols: 6,
-      photoSize: 30,
+      photoSize: 28,
       cardPadding: 'px-0.5 py-0.5',
       gapClass: 'gap-[3px]',
-      nameClass: 'text-[6px]',
-      pctClass: 'text-[6px]',
-      metaClass: 'text-[5px]',
+      nameClass: 'text-[7px]',
+      pctClass: 'text-[7px]',
+      metaClass: 'text-[6px]',
       showRankLine: total <= 24,
       hslcLimit: 18,
       hsLimit: 18
@@ -210,12 +210,12 @@ function computeBackGridLayout(
   const hsRows = hsCount > 0 ? Math.ceil(hsCount / cols) : 0;
   const totalRows = Math.max(1, hslcRows + hsRows);
   const bothSections = hslcCount > 0 && hsCount > 0;
-  const availableHeight = 365 - (bothSections ? 38 : 22);
+  const availableHeight = 365 - (bothSections ? 40 : 24);
   const maxRowHeight = Math.floor(availableHeight / totalRows);
 
-  const showRankLine = maxRowHeight >= 60;
-  const chromeHeight = showRankLine ? 32 : 22;
-  const photoSize = Math.max(24, Math.min(58, maxRowHeight - chromeHeight));
+  const showRankLine = maxRowHeight >= 62;
+  const chromeHeight = showRankLine ? 35 : 24;
+  const photoSize = Math.max(24, Math.min(56, maxRowHeight - chromeHeight));
 
   if (totalRows <= 2) {
     return {
@@ -223,9 +223,9 @@ function computeBackGridLayout(
       photoSize,
       cardPadding: 'p-1',
       gapClass: 'gap-1.5',
-      nameClass: 'text-[8px]',
-      pctClass: 'text-[8px]',
-      metaClass: 'text-[6.5px]',
+      nameClass: 'text-[9px]',
+      pctClass: 'text-[9px]',
+      metaClass: 'text-[7.5px]',
       showRankLine,
       hslcLimit: 24,
       hsLimit: 24
@@ -237,9 +237,9 @@ function computeBackGridLayout(
       photoSize,
       cardPadding: 'px-0.5 py-1',
       gapClass: 'gap-1',
-      nameClass: 'text-[7px]',
-      pctClass: 'text-[7.5px]',
-      metaClass: 'text-[6px]',
+      nameClass: 'text-[8px]',
+      pctClass: 'text-[8.5px]',
+      metaClass: 'text-[7px]',
       showRankLine,
       hslcLimit: 24,
       hsLimit: 24
@@ -251,9 +251,9 @@ function computeBackGridLayout(
       photoSize,
       cardPadding: 'px-0.5 py-0.5',
       gapClass: 'gap-1',
-      nameClass: 'text-[6.5px]',
-      pctClass: 'text-[6.5px]',
-      metaClass: 'text-[5.5px]',
+      nameClass: 'text-[7.5px]',
+      pctClass: 'text-[7.5px]',
+      metaClass: 'text-[6.5px]',
       showRankLine,
       hslcLimit: 30,
       hsLimit: 30
@@ -264,9 +264,9 @@ function computeBackGridLayout(
     photoSize,
     cardPadding: 'px-0.5 py-0.5',
     gapClass: 'gap-[3px]',
-    nameClass: 'text-[6px]',
-    pctClass: 'text-[6px]',
-    metaClass: 'text-[5px]',
+    nameClass: 'text-[7px]',
+    pctClass: 'text-[7px]',
+    metaClass: 'text-[6px]',
     showRankLine,
     hslcLimit: 36,
     hsLimit: 36
@@ -512,11 +512,11 @@ export function SingleAnnualFeeCard({
                 <GraduationCap className="w-4 h-4 text-black" />
               )}
             </div>
-            <h2 className="text-[12px] font-black tracking-tight uppercase leading-tight truncate text-black text-center">
+            <h2 className="text-[13px] font-black tracking-tight uppercase leading-tight truncate text-black text-center">
               {schoolName || 'Bhogamur Jatiya Vidya Niketon'}
             </h2>
           </div>
-          <p className="text-[7.5px] font-bold leading-tight truncate w-full text-center text-black">
+          <p className="text-[8.5px] font-bold leading-tight truncate w-full text-center text-black">
             {schoolAddress || 'Goreswar, Assam'}
             {schoolPhone ? ` · ${schoolPhone}` : ''}
           </p>
@@ -530,8 +530,8 @@ export function SingleAnnualFeeCard({
             headBg
           )}
         >
-          <span className="text-[8.5px] font-black uppercase tracking-wider">Session</span>
-          <span className="text-[12px] font-black font-mono tabular-nums tracking-tight">
+          <span className="text-[10px] font-black uppercase tracking-wider">Session</span>
+          <span className="text-[13.5px] font-black font-mono tabular-nums tracking-tight">
             {config.session || '2026-27'}
           </span>
         </div>
@@ -539,21 +539,21 @@ export function SingleAnnualFeeCard({
         {/* 2. ADM NO. & 3. CLASS (Exact Requested Order) */}
         <div className={cn('rounded-[5px] border-[1.5px] overflow-hidden shrink-0', borderStrong)}>
           <div className={cn('grid grid-cols-12 border-b bg-white', borderSoft)}>
-            <div className={cn('col-span-4 px-2 py-1 text-[8px] font-extrabold uppercase tracking-wide text-black border-r bg-slate-50', borderSoft)}>
+            <div className={cn('col-span-4 px-2 py-1 text-[9.5px] font-extrabold uppercase tracking-wide text-black border-r bg-slate-50', borderSoft)}>
               Adm No.
             </div>
-            <div className="col-span-8 px-2 py-1 text-[10px] font-mono font-black text-black truncate tabular-nums">
+            <div className="col-span-8 px-2 py-1 text-[11.5px] font-mono font-black text-black truncate tabular-nums">
               {student?.id || ''}
             </div>
           </div>
           <div className="grid grid-cols-12 bg-white">
-            <div className={cn('col-span-4 px-2 py-1 text-[8px] font-extrabold uppercase tracking-wide text-black border-r bg-slate-50', borderSoft)}>
+            <div className={cn('col-span-4 px-2 py-1 text-[9.5px] font-extrabold uppercase tracking-wide text-black border-r bg-slate-50', borderSoft)}>
               Class
             </div>
-            <div className="col-span-8 px-2 py-1 text-[10px] font-black text-black truncate flex items-center justify-between gap-2">
+            <div className="col-span-8 px-2 py-1 text-[11.5px] font-black text-black truncate flex items-center justify-between gap-2">
               <span className="truncate">{classText}</span>
               {rollText && (
-                <span className="text-[8.5px] font-mono font-black text-black shrink-0 tabular-nums">
+                <span className="text-[9.5px] font-mono font-black text-black shrink-0 tabular-nums">
                   Roll: {rollText}
                 </span>
               )}
@@ -563,27 +563,27 @@ export function SingleAnnualFeeCard({
 
         {/* 4. STUDENT'S OTHER DETAILS + PASSPORT PHOTO */}
         <div className="flex items-stretch gap-1.5 shrink-0">
-          <div className={cn('flex-1 min-w-0 rounded-[5px] border-[1.5px] overflow-hidden flex flex-col justify-between text-[8.5px]', borderStrong)}>
+          <div className={cn('flex-1 min-w-0 rounded-[5px] border-[1.5px] overflow-hidden flex flex-col justify-between text-[9.5px]', borderStrong)}>
             <div className={cn('px-2 py-1 border-b bg-white flex items-baseline gap-1 min-w-0', borderSoft)}>
-              <span className="text-[7px] font-extrabold uppercase text-black shrink-0">Student:</span>
+              <span className="text-[8px] font-extrabold uppercase text-black shrink-0">Student:</span>
               <span className="font-black text-black truncate">{student?.name || ''}</span>
             </div>
             <div className={cn('px-2 py-1 border-b bg-white flex items-baseline gap-1 min-w-0', borderSoft)}>
-              <span className="text-[7px] font-extrabold uppercase text-black shrink-0">Guardian:</span>
+              <span className="text-[8px] font-extrabold uppercase text-black shrink-0">Guardian:</span>
               <span className="font-bold text-black truncate">{guardianText}</span>
             </div>
             <div className={cn('px-2 py-1 border-b bg-white flex items-baseline gap-1 min-w-0', borderSoft)}>
-              <span className="text-[7px] font-extrabold uppercase text-black shrink-0">Mother:</span>
+              <span className="text-[8px] font-extrabold uppercase text-black shrink-0">Mother:</span>
               <span className="font-bold text-black truncate">{motherText}</span>
             </div>
             <div className="px-2 py-1 bg-white flex items-center justify-between gap-2 min-w-0">
               <div className="flex items-baseline gap-1 min-w-0">
-                <span className="text-[7px] font-extrabold uppercase text-black shrink-0">Phone:</span>
+                <span className="text-[8px] font-extrabold uppercase text-black shrink-0">Phone:</span>
                 <span className="font-mono font-bold text-black truncate tabular-nums">{student?.phone || ''}</span>
               </div>
               {!rollText && (
                 <div className="flex items-baseline gap-1 shrink-0">
-                  <span className="text-[7px] font-extrabold uppercase text-black">Roll:</span>
+                  <span className="text-[8px] font-extrabold uppercase text-black">Roll:</span>
                   <span className="inline-block w-6 border-b border-slate-500" />
                 </div>
               )}
@@ -605,7 +605,7 @@ export function SingleAnnualFeeCard({
                   referrerPolicy="no-referrer"
                 />
               ) : (
-                <span className="text-[7px] font-bold uppercase tracking-wide text-slate-600 text-center leading-tight px-1">
+                <span className="text-[8px] font-bold uppercase tracking-wide text-slate-600 text-center leading-tight px-1">
                   Paste Photo
                 </span>
               )}
@@ -617,14 +617,14 @@ export function SingleAnnualFeeCard({
         <div className={cn('flex-1 rounded-[5px] overflow-hidden border-[1.5px] flex flex-col min-h-0', borderStrong)}>
           <table className="w-full h-full border-collapse table-fixed">
             <thead>
-              <tr className={cn('h-[24px] text-[8.5px] font-black uppercase tracking-wide', headBg)}>
+              <tr className={cn('h-[25px] text-[9.5px] font-black uppercase tracking-wide', headBg)}>
                 <th className={cn('px-2 text-left border-b-[1.5px] border-r', borderStrong)}>
                   Fee Due for {config.session || '2026-27'}
                 </th>
-                <th className={cn('w-[96px] px-2 text-right border-b-[1.5px]', borderStrong)}>Amount (Rs)</th>
+                <th className={cn('w-[100px] px-2 text-right border-b-[1.5px]', borderStrong)}>Amount (Rs)</th>
               </tr>
             </thead>
-            <tbody className="text-[9px]">
+            <tbody className="text-[10.5px]">
               <tr className="bg-white">
                 <td className={cn('px-2 font-extrabold text-black border-b border-r', borderSoft)}>
                   Session Fee
@@ -651,7 +651,7 @@ export function SingleAnnualFeeCard({
               </tr>
             </tbody>
             <tfoot>
-              <tr className={cn('h-[26px] border-t-[1.5px] text-[10px] font-black', borderStrong, headBg)}>
+              <tr className={cn('h-[28px] border-t-[1.5px] text-[11.5px] font-black', borderStrong, headBg)}>
                 <td className={cn('px-2 uppercase tracking-wide border-r', borderMid)}>
                   Total
                 </td>
@@ -664,7 +664,7 @@ export function SingleAnnualFeeCard({
         </div>
 
         {/* Guardian Note */}
-        <div className="text-[7px] font-semibold text-black leading-snug shrink-0">
+        <div className="text-[8px] font-semibold text-black leading-snug shrink-0">
           <p className="line-clamp-2">
             <strong className="font-black text-black">Note:</strong> {config.guardianNote}
             {config.officeTiming ? ` (${config.officeTiming})` : ''}
@@ -683,18 +683,18 @@ export function SingleAnnualFeeCard({
           )}
         >
           <div className="flex flex-col leading-tight min-w-0">
-            <span className="text-[9.5px] font-black uppercase tracking-wider truncate text-black">
+            <span className="text-[11px] font-black uppercase tracking-wider truncate text-black">
               Annual Fee Card
             </span>
-            <span className="text-[6.5px] font-bold text-slate-950 uppercase tracking-wide truncate">
+            <span className="text-[7.5px] font-bold text-slate-950 uppercase tracking-wide truncate">
               Fees Paid Record · Keep Safe
             </span>
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
-            <span className="text-[7.5px] font-extrabold uppercase tracking-wide text-black">Page No.:</span>
+            <span className="text-[8.5px] font-extrabold uppercase tracking-wide text-black">Page No.:</span>
             <span
               className={cn(
-                'px-2 py-0.5 rounded bg-white border font-mono font-black text-[11px] tabular-nums tracking-tight text-black',
+                'px-2 py-0.5 rounded bg-white border font-mono font-black text-[12.5px] tabular-nums tracking-tight text-black',
                 borderStrong
               )}
             >
@@ -707,14 +707,14 @@ export function SingleAnnualFeeCard({
         <div className={cn('flex-1 rounded-[5px] overflow-hidden border-[1.5px] flex flex-col min-h-0', borderStrong)}>
           <table className="w-full h-full border-collapse table-fixed">
             <thead>
-              <tr className={cn('h-[24px] text-[8.5px] font-black uppercase tracking-tight', headBg)}>
+              <tr className={cn('h-[25px] text-[9.5px] font-black uppercase tracking-tight', headBg)}>
                 <th className={cn('w-[70px] px-1 text-center border-b-[1.5px] border-r', borderStrong)}>
                   Date
                 </th>
-                <th className={cn('w-[76px] px-1 text-center border-b-[1.5px] border-r', borderStrong)}>
+                <th className={cn('w-[80px] px-1 text-center border-b-[1.5px] border-r', borderStrong)}>
                   Amount (Rs)
                 </th>
-                <th className={cn('w-[78px] px-1 text-center border-b-[1.5px] border-r', borderStrong)}>
+                <th className={cn('w-[82px] px-1 text-center border-b-[1.5px] border-r', borderStrong)}>
                   Balance (Rs)
                 </th>
                 <th className={cn('px-1 text-center border-b-[1.5px]', borderStrong)}>
@@ -722,7 +722,7 @@ export function SingleAnnualFeeCard({
                 </th>
               </tr>
             </thead>
-            <tbody className="text-[8.5px]">
+            <tbody className="text-[9.5px]">
               {paidRows.map((row, idx) => (
                 <tr
                   key={`paid-row-${idx}`}
@@ -730,7 +730,7 @@ export function SingleAnnualFeeCard({
                     idx % 2 === 1 && !isInkSaver ? 'bg-slate-50/55' : 'bg-white'
                   )}
                 >
-                  <td className={cn('px-1 text-center font-mono font-bold tabular-nums text-[7.5px] text-black border-b border-r truncate', borderSoft)}>
+                  <td className={cn('px-1 text-center font-mono font-bold tabular-nums text-[8.5px] text-black border-b border-r truncate', borderSoft)}>
                     {row.date}
                   </td>
                   <td className={cn('px-1.5 text-right font-mono font-black tabular-nums text-black border-b border-r', borderSoft)}>
@@ -739,21 +739,21 @@ export function SingleAnnualFeeCard({
                   <td className={cn('px-1.5 text-right font-mono font-bold tabular-nums text-black border-b border-r', borderSoft)}>
                     {row.balance}
                   </td>
-                  <td className={cn('px-1 text-center text-[7px] font-bold text-black border-b truncate', borderSoft)}>
+                  <td className={cn('px-1 text-center text-[8px] font-bold text-black border-b truncate', borderSoft)}>
                     {row.collector}
                   </td>
                 </tr>
               ))}
             </tbody>
             <tfoot>
-              <tr className={cn('h-[22px] border-t-[1.5px] text-[8.5px] font-black', borderStrong, headBg)}>
+              <tr className={cn('h-[23px] border-t-[1.5px] text-[9.5px] font-black', borderStrong, headBg)}>
                 <td className={cn('px-1 text-center uppercase border-r', borderMid)}>
                   Total
                 </td>
                 <td className={cn('px-1.5 text-right font-mono tabular-nums border-r', borderMid)}>
                   {totalAutoPaid > 0 ? `₹${fmtRs(totalAutoPaid)}` : ''}
                 </td>
-                <td colSpan={2} className="px-1.5 text-[6.5px] font-bold text-black text-center">
+                <td colSpan={2} className="px-1.5 text-[7.5px] font-bold text-black text-center">
                   Turn over for Board Toppers
                 </td>
               </tr>
@@ -762,7 +762,7 @@ export function SingleAnnualFeeCard({
         </div>
 
         {/* 3-COLUMN SIGNATURE BLOCK */}
-        <div className="grid grid-cols-3 gap-3 pt-4 shrink-0 text-center text-[7.5px] font-extrabold text-black">
+        <div className="grid grid-cols-3 gap-3 pt-4 shrink-0 text-center text-[8.5px] font-extrabold text-black">
           <div className={cn('border-t pt-0.5', borderMid)}>Guardian Sign</div>
           <div className={cn('border-t pt-0.5', borderMid)}>Cashier / Seal</div>
           <div className={cn('border-t pt-0.5 relative', borderMid)}>
@@ -789,12 +789,12 @@ function computeCoverTopperGrid(count: number): BackGridLayout {
   if (count <= 1) {
     return {
       cols: 1,
-      photoSize: 102,
+      photoSize: 98,
       cardPadding: 'p-1.5',
       gapClass: 'gap-2',
-      nameClass: 'text-[10px]',
-      pctClass: 'text-[9.5px]',
-      metaClass: 'text-[7.5px]',
+      nameClass: 'text-[11px]',
+      pctClass: 'text-[10.5px]',
+      metaClass: 'text-[8.5px]',
       showRankLine: true,
       hslcLimit: 1,
       hsLimit: 1
@@ -803,12 +803,12 @@ function computeCoverTopperGrid(count: number): BackGridLayout {
   if (count === 2) {
     return {
       cols: 2,
-      photoSize: 82,
+      photoSize: 78,
       cardPadding: 'p-1.5',
       gapClass: 'gap-2',
-      nameClass: 'text-[9px]',
-      pctClass: 'text-[8.5px]',
-      metaClass: 'text-[7px]',
+      nameClass: 'text-[10px]',
+      pctClass: 'text-[9.5px]',
+      metaClass: 'text-[8px]',
       showRankLine: true,
       hslcLimit: 2,
       hsLimit: 2
@@ -817,12 +817,12 @@ function computeCoverTopperGrid(count: number): BackGridLayout {
   if (count === 3) {
     return {
       cols: 3,
-      photoSize: 70,
+      photoSize: 66,
       cardPadding: 'p-1',
       gapClass: 'gap-1.5',
-      nameClass: 'text-[8px]',
-      pctClass: 'text-[8px]',
-      metaClass: 'text-[6.5px]',
+      nameClass: 'text-[9px]',
+      pctClass: 'text-[9px]',
+      metaClass: 'text-[7.5px]',
       showRankLine: true,
       hslcLimit: 3,
       hsLimit: 3
@@ -831,12 +831,12 @@ function computeCoverTopperGrid(count: number): BackGridLayout {
   if (count === 4) {
     return {
       cols: 2,
-      photoSize: 54,
+      photoSize: 52,
       cardPadding: 'px-1.5 py-1',
       gapClass: 'gap-1.5',
-      nameClass: 'text-[8px]',
-      pctClass: 'text-[8px]',
-      metaClass: 'text-[6.5px]',
+      nameClass: 'text-[9px]',
+      pctClass: 'text-[9px]',
+      metaClass: 'text-[7.5px]',
       showRankLine: true,
       hslcLimit: 4,
       hsLimit: 4
@@ -845,12 +845,12 @@ function computeCoverTopperGrid(count: number): BackGridLayout {
   if (count <= 6) {
     return {
       cols: 3,
-      photoSize: 50,
+      photoSize: 48,
       cardPadding: 'px-1 py-1',
       gapClass: 'gap-1.5',
-      nameClass: 'text-[7.5px]',
-      pctClass: 'text-[7.5px]',
-      metaClass: 'text-[6px]',
+      nameClass: 'text-[8.5px]',
+      pctClass: 'text-[8.5px]',
+      metaClass: 'text-[7px]',
       showRankLine: true,
       hslcLimit: 6,
       hsLimit: 6
@@ -859,12 +859,12 @@ function computeCoverTopperGrid(count: number): BackGridLayout {
   if (count <= 8) {
     return {
       cols: 4,
-      photoSize: 44,
+      photoSize: 42,
       cardPadding: 'px-0.5 py-1',
       gapClass: 'gap-1',
-      nameClass: 'text-[7px]',
-      pctClass: 'text-[7px]',
-      metaClass: 'text-[6px]',
+      nameClass: 'text-[8px]',
+      pctClass: 'text-[8px]',
+      metaClass: 'text-[7px]',
       showRankLine: true,
       hslcLimit: 8,
       hsLimit: 8
@@ -873,12 +873,12 @@ function computeCoverTopperGrid(count: number): BackGridLayout {
   if (count <= 12) {
     return {
       cols: 4,
-      photoSize: 34,
+      photoSize: 32,
       cardPadding: 'px-0.5 py-0.5',
       gapClass: 'gap-1',
-      nameClass: 'text-[6.5px]',
-      pctClass: 'text-[6.5px]',
-      metaClass: 'text-[5.5px]',
+      nameClass: 'text-[7.5px]',
+      pctClass: 'text-[7.5px]',
+      metaClass: 'text-[6.5px]',
       showRankLine: false,
       hslcLimit: 12,
       hsLimit: 12
@@ -886,12 +886,12 @@ function computeCoverTopperGrid(count: number): BackGridLayout {
   }
   return {
     cols: 6,
-    photoSize: 28,
+    photoSize: 26,
     cardPadding: 'px-0.5 py-0.5',
     gapClass: 'gap-[3px]',
-    nameClass: 'text-[5.8px]',
-    pctClass: 'text-[5.8px]',
-    metaClass: 'text-[5px]',
+    nameClass: 'text-[6.5px]',
+    pctClass: 'text-[6.5px]',
+    metaClass: 'text-[5.5px]',
     showRankLine: false,
     hslcLimit: 18,
     hsLimit: 18
@@ -989,10 +989,10 @@ export function SingleToppersBackCard({
         >
           <div className="flex items-center justify-center gap-1">
             <Award className={cn('w-3 h-3 shrink-0', isInkSaver ? 'text-slate-950' : 'text-amber-300')} />
-            <h3 className="text-[10.5px] font-black uppercase tracking-wider leading-none truncate">
+            <h3 className="text-[12px] font-black uppercase tracking-wider leading-none truncate">
               Our Pride · Board Toppers
             </h3>
-            <Award className={cn('w-3 h-3 shrink-0', isInkSaver ? 'text-slate-950' : 'text-amber-300')} />
+            <Award className={cn('w-3.5 h-3.5 shrink-0', isInkSaver ? 'text-slate-950' : 'text-amber-300')} />
           </div>
         </div>
 
@@ -1010,14 +1010,14 @@ export function SingleToppersBackCard({
                   />
                   <span
                     className={cn(
-                      'text-[8px] font-black uppercase tracking-wider',
+                      'text-[9px] font-black uppercase tracking-wider',
                       isInkSaver ? 'text-black' : 'text-indigo-950'
                     )}
                   >
                     HSLC Toppers (Class X)
                   </span>
                 </div>
-                <span className={cn('text-[6.5px] font-extrabold uppercase', isInkSaver ? 'text-black' : 'text-indigo-900')}>
+                <span className={cn('text-[7.5px] font-extrabold uppercase', isInkSaver ? 'text-black' : 'text-indigo-900')}>
                   SEBA Board
                 </span>
               </div>
@@ -1031,7 +1031,7 @@ export function SingleToppersBackCard({
                   ))}
                 </div>
               ) : (
-                <div className="rounded-md border border-dashed border-slate-300 px-2 py-6 text-center text-[8.5px] text-slate-400">
+                <div className="rounded-md border border-dashed border-slate-300 px-2 py-6 text-center text-[9.5px] text-slate-400">
                   Add HSLC toppers &amp; photos from Toppers tab
                 </div>
               )}
@@ -1050,14 +1050,14 @@ export function SingleToppersBackCard({
                   />
                   <span
                     className={cn(
-                      'text-[8px] font-black uppercase tracking-wider',
+                      'text-[9px] font-black uppercase tracking-wider',
                       isInkSaver ? 'text-black' : 'text-amber-950'
                     )}
                   >
                     HS Toppers (Class XII)
                   </span>
                 </div>
-                <span className={cn('text-[6.5px] font-extrabold uppercase', isInkSaver ? 'text-black' : 'text-amber-900')}>
+                <span className={cn('text-[7.5px] font-extrabold uppercase', isInkSaver ? 'text-black' : 'text-amber-900')}>
                   Sci · Arts · Com
                 </span>
               </div>
@@ -1071,7 +1071,7 @@ export function SingleToppersBackCard({
                   ))}
                 </div>
               ) : (
-                <div className="rounded-md border border-dashed border-slate-300 px-2 py-6 text-center text-[8.5px] text-slate-400">
+                <div className="rounded-md border border-dashed border-slate-300 px-2 py-6 text-center text-[9.5px] text-slate-400">
                   Add HS toppers &amp; photos from Toppers tab
                 </div>
               )}
@@ -1090,16 +1090,16 @@ export function SingleToppersBackCard({
             )}
           >
             <div className="px-1">
-              <div className="text-[7px] font-extrabold text-black leading-tight">Experienced</div>
-              <div className="text-[5.8px] font-bold text-slate-900 leading-tight">Faculty</div>
+              <div className="text-[8px] font-extrabold text-black leading-tight">Experienced</div>
+              <div className="text-[6.8px] font-bold text-slate-900 leading-tight">Faculty</div>
             </div>
             <div className="px-1">
-              <div className="text-[7px] font-extrabold text-black leading-tight">Disciplined</div>
-              <div className="text-[5.8px] font-bold text-slate-900 leading-tight">Care &amp; Values</div>
+              <div className="text-[8px] font-extrabold text-black leading-tight">Disciplined</div>
+              <div className="text-[6.8px] font-bold text-slate-900 leading-tight">Care &amp; Values</div>
             </div>
             <div className="px-1">
-              <div className="text-[7px] font-extrabold text-black leading-tight">Result Focused</div>
-              <div className="text-[5.8px] font-bold text-slate-900 leading-tight">Top Ranks</div>
+              <div className="text-[8px] font-extrabold text-black leading-tight">Result Focused</div>
+              <div className="text-[6.8px] font-bold text-slate-900 leading-tight">Top Ranks</div>
             </div>
           </div>
 
@@ -1112,28 +1112,20 @@ export function SingleToppersBackCard({
                   : 'bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 text-white'
               )}
             >
-              <div className="text-[9px] font-black uppercase tracking-wide leading-tight">
+              <div className="text-[10.5px] font-black uppercase tracking-wide leading-tight">
                 {config.admissionTitle || 'Admission Open'}
               </div>
-              <div className={cn('text-[6.5px] font-bold leading-tight mt-0.5', isInkSaver ? 'text-black' : 'text-white')}>
-                {config.admissionSubtitle || `Session ${config.session} · Nursery to Class XII`}
+              <div className={cn('mt-0.5 flex items-center justify-center gap-2.5 text-[9.5px] font-black font-mono tabular-nums', isInkSaver ? 'text-black' : 'text-white')}>
+                <span className="inline-flex items-center gap-1">
+                  <Phone className="w-2.5 h-2.5 shrink-0" />
+                  8638803208
+                </span>
+                <span aria-hidden="true">·</span>
+                <span className="inline-flex items-center gap-1">
+                  <Phone className="w-2.5 h-2.5 shrink-0" />
+                  9365000378
+                </span>
               </div>
-              {(schoolPhone || schoolAddress) && (
-                <div className={cn('mt-0.5 flex items-center justify-center gap-2 text-[6.5px] font-bold flex-wrap', isInkSaver ? 'text-black' : 'text-white')}>
-                  {schoolPhone && (
-                    <span className="inline-flex items-center gap-0.5 font-mono">
-                      <Phone className="w-2 h-2" />
-                      {schoolPhone}
-                    </span>
-                  )}
-                  {schoolAddress && (
-                    <span className="inline-flex items-center gap-0.5 truncate max-w-[160px]">
-                      <MapPin className="w-2 h-2 shrink-0" />
-                      <span className="truncate">{schoolAddress}</span>
-                    </span>
-                  )}
-                </div>
-              )}
             </div>
           )}
         </div>
@@ -1163,10 +1155,10 @@ export function SingleToppersBackCard({
                   : 'bg-amber-100 border-indigo-950 text-indigo-950'
               )}
             >
-              <div className="text-[19px] font-black uppercase tracking-[0.18em] leading-none">
+              <div className="text-[21px] font-black uppercase tracking-[0.18em] leading-none">
                 Fees Card
               </div>
-              <div className="text-[8px] font-black uppercase tracking-widest mt-1 text-black font-mono">
+              <div className="text-[9.5px] font-black uppercase tracking-widest mt-1 text-black font-mono">
                 Session {config.session || '2026-27'}
               </div>
             </div>
@@ -1191,10 +1183,10 @@ export function SingleToppersBackCard({
                 )}
               </div>
               <div className="w-full min-w-0 text-center">
-                <h2 className="text-[12.5px] font-black uppercase tracking-tight text-black leading-tight text-center">
+                <h2 className="text-[13.5px] font-black uppercase tracking-tight text-black leading-tight text-center">
                   {schoolName || 'Bhogamur Jatiya Vidya Niketon'}
                 </h2>
-                <p className="text-[7.5px] font-bold text-black leading-tight text-center mt-0.5">
+                <p className="text-[8.5px] font-bold text-black leading-tight text-center mt-0.5">
                   {schoolAddress || 'Goreswar, Assam'}
                   {schoolPhone ? ` · ${schoolPhone}` : ''}
                 </p>
@@ -1215,7 +1207,7 @@ export function SingleToppersBackCard({
                   />
                   <span
                     className={cn(
-                      'text-[8px] font-black uppercase tracking-widest',
+                      'text-[9px] font-black uppercase tracking-widest',
                       isInkSaver ? 'text-slate-950' : 'text-indigo-950'
                     )}
                   >
@@ -1258,49 +1250,49 @@ export function SingleToppersBackCard({
             ) : (
               <div className="w-full rounded-md border border-dashed border-slate-300 px-3 py-8 flex flex-col items-center justify-center text-center gap-1">
                 <Award className="w-6 h-6 text-slate-300 print:hidden" />
-                <span className="text-[8.5px] font-semibold text-slate-400 print:hidden">
+                <span className="text-[9.5px] font-semibold text-slate-400 print:hidden">
                   Select toppers from the Toppers tab to show on cover
                 </span>
-                <span className="hidden print:inline text-[9px] font-bold uppercase tracking-widest text-slate-500">
+                <span className="hidden print:inline text-[10px] font-bold uppercase tracking-widest text-slate-500">
                   Excellence in Education
                 </span>
               </div>
             )}
 
-            <div className="mt-1.5 text-[11px] font-black uppercase tracking-tight text-black leading-tight min-h-[14px] max-w-[300px] truncate shrink-0">
+            <div className="mt-1.5 text-[12.5px] font-black uppercase tracking-tight text-black leading-tight min-h-[16px] max-w-[300px] truncate shrink-0">
               {student?.name || '____________________________'}
             </div>
           </div>
 
           {/* STUDENT COVER SUMMARY TABLE */}
-          <div className={cn('w-full rounded-[5px] border-[1.5px] overflow-hidden text-left text-[8.5px]', borderStrong)}>
+          <div className={cn('w-full rounded-[5px] border-[1.5px] overflow-hidden text-left text-[9.5px]', borderStrong)}>
             <div className={cn('grid grid-cols-12 border-b bg-slate-50', borderSoft)}>
               <div className={cn('col-span-6 px-2 py-1 border-r flex items-baseline gap-1 min-w-0', borderSoft)}>
-                <span className="text-[7px] font-extrabold uppercase text-black shrink-0">Class:</span>
+                <span className="text-[8px] font-extrabold uppercase text-black shrink-0">Class:</span>
                 <span className="font-black text-black truncate">{classText}</span>
               </div>
               <div className="col-span-6 px-2 py-1 flex items-baseline gap-1 min-w-0">
-                <span className="text-[7px] font-extrabold uppercase text-black shrink-0">Roll:</span>
+                <span className="text-[8px] font-extrabold uppercase text-black shrink-0">Roll:</span>
                 <span className="font-mono font-black text-black tabular-nums">{rollText}</span>
               </div>
             </div>
             <div className={cn('grid grid-cols-12 border-b bg-white', borderSoft)}>
               <div className={cn('col-span-7 px-2 py-1 border-r flex items-baseline gap-1 min-w-0', borderSoft)}>
-                <span className="text-[7px] font-extrabold uppercase text-black shrink-0">Adm No.:</span>
+                <span className="text-[8px] font-extrabold uppercase text-black shrink-0">Adm No.:</span>
                 <span className="font-mono font-black text-black truncate tabular-nums">{student?.id || ''}</span>
               </div>
               <div className="col-span-5 px-2 py-1 flex items-baseline gap-1 min-w-0">
-                <span className="text-[7px] font-extrabold uppercase text-black shrink-0">Page:</span>
+                <span className="text-[8px] font-extrabold uppercase text-black shrink-0">Page:</span>
                 <span className="font-mono font-black text-black truncate tabular-nums">{item?.pageNo || ''}</span>
               </div>
             </div>
             <div className="px-2 py-1 bg-white flex items-baseline justify-between gap-2 min-w-0">
               <div className="flex items-baseline gap-1 min-w-0">
-                <span className="text-[7px] font-extrabold uppercase text-black shrink-0">Guardian:</span>
+                <span className="text-[8px] font-extrabold uppercase text-black shrink-0">Guardian:</span>
                 <span className="font-bold text-black truncate">{guardianText}</span>
               </div>
               {student?.phone && (
-                <span className="font-mono text-[8px] font-bold text-black shrink-0 tabular-nums">
+                <span className="font-mono text-[9px] font-bold text-black shrink-0 tabular-nums">
                   {student.phone}
                 </span>
               )}
@@ -1308,7 +1300,7 @@ export function SingleToppersBackCard({
           </div>
 
           {/* BOTTOM COVER INSTRUCTION */}
-          <div className="w-full pt-2 mt-1.5 border-t border-dashed border-slate-700 text-[7px] font-extrabold text-black uppercase tracking-wide">
+          <div className="w-full pt-1.5 mt-1.5 border-t border-dashed border-slate-700 text-[8px] font-extrabold text-black uppercase tracking-wide">
             Please bring this card during every fee payment
           </div>
         </div>
