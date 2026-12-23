@@ -985,9 +985,9 @@ export default function AnnualFeeCardStudio({
                           className="mt-1 w-full h-8 px-2 rounded-lg border border-indigo-200 text-xs bg-white cursor-pointer"
                         >
                           <option value="auto">Auto (Best Fit · Economical)</option>
-                          <option value="dense">Ultra-Dense (10 photos / row)</option>
-                          <option value="balanced">Balanced (6 photos / row)</option>
-                          <option value="showcase">Showcase (4 large / row)</option>
+                          <option value="dense">Ultra-Dense (6 photos / row)</option>
+                          <option value="balanced">Balanced (4 photos / row)</option>
+                          <option value="showcase">Showcase (3 large / row)</option>
                         </select>
                       </label>
 

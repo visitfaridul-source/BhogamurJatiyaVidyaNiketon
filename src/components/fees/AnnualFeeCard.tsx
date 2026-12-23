@@ -141,7 +141,7 @@ interface BackGridLayout {
 
 /**
  * Calculates economical, zero-overflow photo grid dimensions inside the
- * dedicated 766×534px Back Card (~742×406px available for HSLC + HS topper grids).
+ * exact 50% Left Column (383×534px → ~361×365px available for HSLC + HS topper grids).
  */
 function computeBackGridLayout(
   hslcCount: number,
@@ -152,100 +152,86 @@ function computeBackGridLayout(
 
   if (density === 'showcase') {
     return {
-      cols: 4,
-      photoSize: 56,
-      cardPadding: 'p-1.5',
-      gapClass: 'gap-2',
-      nameClass: 'text-[9.5px]',
-      pctClass: 'text-[9.5px]',
-      metaClass: 'text-[7.5px]',
+      cols: 3,
+      photoSize: 52,
+      cardPadding: 'p-1',
+      gapClass: 'gap-1.5',
+      nameClass: 'text-[8px]',
+      pctClass: 'text-[8px]',
+      metaClass: 'text-[6.5px]',
       showRankLine: true,
-      hslcLimit: 8,
-      hsLimit: 8
+      hslcLimit: 6,
+      hsLimit: 6
     };
   }
 
   if (density === 'balanced') {
     const rowsNeeded =
-      (hslcCount > 0 ? Math.ceil(Math.min(hslcCount, 18) / 6) : 0) +
-      (hsCount > 0 ? Math.ceil(Math.min(hsCount, 18) / 6) : 0);
+      (hslcCount > 0 ? Math.ceil(Math.min(hslcCount, 12) / 4) : 0) +
+      (hsCount > 0 ? Math.ceil(Math.min(hsCount, 12) / 4) : 0);
     return {
-      cols: 6,
-      photoSize: rowsNeeded <= 3 ? 52 : rowsNeeded === 4 ? 44 : 36,
-      cardPadding: rowsNeeded <= 3 ? 'p-1.5' : 'px-1 py-1',
+      cols: 4,
+      photoSize: rowsNeeded <= 3 ? 46 : rowsNeeded === 4 ? 38 : 32,
+      cardPadding: rowsNeeded <= 3 ? 'p-1' : 'px-0.5 py-0.5',
       gapClass: rowsNeeded <= 3 ? 'gap-1.5' : 'gap-1',
-      nameClass: rowsNeeded <= 3 ? 'text-[8.5px]' : 'text-[7.5px]',
-      pctClass: rowsNeeded <= 3 ? 'text-[8.5px]' : 'text-[7.5px]',
-      metaClass: 'text-[6.5px]',
+      nameClass: rowsNeeded <= 3 ? 'text-[7.5px]' : 'text-[6.5px]',
+      pctClass: rowsNeeded <= 3 ? 'text-[7.5px]' : 'text-[7px]',
+      metaClass: 'text-[6px]',
       showRankLine: rowsNeeded <= 4,
-      hslcLimit: 18,
-      hsLimit: 18
+      hslcLimit: 12,
+      hsLimit: 12
     };
   }
 
   if (density === 'dense') {
     return {
-      cols: 10,
-      photoSize: 32,
+      cols: 6,
+      photoSize: 30,
       cardPadding: 'px-0.5 py-0.5',
-      gapClass: 'gap-1',
-      nameClass: 'text-[6.5px]',
-      pctClass: 'text-[7px]',
-      metaClass: 'text-[5.5px]',
-      showRankLine: total <= 40,
-      hslcLimit: 30,
-      hsLimit: 30
+      gapClass: 'gap-[3px]',
+      nameClass: 'text-[6px]',
+      pctClass: 'text-[6px]',
+      metaClass: 'text-[5px]',
+      showRankLine: total <= 24,
+      hslcLimit: 18,
+      hsLimit: 18
     };
   }
 
-  // AUTO (Best Fit): keep column counts strictly EVEN (4, 6, 8, 10) so no topper photo sits on the center fold crease
-  let cols = 6;
-  if (total <= 6) cols = total <= 4 ? 4 : 6;
-  else if (total <= 12) cols = 6;
-  else if (total <= 24) cols = 8;
-  else cols = 10;
+  // AUTO (Best Fit) inside the 383px Left Back Cover Half
+  let cols = 4;
+  if (total <= 4) cols = 2;
+  else if (total <= 6) cols = 3;
+  else if (total <= 16) cols = 4;
+  else if (total <= 25) cols = 5;
+  else cols = 6;
 
   const hslcRows = hslcCount > 0 ? Math.ceil(hslcCount / cols) : 0;
   const hsRows = hsCount > 0 ? Math.ceil(hsCount / cols) : 0;
   const totalRows = Math.max(1, hslcRows + hsRows);
   const bothSections = hslcCount > 0 && hsCount > 0;
-  const availableHeight = 398 - (bothSections ? 42 : 24);
+  const availableHeight = 365 - (bothSections ? 38 : 22);
   const maxRowHeight = Math.floor(availableHeight / totalRows);
 
-  // Reserve room for name + percentage + optional rank line + padding
-  const showRankLine = maxRowHeight >= 66;
-  const chromeHeight = showRankLine ? 34 : 24;
-  const photoSize = Math.max(24, Math.min(62, maxRowHeight - chromeHeight));
+  const showRankLine = maxRowHeight >= 60;
+  const chromeHeight = showRankLine ? 32 : 22;
+  const photoSize = Math.max(24, Math.min(58, maxRowHeight - chromeHeight));
 
   if (totalRows <= 2) {
     return {
       cols,
       photoSize,
-      cardPadding: 'p-1.5',
-      gapClass: 'gap-2',
-      nameClass: 'text-[9px]',
-      pctClass: 'text-[9px]',
-      metaClass: 'text-[7px]',
-      showRankLine,
-      hslcLimit: 40,
-      hsLimit: 40
-    };
-  }
-  if (totalRows === 3) {
-    return {
-      cols,
-      photoSize,
-      cardPadding: 'px-1 py-1',
+      cardPadding: 'p-1',
       gapClass: 'gap-1.5',
       nameClass: 'text-[8px]',
       pctClass: 'text-[8px]',
       metaClass: 'text-[6.5px]',
       showRankLine,
-      hslcLimit: 40,
-      hsLimit: 40
+      hslcLimit: 24,
+      hsLimit: 24
     };
   }
-  if (totalRows === 4) {
+  if (totalRows === 3) {
     return {
       cols,
       photoSize,
@@ -255,8 +241,22 @@ function computeBackGridLayout(
       pctClass: 'text-[7.5px]',
       metaClass: 'text-[6px]',
       showRankLine,
-      hslcLimit: 50,
-      hsLimit: 50
+      hslcLimit: 24,
+      hsLimit: 24
+    };
+  }
+  if (totalRows === 4) {
+    return {
+      cols,
+      photoSize,
+      cardPadding: 'px-0.5 py-0.5',
+      gapClass: 'gap-1',
+      nameClass: 'text-[6.5px]',
+      pctClass: 'text-[6.5px]',
+      metaClass: 'text-[5.5px]',
+      showRankLine,
+      hslcLimit: 30,
+      hsLimit: 30
     };
   }
   return {
@@ -264,17 +264,21 @@ function computeBackGridLayout(
     photoSize,
     cardPadding: 'px-0.5 py-0.5',
     gapClass: 'gap-[3px]',
-    nameClass: 'text-[6.5px]',
-    pctClass: 'text-[6.5px]',
-    metaClass: 'text-[5.5px]',
+    nameClass: 'text-[6px]',
+    pctClass: 'text-[6px]',
+    metaClass: 'text-[5px]',
     showRankLine,
-    hslcLimit: 60,
-    hsLimit: 60
+    hslcLimit: 36,
+    hsLimit: 36
   };
 }
 
 function getGridColsClass(cols: number): string {
   switch (cols) {
+    case 2:
+      return 'grid-cols-2';
+    case 3:
+      return 'grid-cols-3';
     case 4:
       return 'grid-cols-4';
     case 5:
@@ -785,6 +789,7 @@ export function SingleAnnualFeeCard({
 }
 
 interface SingleToppersBackCardProps {
+  item?: FeeCardSheetItem;
   schoolName: string;
   schoolAddress: string;
   schoolPhone: string;
@@ -795,11 +800,12 @@ interface SingleToppersBackCardProps {
 }
 
 /**
- * FULL-WIDTH BACK CARD (766×534px):
- * Dedicated "Our Pride · Board Toppers" showcase designed to pack as many
- * HSLC & HS topper photos as economically possible with zero wasted space.
+ * FULL-WIDTH 2-COLUMN BACK SHEET CARD (766×534px = exact 383px | 383px booklet cover spread):
+ * - LEFT HALF (Outside Back Cover): "Our Pride · Board Toppers" (HSLC & HS economical photo grid + Admission Open)
+ * - RIGHT HALF (Outside Front Cover): Top "FEES CARD" title + School Logo/Name + large Student Photo + student details
  */
 export function SingleToppersBackCard({
+  item,
   schoolName,
   schoolAddress,
   schoolPhone,
@@ -813,255 +819,346 @@ export function SingleToppersBackCard({
   const visibleHslc = hslcToppers.slice(0, layout.hslcLimit);
   const visibleHs = hsToppers.slice(0, layout.hsLimit);
   const totalShown = visibleHslc.length + visibleHs.length;
-  const hiddenCount = Math.max(0, hslcToppers.length - visibleHslc.length) + Math.max(0, hsToppers.length - visibleHs.length);
+
+  const student = item?.student;
+  const studentPhoto = config.showStudentPhoto ? getStudentRealPhoto(student) : null;
+  const classText = student
+    ? `${student.class || ''}${student.section ? ` - ${student.section}` : ''}`
+    : '';
+  const rollText = student ? formatSerialRoll(student.roll) : '';
+  const guardianText = student?.parentName && student.parentName !== '-' ? student.parentName : '';
+
+  const borderStrong = isInkSaver ? 'border-slate-900' : 'border-indigo-950';
+  const borderMid = isInkSaver ? 'border-slate-600' : 'border-slate-400';
+  const borderSoft = isInkSaver ? 'border-slate-400' : 'border-slate-300';
 
   return (
     <div
       className={cn(
-        'w-[766px] h-[534px] flex flex-col p-2.5 rounded-lg overflow-hidden box-border relative',
-        isInkSaver
-          ? 'bg-white border-[1.5px] border-slate-900'
-          : 'bg-gradient-to-b from-indigo-50/80 via-white to-amber-50/65 border-[1.5px] border-indigo-900'
+        'w-[766px] h-[534px] flex rounded-lg overflow-hidden box-border relative bg-white border-[1.5px]',
+        borderStrong
       )}
     >
-      {/* Matching 50% center fold ticks so Front & Back fold cleanly together */}
+      {/* EXACT 50% CENTER VERTICAL FOLD LINE (matches Front Sheet x = 383px) */}
+      <div
+        className={cn(
+          'absolute left-1/2 top-0 bottom-0 -translate-x-1/2 border-l border-dashed pointer-events-none z-10',
+          isInkSaver ? 'border-slate-500' : 'border-slate-400'
+        )}
+      />
       {config.showCutGuides && (
         <>
-          <div className="absolute left-1/2 top-0 -translate-x-1/2 h-[8px] border-l-[1.5px] border-slate-500/70 pointer-events-none z-10" />
-          <div className="absolute left-1/2 bottom-0 -translate-x-1/2 h-[8px] border-l-[1.5px] border-slate-500/70 pointer-events-none z-10" />
+          <div className="absolute left-1/2 top-0 -translate-x-1/2 h-[8px] border-l-[1.5px] border-slate-700 pointer-events-none z-10" />
+          <div className="absolute left-1/2 bottom-0 -translate-x-1/2 h-[8px] border-l-[1.5px] border-slate-700 pointer-events-none z-10" />
+          <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 bg-white px-0.5 py-1 text-[5.5px] font-bold uppercase tracking-widest text-slate-400 [writing-mode:vertical-rl] rotate-180 select-none pointer-events-none z-10">
+            Fold Here
+          </span>
         </>
       )}
 
-      {/* Compact Prestigious Header */}
+      {/* LEFT HALF (EXACT 50% = 383px): OUTSIDE BACK COVER — OUR PRIDE · BOARD TOPPERS */}
       <div
         className={cn(
-          'rounded-md px-3 py-1.5 flex items-center justify-between gap-2 shrink-0',
+          'w-1/2 h-full box-border px-[11px] py-[10px] flex flex-col min-w-0 min-h-0 overflow-hidden',
           isInkSaver
-            ? 'border-[1.5px] border-slate-900 bg-white text-slate-900'
-            : 'bg-gradient-to-r from-indigo-950 via-blue-900 to-indigo-950 text-white'
+            ? 'bg-white'
+            : 'bg-gradient-to-b from-indigo-50/75 via-white to-amber-50/60'
         )}
       >
-        <div className="flex items-center gap-2 shrink-0 min-w-0 max-w-[180px]">
-          <div
-            className={cn(
-              'w-8 h-8 rounded-full flex items-center justify-center shrink-0 overflow-hidden',
-              isInkSaver ? 'border border-slate-800 bg-white' : 'bg-white border border-amber-300/90'
-            )}
-          >
-            {logoUrl ? (
-              <img
-                src={logoUrl}
-                alt={schoolName}
-                className={cn('w-6 h-6 object-contain', isInkSaver && 'grayscale')}
-                referrerPolicy="no-referrer"
-              />
-            ) : (
-              <GraduationCap className={cn('w-4 h-4', isInkSaver ? 'text-slate-900' : 'text-indigo-900')} />
-            )}
-          </div>
-          <div className="min-w-0">
-            <div className="text-[8.5px] font-bold uppercase tracking-tight truncate leading-tight">
-              {schoolName || 'Bhogamur Jatiya Vidya Niketon'}
-            </div>
-            <div className={cn('text-[7px] truncate leading-tight', isInkSaver ? 'text-slate-600' : 'text-indigo-200')}>
-              Session {config.session}
-            </div>
-          </div>
-        </div>
-
-        <div className="flex-1 text-center min-w-0">
-          <div className="flex items-center justify-center gap-1.5">
-            <Award className={cn('w-3.5 h-3.5 shrink-0', isInkSaver ? 'text-slate-900' : 'text-amber-300')} />
-            <h3 className="text-[13px] font-extrabold uppercase tracking-wider leading-none truncate">
+        {/* Toppers Header */}
+        <div
+          className={cn(
+            'rounded-md px-2 py-1.5 text-center shrink-0',
+            isInkSaver
+              ? 'border-[1.5px] border-slate-900 bg-white text-slate-950'
+              : 'bg-gradient-to-r from-indigo-950 via-blue-900 to-indigo-950 text-white'
+          )}
+        >
+          <div className="flex items-center justify-center gap-1">
+            <Award className={cn('w-3 h-3 shrink-0', isInkSaver ? 'text-slate-950' : 'text-amber-300')} />
+            <h3 className="text-[10.5px] font-black uppercase tracking-wider leading-none truncate">
               Our Pride · Board Toppers
             </h3>
-            <Award className={cn('w-3.5 h-3.5 shrink-0', isInkSaver ? 'text-slate-900' : 'text-amber-300')} />
+            <Award className={cn('w-3 h-3 shrink-0', isInkSaver ? 'text-slate-950' : 'text-amber-300')} />
           </div>
-          <p className={cn('text-[8px] mt-0.5 leading-tight truncate', isInkSaver ? 'text-slate-700' : 'text-indigo-100')}>
+          <p className={cn('text-[6.8px] mt-0.5 leading-tight truncate', isInkSaver ? 'text-slate-700' : 'text-indigo-100')}>
             Celebrating Merit in HSLC &amp; Higher Secondary Examinations
+            {totalShown > 0 ? ` · ${totalShown} Achievers` : ''}
           </p>
         </div>
 
-        <div className="shrink-0 text-right">
-          <div
-            className={cn(
-              'text-[8.5px] font-extrabold uppercase tracking-wide px-2 py-0.5 rounded leading-tight tabular-nums',
-              isInkSaver
-                ? 'border border-slate-900 text-slate-900'
-                : 'bg-amber-400 text-indigo-950'
-            )}
-          >
-            {totalShown > 0 ? `${totalShown} Achievers` : 'Hall of Merit'}
-          </div>
-          {hiddenCount > 0 && (
-            <div className={cn('text-[6.5px] mt-0.5', isInkSaver ? 'text-slate-600' : 'text-amber-200')}>
-              +{hiddenCount} more (use Auto/Dense)
+        {/* Economical HSLC & HS Photo Grids */}
+        <div className="mt-1.5 flex-1 flex flex-col justify-evenly min-h-0 overflow-hidden gap-1.5">
+          {(visibleHslc.length > 0 || visibleHs.length === 0) && (
+            <div className="flex flex-col min-h-0">
+              <div className="flex items-center justify-between mb-1 px-0.5 shrink-0">
+                <div className="flex items-center gap-1">
+                  <Star
+                    className={cn(
+                      'w-2.5 h-2.5 shrink-0',
+                      isInkSaver ? 'text-slate-900' : 'text-indigo-600 fill-indigo-600'
+                    )}
+                  />
+                  <span
+                    className={cn(
+                      'text-[8px] font-extrabold uppercase tracking-wider',
+                      isInkSaver ? 'text-slate-950' : 'text-indigo-950'
+                    )}
+                  >
+                    HSLC Toppers (Class X)
+                  </span>
+                </div>
+                <span className={cn('text-[6.5px] font-semibold uppercase', isInkSaver ? 'text-slate-600' : 'text-indigo-600')}>
+                  SEBA Board
+                </span>
+              </div>
+
+              {visibleHslc.length > 0 ? (
+                <div className={cn('grid', getGridColsClass(layout.cols), layout.gapClass)}>
+                  {visibleHslc.map((t) => (
+                    <div key={t.id} className="contents">
+                      <TopperPortraitTile topper={t} isInkSaver={isInkSaver} accent="hslc" layout={layout} />
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="rounded-md border border-dashed border-slate-300 px-2 py-6 text-center text-[8.5px] text-slate-400">
+                  Add HSLC toppers &amp; photos from Toppers tab
+                </div>
+              )}
+            </div>
+          )}
+
+          {(visibleHs.length > 0 || visibleHslc.length === 0) && (
+            <div className="flex flex-col min-h-0">
+              <div className="flex items-center justify-between mb-1 px-0.5 shrink-0">
+                <div className="flex items-center gap-1">
+                  <Star
+                    className={cn(
+                      'w-2.5 h-2.5 shrink-0',
+                      isInkSaver ? 'text-slate-900' : 'text-amber-500 fill-amber-500'
+                    )}
+                  />
+                  <span
+                    className={cn(
+                      'text-[8px] font-extrabold uppercase tracking-wider',
+                      isInkSaver ? 'text-slate-950' : 'text-amber-950'
+                    )}
+                  >
+                    HS Toppers (Class XII)
+                  </span>
+                </div>
+                <span className={cn('text-[6.5px] font-semibold uppercase', isInkSaver ? 'text-slate-600' : 'text-amber-700')}>
+                  Sci · Arts · Com
+                </span>
+              </div>
+
+              {visibleHs.length > 0 ? (
+                <div className={cn('grid', getGridColsClass(layout.cols), layout.gapClass)}>
+                  {visibleHs.map((t) => (
+                    <div key={t.id} className="contents">
+                      <TopperPortraitTile topper={t} isInkSaver={isInkSaver} accent="hs" layout={layout} />
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="rounded-md border border-dashed border-slate-300 px-2 py-6 text-center text-[8.5px] text-slate-400">
+                  Add HS toppers &amp; photos from Toppers tab
+                </div>
+              )}
             </div>
           )}
         </div>
-      </div>
 
-      {/* Main Economical Topper Grids Area */}
-      <div className="mt-1.5 flex-1 flex flex-col justify-evenly min-h-0 overflow-hidden gap-1.5">
-        {/* HSLC Toppers Section */}
-        {(visibleHslc.length > 0 || visibleHs.length === 0) && (
-          <div className="flex flex-col min-h-0">
-            <div className="flex items-center justify-between mb-1 px-0.5 shrink-0">
-              <div className="flex items-center gap-1">
-                <Star
-                  className={cn(
-                    'w-2.5 h-2.5 shrink-0',
-                    isInkSaver ? 'text-slate-900' : 'text-indigo-600 fill-indigo-600'
-                  )}
-                />
-                <span
-                  className={cn(
-                    'text-[8.5px] font-extrabold uppercase tracking-wider',
-                    isInkSaver ? 'text-slate-900' : 'text-indigo-950'
-                  )}
-                >
-                  HSLC Toppers (Class X)
-                </span>
-                {visibleHslc.length > 0 && (
-                  <span className={cn('text-[7px] font-mono font-bold', isInkSaver ? 'text-slate-600' : 'text-indigo-600')}>
-                    ({visibleHslc.length})
-                  </span>
-                )}
-              </div>
-              <span className={cn('text-[7px] font-semibold uppercase tracking-wide', isInkSaver ? 'text-slate-500' : 'text-indigo-600')}>
-                SEBA / State Board
-              </span>
-            </div>
-
-            {visibleHslc.length > 0 ? (
-              <div className={cn('grid', getGridColsClass(layout.cols), layout.gapClass)}>
-                {visibleHslc.map((t) => (
-                  <div key={t.id} className="contents">
-                    <TopperPortraitTile topper={t} isInkSaver={isInkSaver} accent="hslc" layout={layout} />
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="rounded-md border border-dashed border-slate-300 px-3 py-8 text-center text-[10px] text-slate-400">
-                Add HSLC toppers &amp; photos from the <strong className="text-slate-600">Toppers</strong> tab to display them here
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* HS Toppers Section */}
-        {(visibleHs.length > 0 || visibleHslc.length === 0) && (
-          <div className="flex flex-col min-h-0">
-            <div className="flex items-center justify-between mb-1 px-0.5 shrink-0">
-              <div className="flex items-center gap-1">
-                <Star
-                  className={cn(
-                    'w-2.5 h-2.5 shrink-0',
-                    isInkSaver ? 'text-slate-900' : 'text-amber-500 fill-amber-500'
-                  )}
-                />
-                <span
-                  className={cn(
-                    'text-[8.5px] font-extrabold uppercase tracking-wider',
-                    isInkSaver ? 'text-slate-900' : 'text-amber-950'
-                  )}
-                >
-                  HS Toppers (Class XII)
-                </span>
-                {visibleHs.length > 0 && (
-                  <span className={cn('text-[7px] font-mono font-bold', isInkSaver ? 'text-slate-600' : 'text-amber-700')}>
-                    ({visibleHs.length})
-                  </span>
-                )}
-              </div>
-              <span className={cn('text-[7px] font-semibold uppercase tracking-wide', isInkSaver ? 'text-slate-500' : 'text-amber-700')}>
-                Science · Arts · Commerce
-              </span>
-            </div>
-
-            {visibleHs.length > 0 ? (
-              <div className={cn('grid', getGridColsClass(layout.cols), layout.gapClass)}>
-                {visibleHs.map((t) => (
-                  <div key={t.id} className="contents">
-                    <TopperPortraitTile topper={t} isInkSaver={isInkSaver} accent="hs" layout={layout} />
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="rounded-md border border-dashed border-slate-300 px-3 py-8 text-center text-[10px] text-slate-400">
-                Add HS toppers &amp; photos from the <strong className="text-slate-600">Toppers</strong> tab to display them here
-              </div>
-            )}
-          </div>
-        )}
-      </div>
-
-      {/* Compact Horizontal Footer: Trust Highlights + Admission Open CTA */}
-      <div className="mt-1.5 shrink-0 flex items-stretch gap-2">
-        <div
-          className={cn(
-            'grid grid-cols-3 divide-x rounded-md border py-1 text-center shrink-0 w-[300px]',
-            isInkSaver
-              ? 'border-slate-700 divide-slate-400 bg-slate-50'
-              : 'border-indigo-200 divide-indigo-200 bg-white/95'
-          )}
-        >
-          <div className="px-1.5 flex flex-col justify-center">
-            <div className="text-[7.5px] font-bold text-slate-900 leading-tight">Experienced</div>
-            <div className="text-[6.5px] text-slate-500 leading-tight">Dedicated Faculty</div>
-          </div>
-          <div className="px-1.5 flex flex-col justify-center">
-            <div className="text-[7.5px] font-bold text-slate-900 leading-tight">Disciplined</div>
-            <div className="text-[6.5px] text-slate-500 leading-tight">Moral &amp; Modern</div>
-          </div>
-          <div className="px-1.5 flex flex-col justify-center">
-            <div className="text-[7.5px] font-bold text-slate-900 leading-tight">Result Focused</div>
-            <div className="text-[6.5px] text-slate-500 leading-tight">Personal Care</div>
-          </div>
-        </div>
-
-        {config.showAdmissionCta ? (
+        {/* Compact Trust Strip & Admission Open Banner */}
+        <div className="mt-1.5 shrink-0 space-y-1">
           <div
             className={cn(
-              'flex-1 rounded-md px-3 py-1 flex items-center justify-between gap-2 min-w-0',
+              'grid grid-cols-3 divide-x rounded border py-0.5 text-center',
               isInkSaver
-                ? 'border-[1.5px] border-slate-900 bg-slate-100 text-slate-900'
-                : 'bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 text-white'
+                ? 'border-slate-700 divide-slate-400 bg-slate-50'
+                : 'border-indigo-200 divide-indigo-200 bg-white/95'
             )}
           >
-            <div className="min-w-0">
-              <div className="text-[10.5px] font-extrabold uppercase tracking-wide leading-tight truncate">
+            <div className="px-1">
+              <div className="text-[7px] font-bold text-slate-900 leading-tight">Experienced</div>
+              <div className="text-[5.8px] text-slate-500 leading-tight">Faculty</div>
+            </div>
+            <div className="px-1">
+              <div className="text-[7px] font-bold text-slate-900 leading-tight">Disciplined</div>
+              <div className="text-[5.8px] text-slate-500 leading-tight">Care &amp; Values</div>
+            </div>
+            <div className="px-1">
+              <div className="text-[7px] font-bold text-slate-900 leading-tight">Result Focused</div>
+              <div className="text-[5.8px] text-slate-500 leading-tight">Top Ranks</div>
+            </div>
+          </div>
+
+          {config.showAdmissionCta && (
+            <div
+              className={cn(
+                'rounded-md px-2 py-1 text-center',
+                isInkSaver
+                  ? 'border-[1.5px] border-slate-900 bg-slate-100 text-slate-950'
+                  : 'bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 text-white'
+              )}
+            >
+              <div className="text-[9px] font-black uppercase tracking-wide leading-tight">
                 {config.admissionTitle || 'Admission Open'}
               </div>
-              <div className={cn('text-[7.5px] font-semibold leading-tight truncate', isInkSaver ? 'text-slate-700' : 'text-amber-50')}>
+              <div className={cn('text-[6.5px] font-semibold leading-tight mt-0.5', isInkSaver ? 'text-slate-700' : 'text-amber-50')}>
                 {config.admissionSubtitle || `Session ${config.session} · Nursery to Class XII`}
               </div>
-            </div>
-            <div className={cn('text-right text-[7.5px] font-semibold leading-tight shrink-0', isInkSaver ? 'text-slate-800' : 'text-white')}>
-              {schoolPhone && (
-                <div className="inline-flex items-center gap-1 font-mono">
-                  <Phone className="w-2.5 h-2.5 shrink-0" />
-                  <span>{schoolPhone}</span>
+              {(schoolPhone || schoolAddress) && (
+                <div className={cn('mt-0.5 flex items-center justify-center gap-2 text-[6.5px] font-semibold flex-wrap', isInkSaver ? 'text-slate-900' : 'text-white')}>
+                  {schoolPhone && (
+                    <span className="inline-flex items-center gap-0.5 font-mono">
+                      <Phone className="w-2 h-2" />
+                      {schoolPhone}
+                    </span>
+                  )}
+                  {schoolAddress && (
+                    <span className="inline-flex items-center gap-0.5 truncate max-w-[160px]">
+                      <MapPin className="w-2 h-2 shrink-0" />
+                      <span className="truncate">{schoolAddress}</span>
+                    </span>
+                  )}
                 </div>
               )}
-              {schoolAddress && (
-                <div className="flex items-center justify-end gap-0.5 max-w-[170px] truncate mt-0.5">
-                  <MapPin className="w-2.5 h-2.5 shrink-0" />
-                  <span className="truncate">{schoolAddress}</span>
-                </div>
-              )}
             </div>
-          </div>
-        ) : (
+          )}
+        </div>
+      </div>
+
+      {/* RIGHT HALF (EXACT 50% = 383px): OUTSIDE FRONT COVER — FEES CARD + STUDENT PHOTO */}
+      <div className="w-1/2 h-full box-border px-[12px] py-[10px] flex flex-col bg-white min-w-0 min-h-0">
+        <div
+          className={cn(
+            'flex-1 rounded-md border-[2px] p-3 flex flex-col items-center justify-between text-center bg-white relative',
+            borderStrong
+          )}
+        >
+          {/* Decorative Inner Corner Hairline Frame */}
           <div
             className={cn(
-              'flex-1 rounded-md px-3 py-1 flex items-center justify-center text-[8px] font-semibold',
-              isInkSaver ? 'border border-slate-400 text-slate-700' : 'border border-indigo-200 bg-white/80 text-indigo-900'
+              'w-full flex flex-col items-center border-b-[2px] pb-2.5',
+              borderStrong
             )}
           >
-            {schoolName || 'Bhogamur Jatiya Vidya Niketon'} · {schoolAddress || 'Goreswar, Assam'}
+            {/* Top Bold Title: FEES CARD */}
+            <div
+              className={cn(
+                'w-full rounded py-1.5 px-2 mb-2.5 border-[1.5px] text-center',
+                isInkSaver
+                  ? 'bg-slate-100 border-slate-900 text-slate-950'
+                  : 'bg-amber-100 border-indigo-950 text-indigo-950'
+              )}
+            >
+              <div className="text-[19px] font-black uppercase tracking-[0.18em] leading-none">
+                Fees Card
+              </div>
+              <div className="text-[8px] font-bold uppercase tracking-widest mt-1 text-slate-800 font-mono">
+                Session {config.session || '2026-27'}
+              </div>
+            </div>
+
+            {/* School Logo & Name */}
+            <div className="flex items-center justify-center gap-2 w-full">
+              <div
+                className={cn(
+                  'w-10 h-10 rounded-full flex items-center justify-center shrink-0 overflow-hidden bg-white border-[1.5px]',
+                  borderStrong
+                )}
+              >
+                {logoUrl ? (
+                  <img
+                    src={logoUrl}
+                    alt={schoolName}
+                    className={cn('w-7 h-7 object-contain', isInkSaver && 'grayscale')}
+                    referrerPolicy="no-referrer"
+                  />
+                ) : (
+                  <GraduationCap className="w-5 h-5 text-slate-950" />
+                )}
+              </div>
+              <div className="text-left min-w-0">
+                <h2 className="text-[12.5px] font-black uppercase tracking-tight text-slate-950 leading-tight line-clamp-2">
+                  {schoolName || 'Bhogamur Jatiya Vidya Niketon'}
+                </h2>
+                <p className="text-[7.5px] font-semibold text-slate-700 leading-tight truncate mt-0.5">
+                  {schoolAddress || 'Goreswar, Assam'}
+                  {schoolPhone ? ` · ${schoolPhone}` : ''}
+                </p>
+              </div>
+            </div>
           </div>
-        )}
+
+          {/* CENTER: PROMINENT STUDENT PHOTO */}
+          <div className="flex flex-col items-center justify-center my-2">
+            <div
+              className={cn(
+                'w-[126px] h-[146px] rounded-[6px] overflow-hidden border-[2px] bg-white flex items-center justify-center shadow-xs',
+                borderStrong
+              )}
+            >
+              {studentPhoto ? (
+                <img
+                  src={studentPhoto}
+                  alt={student?.name || 'Student photo'}
+                  className={cn('w-full h-full object-cover object-top', isInkSaver && 'grayscale')}
+                  referrerPolicy="no-referrer"
+                />
+              ) : (
+                <span className="text-[9px] font-bold uppercase tracking-wider text-slate-400 text-center leading-snug px-3">
+                  Paste Student Photo Here
+                </span>
+              )}
+            </div>
+            <div className="mt-2 text-[12px] font-black uppercase tracking-tight text-slate-950 leading-tight min-h-[15px] max-w-[300px] truncate">
+              {student?.name || '____________________________'}
+            </div>
+          </div>
+
+          {/* STUDENT COVER SUMMARY TABLE */}
+          <div className={cn('w-full rounded-[5px] border overflow-hidden text-left text-[8.5px]', borderMid)}>
+            <div className={cn('grid grid-cols-12 border-b bg-slate-50', borderSoft)}>
+              <div className={cn('col-span-6 px-2 py-1 border-r flex items-baseline gap-1 min-w-0', borderSoft)}>
+                <span className="text-[7px] font-bold uppercase text-slate-600 shrink-0">Class:</span>
+                <span className="font-black text-slate-950 truncate">{classText}</span>
+              </div>
+              <div className="col-span-6 px-2 py-1 flex items-baseline gap-1 min-w-0">
+                <span className="text-[7px] font-bold uppercase text-slate-600 shrink-0">Roll:</span>
+                <span className="font-mono font-black text-slate-950 tabular-nums">{rollText}</span>
+              </div>
+            </div>
+            <div className={cn('grid grid-cols-12 border-b bg-white', borderSoft)}>
+              <div className={cn('col-span-7 px-2 py-1 border-r flex items-baseline gap-1 min-w-0', borderSoft)}>
+                <span className="text-[7px] font-bold uppercase text-slate-600 shrink-0">Adm No.:</span>
+                <span className="font-mono font-black text-slate-950 truncate tabular-nums">{student?.id || ''}</span>
+              </div>
+              <div className="col-span-5 px-2 py-1 flex items-baseline gap-1 min-w-0">
+                <span className="text-[7px] font-bold uppercase text-slate-600 shrink-0">Page:</span>
+                <span className="font-mono font-black text-slate-950 truncate tabular-nums">{item?.pageNo || ''}</span>
+              </div>
+            </div>
+            <div className="px-2 py-1 bg-white flex items-baseline justify-between gap-2 min-w-0">
+              <div className="flex items-baseline gap-1 min-w-0">
+                <span className="text-[7px] font-bold uppercase text-slate-600 shrink-0">Guardian:</span>
+                <span className="font-semibold text-slate-900 truncate">{guardianText}</span>
+              </div>
+              {student?.phone && (
+                <span className="font-mono text-[8px] font-semibold text-slate-900 shrink-0 tabular-nums">
+                  {student.phone}
+                </span>
+              )}
+            </div>
+          </div>
+
+          {/* BOTTOM COVER INSTRUCTION */}
+          <div className="w-full pt-2 mt-1.5 border-t border-dashed border-slate-300 text-[7px] font-semibold text-slate-600 uppercase tracking-wide">
+            Please bring this card during every fee payment
+          </div>
+        </div>
       </div>
     </div>
   );
@@ -1187,10 +1284,8 @@ export function A4FeeCardBackSheet({
   hsToppers,
   config
 }: A4FeeCardBackSheetProps) {
-  const hasTopFront = Boolean(cards[0]);
-  const hasBottomFront = Boolean(cards[1]);
-  const showTopBack = config.duplexFlip === 'short-edge' ? hasBottomFront : hasTopFront;
-  const showBottomBack = config.duplexFlip === 'short-edge' ? hasTopFront : hasBottomFront;
+  const topItem = config.duplexFlip === 'short-edge' ? cards[1] : cards[0];
+  const bottomItem = config.duplexFlip === 'short-edge' ? cards[0] : cards[1];
 
   return (
     <div
@@ -1206,8 +1301,9 @@ export function A4FeeCardBackSheet({
         </>
       )}
 
-      {showTopBack ? (
+      {topItem ? (
         <SingleToppersBackCard
+          item={topItem}
           schoolName={schoolName}
           schoolAddress={schoolAddress}
           schoolPhone={schoolPhone}
@@ -1229,7 +1325,7 @@ export function A4FeeCardBackSheet({
             <Scissors className="w-3 h-3 shrink-0" />
             <div className="flex-1 border-t border-dashed border-slate-400" />
             <span className="text-[7px] font-mono uppercase tracking-wider shrink-0">
-              BACK (Toppers) · Sheet {sheetIndex + 1} · {config.duplexFlip === 'short-edge' ? 'Short-Edge Flip' : 'Long-Edge Flip'}
+              OUTSIDE COVER (Toppers | Fees Card Cover) · Sheet {sheetIndex + 1} · {config.duplexFlip === 'short-edge' ? 'Short-Edge Flip' : 'Long-Edge Flip'}
             </span>
             <div className="flex-1 border-t border-dashed border-slate-400" />
             <Scissors className="w-3 h-3 shrink-0 rotate-180" />
@@ -1239,8 +1335,9 @@ export function A4FeeCardBackSheet({
         )}
       </div>
 
-      {showBottomBack ? (
+      {bottomItem ? (
         <SingleToppersBackCard
+          item={bottomItem}
           schoolName={schoolName}
           schoolAddress={schoolAddress}
           schoolPhone={schoolPhone}
