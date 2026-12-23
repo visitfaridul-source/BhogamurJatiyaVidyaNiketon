@@ -456,9 +456,9 @@ export function SingleAnnualFeeCard({
 
   const fmtRs = (num: number) => Math.round(num).toLocaleString('en-IN');
 
-  const borderStrong = isInkSaver ? 'border-slate-900' : 'border-indigo-950';
-  const borderMid = isInkSaver ? 'border-slate-600' : 'border-slate-500';
-  const borderSoft = isInkSaver ? 'border-slate-400' : 'border-slate-300';
+  const borderStrong = isInkSaver ? 'border-black' : 'border-indigo-950';
+  const borderMid = isInkSaver ? 'border-slate-900' : 'border-slate-800';
+  const borderSoft = isInkSaver ? 'border-slate-800' : 'border-slate-600';
   const headBg = isInkSaver ? 'bg-slate-100 text-slate-950' : 'bg-indigo-50 text-indigo-950';
 
   return (
@@ -538,7 +538,7 @@ export function SingleAnnualFeeCard({
         </div>
 
         {/* 2. ADM NO. & 3. CLASS (Exact Requested Order) */}
-        <div className={cn('rounded-[5px] border overflow-hidden shrink-0', borderMid)}>
+        <div className={cn('rounded-[5px] border-[1.5px] overflow-hidden shrink-0', borderStrong)}>
           <div className={cn('grid grid-cols-12 border-b bg-white', borderSoft)}>
             <div className={cn('col-span-4 px-2 py-1 text-[8px] font-bold uppercase tracking-wide text-slate-700 border-r bg-slate-50', borderSoft)}>
               Adm No.
@@ -564,7 +564,7 @@ export function SingleAnnualFeeCard({
 
         {/* 4. STUDENT'S OTHER DETAILS + PASSPORT PHOTO */}
         <div className="flex items-stretch gap-1.5 shrink-0">
-          <div className={cn('flex-1 min-w-0 rounded-[5px] border overflow-hidden flex flex-col justify-between text-[8.5px]', borderMid)}>
+          <div className={cn('flex-1 min-w-0 rounded-[5px] border-[1.5px] overflow-hidden flex flex-col justify-between text-[8.5px]', borderStrong)}>
             <div className={cn('px-2 py-1 border-b bg-white flex items-baseline gap-1 min-w-0', borderSoft)}>
               <span className="text-[7px] font-bold uppercase text-slate-600 shrink-0">Student:</span>
               <span className="font-black text-slate-950 truncate">{student?.name || ''}</span>
@@ -618,35 +618,35 @@ export function SingleAnnualFeeCard({
         <div className={cn('flex-1 rounded-[5px] overflow-hidden border-[1.5px] flex flex-col min-h-0', borderStrong)}>
           <table className="w-full h-full border-collapse table-fixed">
             <thead>
-              <tr className={cn('h-[24px] border-b-[1.5px] text-[8.5px] font-black uppercase tracking-wide', borderStrong, headBg)}>
-                <th className={cn('px-2 text-left border-r', borderMid)}>
+              <tr className={cn('h-[24px] text-[8.5px] font-black uppercase tracking-wide', headBg)}>
+                <th className={cn('px-2 text-left border-b-[1.5px] border-r', borderStrong)}>
                   Fee Due for {config.session || '2026-27'}
                 </th>
-                <th className="w-[96px] px-2 text-right">Amount (Rs)</th>
+                <th className={cn('w-[96px] px-2 text-right border-b-[1.5px]', borderStrong)}>Amount (Rs)</th>
               </tr>
             </thead>
             <tbody className="text-[9px]">
-              <tr className={cn('border-b bg-white', borderSoft)}>
-                <td className={cn('px-2 font-bold text-slate-900 border-r', borderSoft)}>
+              <tr className="bg-white">
+                <td className={cn('px-2 font-bold text-slate-900 border-b border-r', borderSoft)}>
                   Session Fee
                 </td>
-                <td className="px-2 text-right font-mono font-bold text-slate-950 tabular-nums">
+                <td className={cn('px-2 text-right font-mono font-bold text-slate-950 tabular-nums border-b', borderSoft)}>
                   {sessionFeeNum !== null ? fmtRs(sessionFeeNum) : ''}
                 </td>
               </tr>
-              <tr className={cn('border-b bg-white', borderSoft)}>
-                <td className={cn('px-2 font-bold text-slate-900 border-r', borderSoft)}>
+              <tr className="bg-white">
+                <td className={cn('px-2 font-bold text-slate-900 border-b border-r', borderSoft)}>
                   Tuition Fee
                 </td>
-                <td className="px-2 text-right font-mono font-bold text-slate-950 tabular-nums">
+                <td className={cn('px-2 text-right font-mono font-bold text-slate-950 tabular-nums border-b', borderSoft)}>
                   {tuitionFeeNum !== null ? fmtRs(tuitionFeeNum) : ''}
                 </td>
               </tr>
-              <tr className={cn('border-b bg-white', borderSoft)}>
-                <td className={cn('px-2 font-bold text-slate-900 border-r', borderSoft)}>
+              <tr className="bg-white">
+                <td className={cn('px-2 font-bold text-slate-900 border-b border-r', borderSoft)}>
                   Previous Balance
                 </td>
-                <td className="px-2 text-right font-mono font-bold text-slate-950 tabular-nums">
+                <td className={cn('px-2 text-right font-mono font-bold text-slate-950 tabular-nums border-b', borderSoft)}>
                   {prevBalNum !== null ? fmtRs(prevBalNum) : ''}
                 </td>
               </tr>
@@ -708,17 +708,17 @@ export function SingleAnnualFeeCard({
         <div className={cn('flex-1 rounded-[5px] overflow-hidden border-[1.5px] flex flex-col min-h-0', borderStrong)}>
           <table className="w-full h-full border-collapse table-fixed">
             <thead>
-              <tr className={cn('h-[24px] border-b-[1.5px] text-[8.5px] font-black uppercase tracking-tight', borderStrong, headBg)}>
-                <th className={cn('w-[70px] px-1 text-center border-r', borderMid)}>
+              <tr className={cn('h-[24px] text-[8.5px] font-black uppercase tracking-tight', headBg)}>
+                <th className={cn('w-[70px] px-1 text-center border-b-[1.5px] border-r', borderStrong)}>
                   Date
                 </th>
-                <th className={cn('w-[76px] px-1 text-center border-r', borderMid)}>
+                <th className={cn('w-[76px] px-1 text-center border-b-[1.5px] border-r', borderStrong)}>
                   Amount (Rs)
                 </th>
-                <th className={cn('w-[78px] px-1 text-center border-r', borderMid)}>
+                <th className={cn('w-[78px] px-1 text-center border-b-[1.5px] border-r', borderStrong)}>
                   Balance (Rs)
                 </th>
-                <th className="px-1 text-center">
+                <th className={cn('px-1 text-center border-b-[1.5px]', borderStrong)}>
                   Collector
                 </th>
               </tr>
@@ -728,21 +728,19 @@ export function SingleAnnualFeeCard({
                 <tr
                   key={`paid-row-${idx}`}
                   className={cn(
-                    'border-b',
-                    borderSoft,
                     idx % 2 === 1 && !isInkSaver ? 'bg-slate-50/55' : 'bg-white'
                   )}
                 >
-                  <td className={cn('px-1 text-center font-mono tabular-nums text-[7.5px] text-slate-900 border-r truncate', borderSoft)}>
+                  <td className={cn('px-1 text-center font-mono tabular-nums text-[7.5px] text-slate-900 border-b border-r truncate', borderSoft)}>
                     {row.date}
                   </td>
-                  <td className={cn('px-1.5 text-right font-mono font-bold tabular-nums text-slate-950 border-r', borderSoft)}>
+                  <td className={cn('px-1.5 text-right font-mono font-bold tabular-nums text-slate-950 border-b border-r', borderSoft)}>
                     {row.amount}
                   </td>
-                  <td className={cn('px-1.5 text-right font-mono font-semibold tabular-nums text-slate-900 border-r', borderSoft)}>
+                  <td className={cn('px-1.5 text-right font-mono font-semibold tabular-nums text-slate-900 border-b border-r', borderSoft)}>
                     {row.balance}
                   </td>
-                  <td className="px-1 text-center text-[7px] font-semibold text-slate-800 truncate">
+                  <td className={cn('px-1 text-center text-[7px] font-semibold text-slate-800 border-b truncate', borderSoft)}>
                     {row.collector}
                   </td>
                 </tr>
@@ -945,9 +943,9 @@ export function SingleToppersBackCard({
   const rollText = student ? formatSerialRoll(student.roll) : '';
   const guardianText = student?.parentName && student.parentName !== '-' ? student.parentName : '';
 
-  const borderStrong = isInkSaver ? 'border-slate-900' : 'border-indigo-950';
-  const borderMid = isInkSaver ? 'border-slate-600' : 'border-slate-400';
-  const borderSoft = isInkSaver ? 'border-slate-400' : 'border-slate-300';
+  const borderStrong = isInkSaver ? 'border-black' : 'border-indigo-950';
+  const borderMid = isInkSaver ? 'border-slate-900' : 'border-slate-800';
+  const borderSoft = isInkSaver ? 'border-slate-800' : 'border-slate-600';
 
   return (
     <div
@@ -1281,7 +1279,7 @@ export function SingleToppersBackCard({
           </div>
 
           {/* STUDENT COVER SUMMARY TABLE */}
-          <div className={cn('w-full rounded-[5px] border overflow-hidden text-left text-[8.5px]', borderMid)}>
+          <div className={cn('w-full rounded-[5px] border-[1.5px] overflow-hidden text-left text-[8.5px]', borderStrong)}>
             <div className={cn('grid grid-cols-12 border-b bg-slate-50', borderSoft)}>
               <div className={cn('col-span-6 px-2 py-1 border-r flex items-baseline gap-1 min-w-0', borderSoft)}>
                 <span className="text-[7px] font-bold uppercase text-slate-600 shrink-0">Class:</span>
