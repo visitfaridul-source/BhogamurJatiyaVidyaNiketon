@@ -1,19 +1,21 @@
 import { useState, useMemo } from 'react';
-import { Search, Wallet, DollarSign, FileText, Printer, X, CheckCircle, Landmark, Banknote, ScanFace, Edit2, Trash2, RotateCcw, AlertCircle } from 'lucide-react';
+import { Search, Wallet, DollarSign, FileText, Printer, X, CheckCircle, Landmark, Banknote, ScanFace, Edit2, Trash2, RotateCcw, AlertCircle, CreditCard } from 'lucide-react';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { useSchool } from '@/context/SchoolContext';
 import { useWebsite } from '@/context/WebsiteContext';
 import { useConfirm } from '@/context/ConfirmationContext';
+import AnnualFeeCardStudio from '@/components/fees/AnnualFeeCardStudio';
 
 const initialMockTransactions: any[] = [];
 
 export default function Fees() {
-  const { settings } = useWebsite();
+  const { settings, updateSettings } = useWebsite();
   const { confirm } = useConfirm();
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'Paid' | 'Pending' | 'Overdue'>('ALL');
   const [isCollectModalOpen, setIsCollectModalOpen] = useState(false);
+  const [isFeeCardStudioOpen, setIsFeeCardStudioOpen] = useState(false);
   const { students, feesTransactions: transactions, saveFeeTransaction, deleteFeeTransaction } = useSchool();
   
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
@@ -381,6 +383,14 @@ export default function Fees() {
 
             {/* Action Buttons */}
             <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                onClick={() => setIsFeeCardStudioOpen(true)}
+                className="h-7 flex items-center gap-1 bg-gradient-to-r from-violet-500 to-fuchsia-500 hover:from-violet-400 hover:to-fuchsia-400 text-white px-2.5 rounded-lg text-[11px] font-bold transition-all shadow-sm whitespace-nowrap shrink-0 cursor-pointer"
+                title="Annual Fee Card (2 per A4 with HSLC & HS Toppers)"
+              >
+                <CreditCard className="w-3.5 h-3.5" />
+                <span>Fee Card</span>
+              </button>
               <button
                 onClick={() => setIsChallanModalOpen(true)}
                 className="h-7 flex items-center gap-1 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-white px-2.5 rounded-lg text-[11px] font-bold transition-all shadow-sm whitespace-nowrap shrink-0 cursor-pointer"
@@ -1145,6 +1155,15 @@ export default function Fees() {
            </div>
          </div>
       )}
+
+      <AnnualFeeCardStudio
+        isOpen={isFeeCardStudioOpen}
+        onClose={() => setIsFeeCardStudioOpen(false)}
+        students={students}
+        transactions={transactions}
+        settings={settings}
+        updateSettings={updateSettings}
+      />
 
     </div>
   );
