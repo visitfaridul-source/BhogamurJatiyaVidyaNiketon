@@ -23,8 +23,11 @@ import {
 import type { Student } from '@/context/SchoolContext';
 import type { Topper, WebsiteSettings } from '@/context/WebsiteContext';
 import {
-  A4FeeCardSheet,
+  A4FeeCardFrontSheet,
+  A4FeeCardBackSheet,
+  FeeCardBackDensity,
   FeeCardConfig,
+  FeeCardDuplexFlip,
   FeeCardMonthEntry,
   FeeCardSheetItem,
   MONTHS_APR_MAR,
@@ -32,6 +35,8 @@ import {
   isHslcTopper
 } from './AnnualFeeCard';
 import { cn, formatSerialRoll } from '@/lib/utils';
+
+type PrintSideMode = 'both' | 'front' | 'back';
 
 const UNIQUE_CLASSES = [
   'Nursery',
@@ -116,6 +121,7 @@ export default function AnnualFeeCardStudio({
   const [selectedStudentIds, setSelectedStudentIds] = useState<string[]>([]);
   const [blankCardCount, setBlankCardCount] = useState<number>(2);
   const [zoom, setZoom] = useState<number>(0.76);
+  const [printSide, setPrintSide] = useState<PrintSideMode>('both');
   const [isExportingPdf, setIsExportingPdf] = useState(false);
 
   const [config, setConfig] = useState<FeeCardConfig>({
@@ -129,7 +135,10 @@ export default function AnnualFeeCardStudio({
     admissionTitle: 'Admission Open',
     admissionSubtitle: 'Session 2026-27 · Nursery to Class XII',
     guardianNote: 'Please pay monthly fees by the 10th of each month and bring this card during every payment.',
-    officeTiming: 'Office: 9:00 AM – 2:00 PM'
+    officeTiming: 'Office: 9:00 AM – 2:00 PM',
+    duplexFlip: 'long-edge',
+    backDensity: 'auto',
+    showCutGuides: true
   });
 
   // Topper manager state (reads directly from Firestore settings.toppersList)
@@ -311,12 +320,40 @@ export default function AnnualFeeCardStudio({
     return pages;
   }, [cardItems]);
 
+  // Build printable page sequence respecting Front / Back / Duplex interleaved order
+  const printablePages = useMemo(() => {
+    const pages: Array<{ key: string; side: 'front' | 'back'; sheetIndex: number; cards: FeeCardSheetItem[] }> = [];
+    if (printSide === 'back' && a4Sheets.length === 0) {
+      // Allow printing a full economical 2-up Toppers Back Sheet even without selecting students
+      pages.push({
+        key: 'back-standalone-0',
+        side: 'back',
+        sheetIndex: 0,
+        cards: [
+          { id: 'back-dummy-0', isBlank: true, monthEntries: [] },
+          { id: 'back-dummy-1', isBlank: true, monthEntries: [] }
+        ]
+      });
+      return pages;
+    }
+
+    a4Sheets.forEach((cardsOnPage, sheetIndex) => {
+      if (printSide === 'both' || printSide === 'front') {
+        pages.push({ key: `front-${sheetIndex}`, side: 'front', sheetIndex, cards: cardsOnPage });
+      }
+      if (printSide === 'both' || printSide === 'back') {
+        pages.push({ key: `back-${sheetIndex}`, side: 'back', sheetIndex, cards: cardsOnPage });
+      }
+    });
+    return pages;
+  }, [a4Sheets, printSide]);
+
   const handlePrint = () => {
     window.print();
   };
 
   const handleDownloadPdf = async () => {
-    if (!printAreaRef.current || a4Sheets.length === 0) return;
+    if (!printAreaRef.current || printablePages.length === 0) return;
     try {
       setIsExportingPdf(true);
       const sheetNodes = Array.from(
@@ -350,7 +387,8 @@ export default function AnnualFeeCardStudio({
 
       const safeSession = (config.session || '2026-27').replace(/[^a-zA-Z0-9_-]+/g, '_');
       const scope = selectedClass === 'ALL' ? 'Fee_Cards' : `Fee_Cards_${selectedClass.replace(/\s+/g, '_')}`;
-      pdf.save(`${scope}_${safeSession}.pdf`);
+      const sideLabel = printSide === 'both' ? 'Duplex' : printSide === 'front' ? 'Front' : 'Back_Toppers';
+      pdf.save(`${scope}_${sideLabel}_${safeSession}.pdf`);
     } catch (err) {
       console.error('Failed to export Fee Cards PDF:', err);
     } finally {
@@ -478,18 +516,41 @@ export default function AnnualFeeCardStudio({
             <div className="fee-card-print-hide h-14 px-4 bg-gradient-to-r from-indigo-950 via-indigo-900 to-blue-900 text-white flex items-center justify-between gap-3 shrink-0 shadow-sm">
               <div className="min-w-0">
                 <h2 className="text-sm sm:text-base font-semibold leading-tight truncate">
-                  Annual Fee Card Studio (2 Cards per A4)
+                  Annual Fee Card Studio (Front &amp; Back · 2 Cards per A4)
                 </h2>
                 <p className="text-[11px] text-indigo-200 flex items-center gap-1.5 mt-0.5 tabular-nums">
                   <span>{cardItems.length} cards</span>
                   <span aria-hidden="true">·</span>
-                  <span>{a4Sheets.length} A4 {a4Sheets.length === 1 ? 'sheet' : 'sheets'}</span>
+                  <span>{printablePages.length} A4 {printablePages.length === 1 ? 'page' : 'pages'}</span>
                   <span aria-hidden="true">·</span>
                   <span>{hslcToppers.length} HSLC / {hsToppers.length} HS Toppers</span>
                 </p>
               </div>
 
               <div className="flex items-center gap-2 shrink-0">
+                {/* Duplex Print Side Selector */}
+                <div className="hidden sm:flex items-center bg-white/10 border border-white/15 rounded-lg p-0.5 h-8 gap-0.5">
+                  {([
+                    { id: 'both', label: 'Front + Back' },
+                    { id: 'front', label: 'Front Only' },
+                    { id: 'back', label: 'Back Only' }
+                  ] as const).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setPrintSide(opt.id)}
+                      className={cn(
+                        'h-7 px-2 rounded-md text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap',
+                        printSide === opt.id
+                          ? 'bg-amber-400 text-indigo-950 shadow-xs'
+                          : 'text-indigo-100 hover:bg-white/10'
+                      )}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+
                 {/* Zoom Controls */}
                 <div className="hidden md:flex items-center gap-1 bg-white/10 border border-white/15 rounded-lg px-1.5 h-8">
                   <button
@@ -516,7 +577,7 @@ export default function AnnualFeeCardStudio({
                 <button
                   type="button"
                   onClick={handleDownloadPdf}
-                  disabled={isExportingPdf || a4Sheets.length === 0}
+                  disabled={isExportingPdf || printablePages.length === 0}
                   className="h-8 px-3 rounded-lg bg-sky-500 hover:bg-sky-400 disabled:opacity-50 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                 >
                   {isExportingPdf ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
@@ -526,7 +587,7 @@ export default function AnnualFeeCardStudio({
                 <button
                   type="button"
                   onClick={handlePrint}
-                  disabled={a4Sheets.length === 0}
+                  disabled={printablePages.length === 0}
                   className="h-8 px-3 rounded-lg bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                 >
                   <Printer className="w-3.5 h-3.5" />
@@ -750,6 +811,75 @@ export default function AnnualFeeCardStudio({
                       </div>
                     </div>
 
+                    {/* Duplex Print Alignment & Back Photo Grid Controls */}
+                    <div className="p-2.5 rounded-lg bg-indigo-50/70 border border-indigo-200 space-y-2.5">
+                      <div>
+                        <span className="block text-xs font-semibold text-indigo-950 mb-1">Print Side (Duplex)</span>
+                        <div className="grid grid-cols-3 gap-1">
+                          {([
+                            { id: 'both', label: 'Both' },
+                            { id: 'front', label: 'Front' },
+                            { id: 'back', label: 'Back' }
+                          ] as const).map((opt) => (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => setPrintSide(opt.id)}
+                              className={cn(
+                                'h-7 rounded-md border text-[11px] font-semibold cursor-pointer transition-colors',
+                                printSide === opt.id
+                                  ? 'bg-indigo-600 border-indigo-600 text-white'
+                                  : 'bg-white border-indigo-200 text-indigo-900 hover:bg-indigo-100'
+                              )}
+                            >
+                              {opt.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      <label className="block">
+                        <span className="text-[11px] font-semibold text-indigo-950">Duplex Flip Alignment</span>
+                        <select
+                          value={config.duplexFlip}
+                          onChange={(e) => setConfig((c) => ({ ...c, duplexFlip: e.target.value as FeeCardDuplexFlip }))}
+                          className="mt-1 w-full h-8 px-2 rounded-lg border border-indigo-200 text-xs bg-white cursor-pointer"
+                        >
+                          <option value="long-edge">Long-Edge Flip (Book · Default)</option>
+                          <option value="short-edge">Short-Edge Flip (Calendar)</option>
+                        </select>
+                        <span className="block text-[10px] text-indigo-800/80 mt-0.5 leading-snug">
+                          Front &amp; Back share exact equal margins and a 50% center cut line for accurate duplex alignment.
+                        </span>
+                      </label>
+
+                      <label className="block">
+                        <span className="text-[11px] font-semibold text-indigo-950">Back Topper Photo Density</span>
+                        <select
+                          value={config.backDensity}
+                          onChange={(e) => setConfig((c) => ({ ...c, backDensity: e.target.value as FeeCardBackDensity }))}
+                          className="mt-1 w-full h-8 px-2 rounded-lg border border-indigo-200 text-xs bg-white cursor-pointer"
+                        >
+                          <option value="auto">Auto (Best Fit · Economical)</option>
+                          <option value="dense">Ultra-Dense (10 photos / row)</option>
+                          <option value="balanced">Balanced (6 photos / row)</option>
+                          <option value="showcase">Showcase (4 large / row)</option>
+                        </select>
+                      </label>
+
+                      <label className="flex items-center gap-2 cursor-pointer select-none">
+                        <input
+                          type="checkbox"
+                          checked={config.showCutGuides}
+                          onChange={(e) => setConfig((c) => ({ ...c, showCutGuides: e.target.checked }))}
+                          className="rounded border-indigo-300 text-indigo-600 focus:ring-indigo-500"
+                        />
+                        <span className="text-[11px] font-medium text-indigo-950">
+                          Show cut line &amp; alignment ticks
+                        </span>
+                      </label>
+                    </div>
+
                     <div className="grid grid-cols-2 gap-2">
                       <label className="block">
                         <span className="text-xs font-medium text-slate-700">Session</span>
@@ -968,7 +1098,7 @@ export default function AnnualFeeCardStudio({
 
                     <div className="flex-1 overflow-y-auto p-2.5 space-y-2">
                       <div className="text-[11px] font-semibold text-slate-500 px-1">
-                        Showing up to 4 HSLC + 4 HS toppers per card ({topperDrafts.length} saved)
+                        Dedicated Back Page arranges all {topperDrafts.length} toppers economically (HSLC: {hslcToppers.length} · HS: {hsToppers.length})
                       </div>
                       {topperDrafts.map((t) => {
                         const isX = isHslcTopper(t);
@@ -1035,17 +1165,17 @@ export default function AnnualFeeCardStudio({
                 ref={printAreaRef}
                 className="fee-card-print-canvas flex-1 overflow-auto p-6 flex flex-col items-center gap-6 bg-slate-200/70"
               >
-                {a4Sheets.length === 0 ? (
+                {printablePages.length === 0 ? (
                   <div className="my-auto bg-white rounded-xl border border-slate-300 p-8 text-center max-w-sm">
                     <p className="text-sm font-semibold text-slate-800">No Fee Cards selected</p>
                     <p className="text-xs text-slate-500 mt-1">
-                      Select students or add blank cards from the left panel to preview your 2-up A4 sheets.
+                      Select students or add blank cards from the left panel — or switch to <strong>Back Only</strong> to preview the Toppers sheet.
                     </p>
                   </div>
                 ) : (
-                  a4Sheets.map((cardsOnPage, sheetIndex) => (
+                  printablePages.map((page) => (
                     <div
-                      key={`sheet-${sheetIndex}`}
+                      key={page.key}
                       className="fee-card-scale-wrap shrink-0"
                       style={{
                         width: `${794 * zoom}px`,
@@ -1060,18 +1190,30 @@ export default function AnnualFeeCardStudio({
                           height: '1122px'
                         }}
                       >
-                        <A4FeeCardSheet
-                          sheetIndex={sheetIndex}
-                          cards={cardsOnPage}
-                          schoolName={settings.schoolName || 'Bhogamur Jatiya Vidya Niketon'}
-                          schoolAddress={settings.address || 'Goreswar, Assam'}
-                          schoolPhone={settings.phone || ''}
-                          logoUrl={settings.logoUrl}
-                          principalSignatureUrl={settings.principalSignatureUrl}
-                          hslcToppers={hslcToppers}
-                          hsToppers={hsToppers}
-                          config={config}
-                        />
+                        {page.side === 'front' ? (
+                          <A4FeeCardFrontSheet
+                            sheetIndex={page.sheetIndex}
+                            cards={page.cards}
+                            schoolName={settings.schoolName || 'Bhogamur Jatiya Vidya Niketon'}
+                            schoolAddress={settings.address || 'Goreswar, Assam'}
+                            schoolPhone={settings.phone || ''}
+                            logoUrl={settings.logoUrl}
+                            principalSignatureUrl={settings.principalSignatureUrl}
+                            config={config}
+                          />
+                        ) : (
+                          <A4FeeCardBackSheet
+                            sheetIndex={page.sheetIndex}
+                            cards={page.cards}
+                            schoolName={settings.schoolName || 'Bhogamur Jatiya Vidya Niketon'}
+                            schoolAddress={settings.address || 'Goreswar, Assam'}
+                            schoolPhone={settings.phone || ''}
+                            logoUrl={settings.logoUrl}
+                            hslcToppers={hslcToppers}
+                            hsToppers={hsToppers}
+                            config={config}
+                          />
+                        )}
                       </div>
                     </div>
                   ))
