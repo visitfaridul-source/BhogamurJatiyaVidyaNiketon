@@ -153,13 +153,13 @@ function computeBackGridLayout(
   if (density === 'showcase') {
     return {
       cols: 3,
-      photoSize: 50,
+      photoSize: 52,
       cardPadding: 'p-1',
       gapClass: 'gap-1.5',
       nameClass: 'text-[9px]',
       pctClass: 'text-[9px]',
       metaClass: 'text-[7.5px]',
-      showRankLine: true,
+      showRankLine: false,
       hslcLimit: 6,
       hsLimit: 6
     };
@@ -167,85 +167,62 @@ function computeBackGridLayout(
 
   if (density === 'balanced') {
     const rowsNeeded =
-      (hslcCount > 0 ? Math.ceil(Math.min(hslcCount, 12) / 4) : 0) +
-      (hsCount > 0 ? Math.ceil(Math.min(hsCount, 12) / 4) : 0);
+      (hslcCount > 0 ? Math.ceil(Math.min(hslcCount, 15) / 5) : 0) +
+      (hsCount > 0 ? Math.ceil(Math.min(hsCount, 15) / 5) : 0);
     return {
-      cols: 4,
-      photoSize: rowsNeeded <= 3 ? 44 : rowsNeeded === 4 ? 36 : 30,
-      cardPadding: rowsNeeded <= 3 ? 'p-1' : 'px-0.5 py-0.5',
-      gapClass: rowsNeeded <= 3 ? 'gap-1.5' : 'gap-1',
-      nameClass: rowsNeeded <= 3 ? 'text-[8.5px]' : 'text-[7.5px]',
-      pctClass: rowsNeeded <= 3 ? 'text-[8.5px]' : 'text-[8px]',
+      cols: 5,
+      photoSize: rowsNeeded <= 3 ? 52 : rowsNeeded === 4 ? 44 : 36,
+      cardPadding: rowsNeeded <= 3 ? 'px-0.5 py-1' : 'px-0.5 py-0.5',
+      gapClass: 'gap-1',
+      nameClass: rowsNeeded <= 3 ? 'text-[8px]' : 'text-[7.5px]',
+      pctClass: rowsNeeded <= 3 ? 'text-[8px]' : 'text-[7.5px]',
       metaClass: 'text-[7px]',
-      showRankLine: rowsNeeded <= 4,
-      hslcLimit: 12,
-      hsLimit: 12
+      showRankLine: false,
+      hslcLimit: 15,
+      hsLimit: 15
     };
   }
 
   if (density === 'dense') {
     return {
       cols: 6,
-      photoSize: 28,
+      photoSize: 30,
       cardPadding: 'px-0.5 py-0.5',
       gapClass: 'gap-[3px]',
       nameClass: 'text-[7px]',
       pctClass: 'text-[7px]',
       metaClass: 'text-[6px]',
-      showRankLine: total <= 24,
-      hslcLimit: 18,
-      hsLimit: 18
+      showRankLine: false,
+      hslcLimit: 24,
+      hsLimit: 24
     };
   }
 
-  // AUTO (Best Fit) inside the 383px Left Back Cover Half
-  let cols = 4;
-  if (total <= 4) cols = 2;
-  else if (total <= 6) cols = 3;
-  else if (total <= 16) cols = 4;
-  else if (total <= 25) cols = 5;
-  else cols = 6;
-
+  // AUTO (5 photos per row · Economical Best Fit inside 383px Left Half)
+  const cols = 5;
   const hslcRows = hslcCount > 0 ? Math.ceil(hslcCount / cols) : 0;
   const hsRows = hsCount > 0 ? Math.ceil(hsCount / cols) : 0;
   const totalRows = Math.max(1, hslcRows + hsRows);
   const bothSections = hslcCount > 0 && hsCount > 0;
-  const availableHeight = 365 - (bothSections ? 40 : 24);
+  const availableHeight = 378 - (bothSections ? 38 : 22);
   const maxRowHeight = Math.floor(availableHeight / totalRows);
-
-  const showRankLine = maxRowHeight >= 62;
-  const chromeHeight = showRankLine ? 35 : 24;
-  const photoSize = Math.max(24, Math.min(56, maxRowHeight - chromeHeight));
+  const photoSize = Math.max(28, Math.min(58, maxRowHeight - 28));
 
   if (totalRows <= 2) {
     return {
       cols,
       photoSize,
-      cardPadding: 'p-1',
-      gapClass: 'gap-1.5',
-      nameClass: 'text-[9px]',
-      pctClass: 'text-[9px]',
-      metaClass: 'text-[7.5px]',
-      showRankLine,
-      hslcLimit: 24,
-      hsLimit: 24
-    };
-  }
-  if (totalRows === 3) {
-    return {
-      cols,
-      photoSize,
       cardPadding: 'px-0.5 py-1',
       gapClass: 'gap-1',
-      nameClass: 'text-[8px]',
+      nameClass: 'text-[8.5px]',
       pctClass: 'text-[8.5px]',
       metaClass: 'text-[7px]',
-      showRankLine,
-      hslcLimit: 24,
-      hsLimit: 24
+      showRankLine: false,
+      hslcLimit: 25,
+      hsLimit: 25
     };
   }
-  if (totalRows === 4) {
+  if (totalRows <= 4) {
     return {
       cols,
       photoSize,
@@ -254,7 +231,7 @@ function computeBackGridLayout(
       nameClass: 'text-[7.5px]',
       pctClass: 'text-[7.5px]',
       metaClass: 'text-[6.5px]',
-      showRankLine,
+      showRankLine: false,
       hslcLimit: 30,
       hsLimit: 30
     };
@@ -267,9 +244,9 @@ function computeBackGridLayout(
     nameClass: 'text-[7px]',
     pctClass: 'text-[7px]',
     metaClass: 'text-[6px]',
-    showRankLine,
-    hslcLimit: 36,
-    hsLimit: 36
+    showRankLine: false,
+    hslcLimit: 35,
+    hsLimit: 35
   };
 }
 
@@ -306,9 +283,6 @@ interface TopperPortraitTileProps {
 }
 
 function TopperPortraitTile({ topper, isInkSaver, accent, layout }: TopperPortraitTileProps) {
-  const badgeText = getShortStreamBadge(topper.stream);
-  const subLabel = topper.rank || badgeText;
-
   return (
     <div
       className={cn(
@@ -363,32 +337,19 @@ function TopperPortraitTile({ topper, isInkSaver, accent, layout }: TopperPortra
         {topper.name}
       </div>
 
-      <div className="flex items-center justify-center gap-0.5 leading-tight w-full">
-        <span
-          className={cn(
-            'font-black font-mono tabular-nums',
-            layout.pctClass,
-            isInkSaver
-              ? 'text-black'
-              : accent === 'hslc'
-                ? 'text-indigo-900'
-                : 'text-amber-900'
-          )}
-        >
-          {topper.percentage}
-        </span>
-        {topper.year && (
-          <span className={cn('text-slate-900 font-bold font-mono leading-none', layout.metaClass)}>
-            ·{topper.year.slice(-2)}
-          </span>
+      <div
+        className={cn(
+          'font-black font-mono tabular-nums leading-tight w-full text-center',
+          layout.pctClass,
+          isInkSaver
+            ? 'text-black'
+            : accent === 'hslc'
+              ? 'text-indigo-900'
+              : 'text-amber-900'
         )}
+      >
+        {topper.percentage}
       </div>
-
-      {layout.showRankLine && (
-        <div className={cn('font-bold text-slate-900 leading-tight truncate w-full', layout.metaClass)}>
-          {subLabel}
-        </div>
-      )}
     </div>
   );
 }
@@ -487,39 +448,39 @@ export function SingleAnnualFeeCard({
 
       {/* LEFT HALF (EXACT 50% = 383px): School Header -> Session -> Adm No -> Class -> Other Details (+ Photo) -> Fee Due Table */}
       <div className="w-1/2 h-full box-border px-[12px] py-[10px] flex flex-col gap-1.5 min-w-0 min-h-0">
-        {/* High-Contrast Center-Aligned B&W-Friendly School Header */}
+        {/* High-Contrast School Header: Centered Text + Economical Right-Side Logo */}
         <div
           className={cn(
-            'bg-white pb-1.5 pt-1 flex flex-col items-center justify-center text-center gap-0.5 shrink-0 border-t-[3px] border-b-[2px]',
+            'bg-white pb-1.5 pt-1 flex items-center justify-between gap-2 shrink-0 border-t-[3px] border-b-[2px]',
             borderStrong
           )}
         >
-          <div className="flex items-center justify-center gap-2 w-full">
-            <div
-              className={cn(
-                'w-7 h-7 rounded-full flex items-center justify-center shrink-0 overflow-hidden bg-white border-[1.5px]',
-                borderStrong
-              )}
-            >
-              {logoUrl ? (
-                <img
-                  src={logoUrl}
-                  alt={schoolName}
-                  className={cn('w-5 h-5 object-contain', isInkSaver && 'grayscale')}
-                  referrerPolicy="no-referrer"
-                />
-              ) : (
-                <GraduationCap className="w-4 h-4 text-black" />
-              )}
-            </div>
+          <div className="flex-1 min-w-0 text-center">
             <h2 className="text-[13px] font-black tracking-tight uppercase leading-tight truncate text-black text-center">
               {schoolName || 'Bhogamur Jatiya Vidya Niketon'}
             </h2>
+            <p className="text-[8.5px] font-bold leading-tight truncate w-full text-center text-black mt-0.5">
+              {schoolAddress || 'Goreswar, Assam'}
+              {schoolPhone ? ` · ${schoolPhone}` : ''}
+            </p>
           </div>
-          <p className="text-[8.5px] font-bold leading-tight truncate w-full text-center text-black">
-            {schoolAddress || 'Goreswar, Assam'}
-            {schoolPhone ? ` · ${schoolPhone}` : ''}
-          </p>
+          <div
+            className={cn(
+              'w-9 h-9 rounded-full flex items-center justify-center shrink-0 overflow-hidden bg-white border-[1.5px]',
+              borderStrong
+            )}
+          >
+            {logoUrl ? (
+              <img
+                src={logoUrl}
+                alt={schoolName}
+                className={cn('w-7 h-7 object-contain', isInkSaver && 'grayscale')}
+                referrerPolicy="no-referrer"
+              />
+            ) : (
+              <GraduationCap className="w-5 h-5 text-black" />
+            )}
+          </div>
         </div>
 
         {/* 1. SESSION (TOP) */}
@@ -786,115 +747,60 @@ export function SingleAnnualFeeCard({
 }
 
 function computeCoverTopperGrid(count: number): BackGridLayout {
-  if (count <= 1) {
+  const rows = Math.max(1, Math.ceil(count / 5));
+  if (rows <= 1) {
     return {
-      cols: 1,
-      photoSize: 98,
-      cardPadding: 'p-1.5',
-      gapClass: 'gap-2',
-      nameClass: 'text-[11px]',
-      pctClass: 'text-[10.5px]',
-      metaClass: 'text-[8.5px]',
-      showRankLine: true,
-      hslcLimit: 1,
-      hsLimit: 1
-    };
-  }
-  if (count === 2) {
-    return {
-      cols: 2,
-      photoSize: 78,
-      cardPadding: 'p-1.5',
-      gapClass: 'gap-2',
-      nameClass: 'text-[10px]',
-      pctClass: 'text-[9.5px]',
-      metaClass: 'text-[8px]',
-      showRankLine: true,
-      hslcLimit: 2,
-      hsLimit: 2
-    };
-  }
-  if (count === 3) {
-    return {
-      cols: 3,
-      photoSize: 66,
-      cardPadding: 'p-1',
-      gapClass: 'gap-1.5',
-      nameClass: 'text-[9px]',
-      pctClass: 'text-[9px]',
-      metaClass: 'text-[7.5px]',
-      showRankLine: true,
-      hslcLimit: 3,
-      hsLimit: 3
-    };
-  }
-  if (count === 4) {
-    return {
-      cols: 2,
+      cols: 5,
       photoSize: 52,
-      cardPadding: 'px-1.5 py-1',
-      gapClass: 'gap-1.5',
-      nameClass: 'text-[9px]',
-      pctClass: 'text-[9px]',
-      metaClass: 'text-[7.5px]',
-      showRankLine: true,
-      hslcLimit: 4,
-      hsLimit: 4
-    };
-  }
-  if (count <= 6) {
-    return {
-      cols: 3,
-      photoSize: 48,
-      cardPadding: 'px-1 py-1',
-      gapClass: 'gap-1.5',
-      nameClass: 'text-[8.5px]',
-      pctClass: 'text-[8.5px]',
-      metaClass: 'text-[7px]',
-      showRankLine: true,
-      hslcLimit: 6,
-      hsLimit: 6
-    };
-  }
-  if (count <= 8) {
-    return {
-      cols: 4,
-      photoSize: 42,
       cardPadding: 'px-0.5 py-1',
       gapClass: 'gap-1',
       nameClass: 'text-[8px]',
       pctClass: 'text-[8px]',
-      metaClass: 'text-[7px]',
-      showRankLine: true,
-      hslcLimit: 8,
-      hsLimit: 8
+      metaClass: 'text-[6.5px]',
+      showRankLine: false,
+      hslcLimit: 5,
+      hsLimit: 5
     };
   }
-  if (count <= 12) {
+  if (rows === 2) {
     return {
-      cols: 4,
-      photoSize: 32,
-      cardPadding: 'px-0.5 py-0.5',
+      cols: 5,
+      photoSize: 48,
+      cardPadding: 'px-0.5 py-1',
       gapClass: 'gap-1',
       nameClass: 'text-[7.5px]',
       pctClass: 'text-[7.5px]',
       metaClass: 'text-[6.5px]',
       showRankLine: false,
-      hslcLimit: 12,
-      hsLimit: 12
+      hslcLimit: 10,
+      hsLimit: 10
+    };
+  }
+  if (rows === 3) {
+    return {
+      cols: 5,
+      photoSize: 40,
+      cardPadding: 'px-0.5 py-0.5',
+      gapClass: 'gap-1',
+      nameClass: 'text-[7px]',
+      pctClass: 'text-[7px]',
+      metaClass: 'text-[6px]',
+      showRankLine: false,
+      hslcLimit: 15,
+      hsLimit: 15
     };
   }
   return {
-    cols: 6,
-    photoSize: 26,
+    cols: 5,
+    photoSize: 30,
     cardPadding: 'px-0.5 py-0.5',
     gapClass: 'gap-[3px]',
     nameClass: 'text-[6.5px]',
     pctClass: 'text-[6.5px]',
     metaClass: 'text-[5.5px]',
     showRankLine: false,
-    hslcLimit: 18,
-    hsLimit: 18
+    hslcLimit: 20,
+    hsLimit: 20
   };
 }
 
@@ -931,7 +837,7 @@ export function SingleToppersBackCard({
   const visibleHslc = hslcToppers.slice(0, layout.hslcLimit);
   const visibleHs = hsToppers.slice(0, layout.hsLimit);
 
-  const selectedCoverList = (coverToppers || []).slice(0, 18);
+  const selectedCoverList = (coverToppers || []).slice(0, 20);
   const coverLayout = computeCoverTopperGrid(selectedCoverList.length);
 
   const student = item?.student;
@@ -1163,26 +1069,9 @@ export function SingleToppersBackCard({
               </div>
             </div>
 
-            {/* Center-Aligned School Logo, Name, Address & Phone */}
-            <div className="flex flex-col items-center justify-center text-center gap-1 w-full">
-              <div
-                className={cn(
-                  'w-8 h-8 rounded-full flex items-center justify-center shrink-0 overflow-hidden bg-white border-[1.5px]',
-                  borderStrong
-                )}
-              >
-                {logoUrl ? (
-                  <img
-                    src={logoUrl}
-                    alt={schoolName}
-                    className={cn('w-6 h-6 object-contain', isInkSaver && 'grayscale')}
-                    referrerPolicy="no-referrer"
-                  />
-                ) : (
-                  <GraduationCap className="w-4.5 h-4.5 text-black" />
-                )}
-              </div>
-              <div className="w-full min-w-0 text-center">
+            {/* School Header: Centered Text + Economical Right-Side Logo */}
+            <div className="flex items-center justify-between gap-2 w-full">
+              <div className="flex-1 min-w-0 text-center">
                 <h2 className="text-[13.5px] font-black uppercase tracking-tight text-black leading-tight text-center">
                   {schoolName || 'Bhogamur Jatiya Vidya Niketon'}
                 </h2>
@@ -1190,6 +1079,23 @@ export function SingleToppersBackCard({
                   {schoolAddress || 'Goreswar, Assam'}
                   {schoolPhone ? ` · ${schoolPhone}` : ''}
                 </p>
+              </div>
+              <div
+                className={cn(
+                  'w-9 h-9 rounded-full flex items-center justify-center shrink-0 overflow-hidden bg-white border-[1.5px]',
+                  borderStrong
+                )}
+              >
+                {logoUrl ? (
+                  <img
+                    src={logoUrl}
+                    alt={schoolName}
+                    className={cn('w-7 h-7 object-contain', isInkSaver && 'grayscale')}
+                    referrerPolicy="no-referrer"
+                  />
+                ) : (
+                  <GraduationCap className="w-5 h-5 text-black" />
+                )}
               </div>
             </div>
           </div>
@@ -1222,21 +1128,12 @@ export function SingleToppersBackCard({
                 </div>
                 <div
                   className={cn(
-                    'w-full grid items-start justify-items-center',
-                    selectedCoverList.length === 1
-                      ? 'grid-cols-1'
-                      : getGridColsClass(coverLayout.cols),
+                    'w-full grid grid-cols-5 items-start justify-items-center',
                     coverLayout.gapClass
                   )}
                 >
                   {selectedCoverList.map((t) => (
-                    <div
-                      key={t.id}
-                      className={cn(
-                        'w-full min-w-0',
-                        selectedCoverList.length === 1 && 'max-w-[165px]'
-                      )}
-                    >
+                    <div key={t.id} className="w-full min-w-0">
                       <TopperPortraitTile
                         topper={t}
                         isInkSaver={isInkSaver}

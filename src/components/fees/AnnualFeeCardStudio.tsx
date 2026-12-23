@@ -1033,9 +1033,9 @@ export default function AnnualFeeCardStudio({
                           onChange={(e) => setConfig((c) => ({ ...c, backDensity: e.target.value as FeeCardBackDensity }))}
                           className="mt-1 w-full h-8 px-2 rounded-lg border border-indigo-200 text-xs bg-white cursor-pointer"
                         >
-                          <option value="auto">Auto (Best Fit · Economical)</option>
+                          <option value="auto">Auto (5 photos / row · Best Fit)</option>
                           <option value="dense">Ultra-Dense (6 photos / row)</option>
-                          <option value="balanced">Balanced (4 photos / row)</option>
+                          <option value="balanced">Balanced (5 photos / row)</option>
                           <option value="showcase">Showcase (3 large / row)</option>
                         </select>
                       </label>
