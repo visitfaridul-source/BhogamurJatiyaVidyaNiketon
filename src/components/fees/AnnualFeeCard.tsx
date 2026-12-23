@@ -14,6 +14,10 @@ export interface FeeCardConfig {
   monthCycle: FeeMonthCycle;
   defaultTuition: string;
   defaultOtherFee: string;
+  sessionFee: string;
+  previousBalance: string;
+  pageNoPrefix: string;
+  pageNoStart: number;
   theme: FeeCardTheme;
   autoFillPayments: boolean;
   showAdmissionCta: boolean;
@@ -24,6 +28,7 @@ export interface FeeCardConfig {
   duplexFlip: FeeCardDuplexFlip;
   backDensity: FeeCardBackDensity;
   showCutGuides: boolean;
+  showStudentPhoto: boolean;
 }
 
 export interface FeeCardMonthEntry {
@@ -38,11 +43,20 @@ export interface FeeCardMonthEntry {
   isPaid?: boolean;
 }
 
+export interface FeeCardPaidEntry {
+  date: string;
+  amount: string;
+  balance: string;
+  collector: string;
+}
+
 export interface FeeCardSheetItem {
   id: string;
   isBlank: boolean;
+  pageNo: string;
   student?: Student;
   monthEntries: FeeCardMonthEntry[];
+  paidEntries: FeeCardPaidEntry[];
 }
 
 export const MONTHS_APR_MAR = [
@@ -97,6 +111,19 @@ function getInitials(name: string): string {
     .slice(0, 2)
     .map((part) => part[0]?.toUpperCase() || '')
     .join('');
+}
+
+/**
+ * Returns the student's real uploaded photo (skipping generic placeholder dicebear SVGs)
+ * so Fee Cards always print genuine portraits or a neat paste-photo frame.
+ */
+export function getStudentRealPhoto(student?: Student): string | null {
+  if (!student) return null;
+  if (student.photoUrl && student.photoUrl.trim()) return student.photoUrl.trim();
+  if (student.avatar && student.avatar.trim() && !student.avatar.includes('dicebear.com')) {
+    return student.avatar.trim();
+  }
+  return null;
 }
 
 interface BackGridLayout {
@@ -171,13 +198,11 @@ function computeBackGridLayout(
     };
   }
 
-  // AUTO (Best Fit): maximize photo clarity while fitting every topper economically
+  // AUTO (Best Fit): keep column counts strictly EVEN (4, 6, 8, 10) so no topper photo sits on the center fold crease
   let cols = 6;
-  if (total <= 6) cols = Math.max(4, Math.min(6, Math.max(hslcCount, hsCount, 4)));
+  if (total <= 6) cols = total <= 4 ? 4 : 6;
   else if (total <= 12) cols = 6;
-  else if (total <= 16) cols = 8;
   else if (total <= 24) cols = 8;
-  else if (total <= 36) cols = 9;
   else cols = 10;
 
   const hslcRows = hslcCount > 0 ? Math.ceil(hslcCount / cols) : 0;
@@ -375,8 +400,10 @@ interface SingleAnnualFeeCardProps {
 }
 
 /**
- * FULL-WIDTH FRONT CARD (766×534px):
- * Spacious annual fee card with crisp student info and wide writable 12-month payment ledger.
+ * FULL-WIDTH 2-COLUMN FRONT CARD (766×534px):
+ * - Top full-width school header (white high-contrast, sharp in BOTH Color & B&W laser print)
+ * - Left column: Session → Adm No. → Class → Student's Other Details (+ Photo) → Fee Due table (Session Fee, Tuition Fee, Previous Balance, Total)
+ * - Right column: Unique Page No. → Fees Paid table (Date, Amount (Rs), Balance (Rs), Collector) → Signatures
  */
 export function SingleAnnualFeeCard({
   item,
@@ -393,286 +420,357 @@ export function SingleAnnualFeeCard({
   const classText = student
     ? `${student.class || ''}${student.section ? ` - ${student.section}` : ''}`
     : '';
+  const guardianText = student?.parentName && student.parentName !== '-' ? student.parentName : '';
+  const motherText = student?.motherName && student.motherName !== '-' ? student.motherName : '';
+  const studentPhoto = config.showStudentPhoto ? getStudentRealPhoto(student) : null;
 
-  const totalAutoPaid = item.monthEntries.reduce((sum, entry) => {
-    const val = parseFloat(entry.total || '');
-    return Number.isFinite(val) ? sum + val : sum;
+  // Fee Due calculation (shows exact entered values; blank if unset so office can handwrite)
+  const parseAmt = (v?: string) => {
+    const cleaned = (v || '').replace(/[^0-9.]/g, '');
+    if (!cleaned) return null;
+    const n = parseFloat(cleaned);
+    return Number.isFinite(n) ? n : null;
+  };
+
+  const sessionFeeNum = parseAmt(config.sessionFee);
+  const tuitionFeeNum = parseAmt(config.defaultTuition);
+  const prevBalNum = parseAmt(config.previousBalance);
+  const hasAnyDue = sessionFeeNum !== null || tuitionFeeNum !== null || prevBalNum !== null;
+  const totalDue = hasAnyDue ? (sessionFeeNum || 0) + (tuitionFeeNum || 0) + (prevBalNum || 0) : null;
+
+  // Build 14 writable rows for the Fees Paid table
+  const PAID_ROWS = 14;
+  const paidRows: FeeCardPaidEntry[] = Array.from({ length: PAID_ROWS }).map((_, idx) => {
+    const existing = item.paidEntries?.[idx];
+    return existing || { date: '', amount: '', balance: '', collector: '' };
+  });
+
+  const totalAutoPaid = (item.paidEntries || []).reduce((sum, entry) => {
+    const val = parseAmt(entry.amount);
+    return val !== null ? sum + val : sum;
   }, 0);
+
+  const fmtRs = (num: number) => Math.round(num).toLocaleString('en-IN');
+
+  const borderStrong = isInkSaver ? 'border-slate-900' : 'border-indigo-950';
+  const borderMid = isInkSaver ? 'border-slate-600' : 'border-slate-500';
+  const borderSoft = isInkSaver ? 'border-slate-400' : 'border-slate-300';
+  const headBg = isInkSaver ? 'bg-slate-100 text-slate-950' : 'bg-indigo-50 text-indigo-950';
 
   return (
     <div
       className={cn(
-        'w-[766px] h-[534px] flex flex-col p-3 rounded-lg overflow-hidden bg-white box-border relative',
-        isInkSaver ? 'border-[1.5px] border-slate-900' : 'border-[1.5px] border-indigo-900'
+        'w-[766px] h-[534px] flex rounded-lg overflow-hidden bg-white box-border relative border-[1.5px]',
+        borderStrong
       )}
     >
-      {/* School Header Bar */}
+      {/* EXACT 50% CENTER VERTICAL FOLD LINE (x = 383px — zero width asymmetry) */}
       <div
         className={cn(
-          'rounded-md px-3 py-2 flex items-center gap-3 shrink-0',
-          isInkSaver
-            ? 'border border-slate-900 bg-white text-slate-900'
-            : 'bg-gradient-to-r from-indigo-950 via-indigo-900 to-blue-900 text-white'
+          'absolute left-1/2 top-0 bottom-0 -translate-x-1/2 border-l border-dashed pointer-events-none z-10',
+          isInkSaver ? 'border-slate-500' : 'border-slate-400'
         )}
-      >
+      />
+      {config.showCutGuides && (
+        <>
+          <div className="absolute left-1/2 top-0 -translate-x-1/2 h-[8px] border-l-[1.5px] border-slate-700 pointer-events-none z-10" />
+          <div className="absolute left-1/2 bottom-0 -translate-x-1/2 h-[8px] border-l-[1.5px] border-slate-700 pointer-events-none z-10" />
+          <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 bg-white px-0.5 py-1 text-[5.5px] font-bold uppercase tracking-widest text-slate-400 [writing-mode:vertical-rl] rotate-180 select-none pointer-events-none z-10">
+            Fold Here
+          </span>
+        </>
+      )}
+
+      {/* LEFT HALF (EXACT 50% = 383px): School Header -> Session -> Adm No -> Class -> Other Details (+ Photo) -> Fee Due Table */}
+      <div className="w-1/2 h-full box-border px-[12px] py-[10px] flex flex-col gap-1.5 min-w-0 min-h-0">
+        {/* High-Contrast B&W-Friendly School Header (stays cleanly on Left Half — never creased on fold) */}
         <div
           className={cn(
-            'w-10 h-10 rounded-full flex items-center justify-center shrink-0 overflow-hidden',
-            isInkSaver ? 'border border-slate-800 bg-white' : 'bg-white border border-amber-300/90'
+            'bg-white pb-1.5 pt-1 flex items-center gap-2 shrink-0 border-t-[3px] border-b-[2px]',
+            borderStrong
           )}
         >
-          {logoUrl ? (
-            <img
-              src={logoUrl}
-              alt={schoolName}
-              className={cn('w-8 h-8 object-contain', isInkSaver && 'grayscale')}
-              referrerPolicy="no-referrer"
-            />
-          ) : (
-            <GraduationCap className={cn('w-5 h-5', isInkSaver ? 'text-slate-900' : 'text-indigo-900')} />
-          )}
-        </div>
-
-        <div className="flex-1 min-w-0">
-          <h2 className="text-[15px] font-extrabold tracking-tight uppercase leading-tight truncate">
-            {schoolName || 'Bhogamur Jatiya Vidya Niketon'}
-          </h2>
-          <p
-            className={cn(
-              'text-[9px] leading-tight truncate mt-0.5 flex items-center gap-2',
-              isInkSaver ? 'text-slate-700' : 'text-indigo-100'
-            )}
-          >
-            <span>{schoolAddress || 'Goreswar, Assam'}</span>
-            {schoolPhone && (
-              <>
-                <span aria-hidden="true">·</span>
-                <span className="font-mono">{schoolPhone}</span>
-              </>
-            )}
-          </p>
-        </div>
-
-        <div className="text-right shrink-0 flex flex-col items-end gap-0.5">
           <div
             className={cn(
-              'text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded leading-tight',
-              isInkSaver
-                ? 'border border-slate-900 text-slate-900'
-                : 'bg-amber-400 text-indigo-950'
+              'w-9 h-9 rounded-full flex items-center justify-center shrink-0 overflow-hidden bg-white border-[1.5px]',
+              borderStrong
             )}
           >
-            Annual Fee Card · {config.session}
+            {logoUrl ? (
+              <img
+                src={logoUrl}
+                alt={schoolName}
+                className={cn('w-6.5 h-6.5 object-contain', isInkSaver && 'grayscale')}
+                referrerPolicy="no-referrer"
+              />
+            ) : (
+              <GraduationCap className="w-5 h-5 text-slate-950" />
+            )}
           </div>
-          <div
-            className={cn(
-              'text-[7.5px] font-semibold leading-tight',
-              isInkSaver ? 'text-slate-600' : 'text-indigo-200'
-            )}
-          >
-            See back side for Board Toppers
+
+          <div className="flex-1 min-w-0">
+            <h2 className="text-[12.5px] font-black tracking-tight uppercase leading-tight truncate text-slate-950">
+              {schoolName || 'Bhogamur Jatiya Vidya Niketon'}
+            </h2>
+            <p className="text-[7.5px] font-semibold leading-tight truncate mt-0.5 text-slate-700">
+              {schoolAddress || 'Goreswar, Assam'}
+              {schoolPhone ? ` · ${schoolPhone}` : ''}
+            </p>
           </div>
         </div>
-      </div>
 
-      {/* Student Details Wide 2-Row Grid */}
-      <div
-        className={cn(
-          'mt-2 rounded-md overflow-hidden border text-[9.5px] shrink-0',
-          isInkSaver ? 'border-slate-800' : 'border-indigo-200'
-        )}
-      >
+        {/* 1. SESSION (TOP) */}
         <div
           className={cn(
-            'grid grid-cols-12 border-b',
-            isInkSaver ? 'border-slate-600 bg-slate-50' : 'border-indigo-200 bg-indigo-50/70'
+            'rounded-[5px] border-[1.5px] px-2.5 py-1 flex items-center justify-between shrink-0',
+            borderStrong,
+            headBg
           )}
         >
-          <div className={cn('col-span-5 px-2 py-1.5 border-r flex items-baseline gap-1.5 min-w-0', isInkSaver ? 'border-slate-500' : 'border-indigo-200')}>
-            <span className="text-[8px] font-semibold uppercase tracking-wide text-slate-500 shrink-0">Student:</span>
-            <span className="font-bold text-slate-900 truncate">{student?.name || ''}</span>
+          <span className="text-[8.5px] font-black uppercase tracking-wider">Session</span>
+          <span className="text-[12px] font-black font-mono tabular-nums tracking-tight">
+            {config.session || '2026-27'}
+          </span>
+        </div>
+
+        {/* 2. ADM NO. & 3. CLASS (Exact Requested Order) */}
+        <div className={cn('rounded-[5px] border overflow-hidden shrink-0', borderMid)}>
+          <div className={cn('grid grid-cols-12 border-b bg-white', borderSoft)}>
+            <div className={cn('col-span-4 px-2 py-1 text-[8px] font-bold uppercase tracking-wide text-slate-700 border-r bg-slate-50', borderSoft)}>
+              Adm No.
+            </div>
+            <div className="col-span-8 px-2 py-1 text-[10px] font-mono font-black text-slate-950 truncate tabular-nums">
+              {student?.id || ''}
+            </div>
           </div>
-          <div className={cn('col-span-4 px-2 py-1.5 border-r flex items-baseline gap-1.5 min-w-0', isInkSaver ? 'border-slate-500' : 'border-indigo-200')}>
-            <span className="text-[8px] font-semibold uppercase tracking-wide text-slate-500 shrink-0">Guardian:</span>
-            <span className="font-semibold text-slate-800 truncate">{student?.parentName || ''}</span>
-          </div>
-          <div className="col-span-3 px-2 py-1.5 flex items-baseline gap-1.5 min-w-0">
-            <span className="text-[8px] font-semibold uppercase tracking-wide text-slate-500 shrink-0">Adm No:</span>
-            <span className="font-mono font-bold text-slate-900 truncate tabular-nums">{student?.id || ''}</span>
+          <div className="grid grid-cols-12 bg-white">
+            <div className={cn('col-span-4 px-2 py-1 text-[8px] font-bold uppercase tracking-wide text-slate-700 border-r bg-slate-50', borderSoft)}>
+              Class
+            </div>
+            <div className="col-span-8 px-2 py-1 text-[10px] font-black text-slate-950 truncate flex items-center justify-between gap-2">
+              <span className="truncate">{classText}</span>
+              {rollText && (
+                <span className="text-[8.5px] font-mono font-bold text-slate-800 shrink-0 tabular-nums">
+                  Roll: {rollText}
+                </span>
+              )}
+            </div>
           </div>
         </div>
 
-        <div className="grid grid-cols-12 bg-white">
-          <div className={cn('col-span-3 px-2 py-1.5 border-r flex items-baseline gap-1.5 min-w-0', isInkSaver ? 'border-slate-500' : 'border-indigo-200')}>
-            <span className="text-[8px] font-semibold uppercase tracking-wide text-slate-500 shrink-0">Class:</span>
-            <span className="font-bold text-slate-900 truncate">{classText}</span>
+        {/* 4. STUDENT'S OTHER DETAILS + PASSPORT PHOTO */}
+        <div className="flex items-stretch gap-1.5 shrink-0">
+          <div className={cn('flex-1 min-w-0 rounded-[5px] border overflow-hidden flex flex-col justify-between text-[8.5px]', borderMid)}>
+            <div className={cn('px-2 py-1 border-b bg-white flex items-baseline gap-1 min-w-0', borderSoft)}>
+              <span className="text-[7px] font-bold uppercase text-slate-600 shrink-0">Student:</span>
+              <span className="font-black text-slate-950 truncate">{student?.name || ''}</span>
+            </div>
+            <div className={cn('px-2 py-1 border-b bg-white flex items-baseline gap-1 min-w-0', borderSoft)}>
+              <span className="text-[7px] font-bold uppercase text-slate-600 shrink-0">Guardian:</span>
+              <span className="font-semibold text-slate-900 truncate">{guardianText}</span>
+            </div>
+            <div className={cn('px-2 py-1 border-b bg-white flex items-baseline gap-1 min-w-0', borderSoft)}>
+              <span className="text-[7px] font-bold uppercase text-slate-600 shrink-0">Mother:</span>
+              <span className="font-medium text-slate-900 truncate">{motherText}</span>
+            </div>
+            <div className="px-2 py-1 bg-white flex items-center justify-between gap-2 min-w-0">
+              <div className="flex items-baseline gap-1 min-w-0">
+                <span className="text-[7px] font-bold uppercase text-slate-600 shrink-0">Phone:</span>
+                <span className="font-mono font-semibold text-slate-950 truncate tabular-nums">{student?.phone || ''}</span>
+              </div>
+              {!rollText && (
+                <div className="flex items-baseline gap-1 shrink-0">
+                  <span className="text-[7px] font-bold uppercase text-slate-600">Roll:</span>
+                  <span className="inline-block w-6 border-b border-slate-300" />
+                </div>
+              )}
+            </div>
           </div>
-          <div className={cn('col-span-2 px-2 py-1.5 border-r flex items-baseline gap-1.5 min-w-0', isInkSaver ? 'border-slate-500' : 'border-indigo-200')}>
-            <span className="text-[8px] font-semibold uppercase tracking-wide text-slate-500 shrink-0">Roll:</span>
-            <span className="font-mono font-bold text-slate-900 tabular-nums">{rollText}</span>
-          </div>
-          <div className={cn('col-span-3 px-2 py-1.5 border-r flex items-baseline gap-1.5 min-w-0', isInkSaver ? 'border-slate-500' : 'border-indigo-200')}>
-            <span className="text-[8px] font-semibold uppercase tracking-wide text-slate-500 shrink-0">Phone:</span>
-            <span className="font-mono font-semibold text-slate-800 truncate tabular-nums">{student?.phone || ''}</span>
-          </div>
-          <div className={cn('col-span-2 px-2 py-1.5 border-r flex items-baseline gap-1 min-w-0', isInkSaver ? 'border-slate-500' : 'border-indigo-200')}>
-            <span className="text-[8px] font-semibold text-slate-500 shrink-0">Monthly:</span>
-            <span className="font-mono font-bold text-slate-900 tabular-nums">
-              {config.defaultTuition ? `₹${config.defaultTuition}` : ''}
-            </span>
-          </div>
-          <div className="col-span-2 px-2 py-1.5 flex items-baseline gap-1 min-w-0">
-            <span className="text-[8px] font-semibold text-slate-500 shrink-0">Other:</span>
-            <span className="font-mono font-bold text-slate-900 tabular-nums">
-              {config.defaultOtherFee ? `₹${config.defaultOtherFee}` : ''}
-            </span>
-          </div>
-        </div>
-      </div>
 
-      {/* Wide 9-Column 12-Month Payment Ledger Table */}
-      <div
-        className={cn(
-          'mt-2 flex-1 rounded-md overflow-hidden border flex flex-col',
-          isInkSaver ? 'border-slate-900' : 'border-indigo-300'
-        )}
-      >
-        <table className="w-full h-full border-collapse text-[9px] table-fixed">
-          <thead>
-            <tr
+          {config.showStudentPhoto && (
+            <div
               className={cn(
-                'h-[26px] font-bold uppercase tracking-tight text-[8.5px]',
-                isInkSaver
-                  ? 'bg-slate-100 text-slate-900 border-b border-slate-900'
-                  : 'bg-indigo-100/90 text-indigo-950 border-b border-indigo-300'
+                'w-[60px] rounded-[5px] overflow-hidden shrink-0 border-[1.5px] flex items-center justify-center bg-white',
+                borderStrong
               )}
             >
-              <th className={cn('w-[84px] px-2 text-left border-r', isInkSaver ? 'border-slate-500' : 'border-indigo-200')}>
-                Month
-              </th>
-              <th className={cn('w-[70px] px-1 text-center border-r', isInkSaver ? 'border-slate-500' : 'border-indigo-200')}>
-                Tuition (₹)
-              </th>
-              <th className={cn('w-[70px] px-1 text-center border-r', isInkSaver ? 'border-slate-500' : 'border-indigo-200')}>
-                Bus / Other
-              </th>
-              <th className={cn('w-[76px] px-1 text-center border-r', isInkSaver ? 'border-slate-500' : 'border-indigo-200')}>
-                Total Paid
-              </th>
-              <th className={cn('w-[76px] px-1 text-center border-r', isInkSaver ? 'border-slate-500' : 'border-indigo-200')}>
-                Date
-              </th>
-              <th className={cn('w-[86px] px-1 text-center border-r', isInkSaver ? 'border-slate-500' : 'border-indigo-200')}>
-                Receipt No.
-              </th>
-              <th className={cn('w-[60px] px-1 text-center border-r', isInkSaver ? 'border-slate-500' : 'border-indigo-200')}>
-                Mode
-              </th>
-              <th className={cn('w-[100px] px-1 text-center border-r', isInkSaver ? 'border-slate-500' : 'border-indigo-200')}>
-                Cashier Sign
-              </th>
-              <th className="px-1.5 text-center">Remarks</th>
-            </tr>
-          </thead>
-          <tbody>
-            {item.monthEntries.map((row, idx) => (
-              <tr
-                key={row.monthLabel}
-                className={cn(
-                  'border-b',
-                  isInkSaver ? 'border-slate-400' : 'border-slate-200',
-                  idx % 2 === 1 && !isInkSaver ? 'bg-slate-50/70' : 'bg-white'
-                )}
-              >
-                <td
-                  className={cn(
-                    'px-2 font-bold text-slate-900 border-r truncate',
-                    isInkSaver ? 'border-slate-400' : 'border-slate-200'
-                  )}
-                >
-                  {row.monthLabel}
-                </td>
-                <td className={cn('px-1 text-center font-mono tabular-nums text-slate-800 border-r', isInkSaver ? 'border-slate-400' : 'border-slate-200')}>
-                  {row.tuition || ''}
-                </td>
-                <td className={cn('px-1 text-center font-mono tabular-nums text-slate-700 border-r', isInkSaver ? 'border-slate-400' : 'border-slate-200')}>
-                  {row.other || ''}
-                </td>
-                <td
-                  className={cn(
-                    'px-1 text-center font-mono font-bold tabular-nums border-r',
-                    isInkSaver ? 'border-slate-400 text-slate-900' : 'border-slate-200 text-emerald-800'
-                  )}
-                >
-                  {row.total ? `₹${row.total}` : ''}
-                </td>
-                <td className={cn('px-1 text-center font-mono tabular-nums text-[8.5px] text-slate-700 border-r', isInkSaver ? 'border-slate-400' : 'border-slate-200')}>
-                  {row.paidDate || ''}
-                </td>
-                <td className={cn('px-1 text-center font-mono text-[8.5px] text-slate-700 border-r truncate', isInkSaver ? 'border-slate-400' : 'border-slate-200')}>
-                  {row.receiptNo || ''}
-                </td>
-                <td className={cn('px-1 text-center text-[8px] font-semibold text-slate-700 border-r truncate', isInkSaver ? 'border-slate-400' : 'border-slate-200')}>
-                  {row.mode || ''}
-                </td>
-                <td className={cn('px-1 text-center border-r', isInkSaver ? 'border-slate-400' : 'border-slate-200')}>
-                  {row.isPaid ? (
-                    <span
-                      className={cn(
-                        'text-[8px] font-bold uppercase tracking-wide',
-                        isInkSaver ? 'text-slate-900' : 'text-emerald-700'
-                      )}
-                    >
-                      Paid
-                    </span>
-                  ) : null}
-                </td>
-                <td className="px-1.5 text-center text-[8px] text-slate-500" />
+              {studentPhoto ? (
+                <img
+                  src={studentPhoto}
+                  alt={student?.name || 'Student photo'}
+                  className={cn('w-full h-full object-cover object-top', isInkSaver && 'grayscale')}
+                  referrerPolicy="no-referrer"
+                />
+              ) : (
+                <span className="text-[7px] font-bold uppercase tracking-wide text-slate-400 text-center leading-tight px-1">
+                  Paste Photo
+                </span>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* 5. FEE DUE FOR {SESSION} TABLE (Session Fee, Tuition Fee, Previous Balance, Total) */}
+        <div className={cn('flex-1 rounded-[5px] overflow-hidden border-[1.5px] flex flex-col min-h-0', borderStrong)}>
+          <table className="w-full h-full border-collapse table-fixed">
+            <thead>
+              <tr className={cn('h-[24px] border-b-[1.5px] text-[8.5px] font-black uppercase tracking-wide', borderStrong, headBg)}>
+                <th className={cn('px-2 text-left border-r', borderMid)}>
+                  Fee Due for {config.session || '2026-27'}
+                </th>
+                <th className="w-[96px] px-2 text-right">Amount (Rs)</th>
               </tr>
-            ))}
-          </tbody>
-          <tfoot>
-            <tr
-              className={cn(
-                'h-[24px] font-bold border-t',
-                isInkSaver
-                  ? 'bg-slate-100 border-slate-900 text-slate-900'
-                  : 'bg-indigo-50 border-indigo-300 text-indigo-950'
-              )}
-            >
-              <td colSpan={3} className={cn('px-2 text-right text-[8.5px] uppercase tracking-wide border-r', isInkSaver ? 'border-slate-500' : 'border-indigo-200')}>
-                Annual Paid Total
-              </td>
-              <td className={cn('px-1 text-center font-mono tabular-nums text-[9.5px] border-r', isInkSaver ? 'border-slate-500' : 'border-indigo-200')}>
-                {totalAutoPaid > 0 ? `₹${Math.round(totalAutoPaid).toLocaleString('en-IN')}` : ''}
-              </td>
-              <td colSpan={5} className="px-2 text-[8px] font-medium text-slate-600 text-center">
-                Please keep this card safe for the complete academic session · Duplicate card chargeable
-              </td>
-            </tr>
-          </tfoot>
-        </table>
-      </div>
+            </thead>
+            <tbody className="text-[9px]">
+              <tr className={cn('border-b bg-white', borderSoft)}>
+                <td className={cn('px-2 font-bold text-slate-900 border-r', borderSoft)}>
+                  Session Fee
+                </td>
+                <td className="px-2 text-right font-mono font-bold text-slate-950 tabular-nums">
+                  {sessionFeeNum !== null ? fmtRs(sessionFeeNum) : ''}
+                </td>
+              </tr>
+              <tr className={cn('border-b bg-white', borderSoft)}>
+                <td className={cn('px-2 font-bold text-slate-900 border-r', borderSoft)}>
+                  Tuition Fee
+                </td>
+                <td className="px-2 text-right font-mono font-bold text-slate-950 tabular-nums">
+                  {tuitionFeeNum !== null ? fmtRs(tuitionFeeNum) : ''}
+                </td>
+              </tr>
+              <tr className={cn('border-b bg-white', borderSoft)}>
+                <td className={cn('px-2 font-bold text-slate-900 border-r', borderSoft)}>
+                  Previous Balance
+                </td>
+                <td className="px-2 text-right font-mono font-bold text-slate-950 tabular-nums">
+                  {prevBalNum !== null ? fmtRs(prevBalNum) : ''}
+                </td>
+              </tr>
+            </tbody>
+            <tfoot>
+              <tr className={cn('h-[26px] border-t-[1.5px] text-[10px] font-black', borderStrong, headBg)}>
+                <td className={cn('px-2 uppercase tracking-wide border-r', borderMid)}>
+                  Total
+                </td>
+                <td className="px-2 text-right font-mono tabular-nums">
+                  {totalDue !== null ? `₹${fmtRs(totalDue)}` : ''}
+                </td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
 
-      {/* Guardian Note & 3-Column Signature Block */}
-      <div className="mt-2 shrink-0 flex items-end justify-between gap-4">
-        <div className="flex-1 text-[8px] text-slate-600 leading-snug">
+        {/* Guardian Note */}
+        <div className="text-[7px] text-slate-700 leading-snug shrink-0">
           <p className="line-clamp-2">
-            <strong className="text-slate-900">Guardian Note:</strong> {config.guardianNote}
+            <strong className="text-slate-950">Note:</strong> {config.guardianNote}
             {config.officeTiming ? ` (${config.officeTiming})` : ''}
           </p>
         </div>
+      </div>
 
-        <div className="grid grid-cols-3 gap-4 w-[350px] shrink-0 pt-3.5 text-center text-[8px] font-semibold text-slate-700">
-          <div className="border-t border-slate-500 pt-0.5">Guardian Sign</div>
-          <div className="border-t border-slate-500 pt-0.5">Cashier / Office Seal</div>
-          <div className="border-t border-slate-500 pt-0.5 relative">
+      {/* RIGHT HALF (EXACT 50% = 383px): Annual Fee Card Badge + Unique Page No. -> Fees Paid Table -> Signatures */}
+      <div className="w-1/2 h-full box-border px-[12px] py-[10px] flex flex-col gap-1.5 min-w-0 min-h-0">
+        {/* TOP STRIP: FEE CARD TITLE & UNIQUE PAGE NO. */}
+        <div
+          className={cn(
+            'rounded-[5px] border-[1.5px] px-2.5 py-1.5 flex items-center justify-between gap-2 shrink-0',
+            borderStrong,
+            headBg
+          )}
+        >
+          <div className="flex flex-col leading-tight min-w-0">
+            <span className="text-[9.5px] font-black uppercase tracking-wider truncate">
+              Annual Fee Card
+            </span>
+            <span className="text-[6.5px] font-semibold text-slate-600 uppercase tracking-wide truncate">
+              Fees Paid Record · Keep Safe
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <span className="text-[7.5px] font-bold uppercase tracking-wide text-slate-700">Page No.:</span>
+            <span
+              className={cn(
+                'px-2 py-0.5 rounded bg-white border font-mono font-black text-[11px] tabular-nums tracking-tight text-slate-950',
+                borderStrong
+              )}
+            >
+              {item.pageNo}
+            </span>
+          </div>
+        </div>
+
+        {/* FEES PAID TABLE (Date, Amount (Rs), Balance (Rs), Collector) */}
+        <div className={cn('flex-1 rounded-[5px] overflow-hidden border-[1.5px] flex flex-col min-h-0', borderStrong)}>
+          <table className="w-full h-full border-collapse table-fixed">
+            <thead>
+              <tr className={cn('h-[24px] border-b-[1.5px] text-[8.5px] font-black uppercase tracking-tight', borderStrong, headBg)}>
+                <th className={cn('w-[70px] px-1 text-center border-r', borderMid)}>
+                  Date
+                </th>
+                <th className={cn('w-[76px] px-1 text-center border-r', borderMid)}>
+                  Amount (Rs)
+                </th>
+                <th className={cn('w-[78px] px-1 text-center border-r', borderMid)}>
+                  Balance (Rs)
+                </th>
+                <th className="px-1 text-center">
+                  Collector
+                </th>
+              </tr>
+            </thead>
+            <tbody className="text-[8.5px]">
+              {paidRows.map((row, idx) => (
+                <tr
+                  key={`paid-row-${idx}`}
+                  className={cn(
+                    'border-b',
+                    borderSoft,
+                    idx % 2 === 1 && !isInkSaver ? 'bg-slate-50/55' : 'bg-white'
+                  )}
+                >
+                  <td className={cn('px-1 text-center font-mono tabular-nums text-[7.5px] text-slate-900 border-r truncate', borderSoft)}>
+                    {row.date}
+                  </td>
+                  <td className={cn('px-1.5 text-right font-mono font-bold tabular-nums text-slate-950 border-r', borderSoft)}>
+                    {row.amount}
+                  </td>
+                  <td className={cn('px-1.5 text-right font-mono font-semibold tabular-nums text-slate-900 border-r', borderSoft)}>
+                    {row.balance}
+                  </td>
+                  <td className="px-1 text-center text-[7px] font-semibold text-slate-800 truncate">
+                    {row.collector}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr className={cn('h-[22px] border-t-[1.5px] text-[8.5px] font-black', borderStrong, headBg)}>
+                <td className={cn('px-1 text-center uppercase border-r', borderMid)}>
+                  Total
+                </td>
+                <td className={cn('px-1.5 text-right font-mono tabular-nums border-r', borderMid)}>
+                  {totalAutoPaid > 0 ? `₹${fmtRs(totalAutoPaid)}` : ''}
+                </td>
+                <td colSpan={2} className="px-1.5 text-[6.5px] font-semibold text-slate-700 text-center">
+                  Turn over for Board Toppers
+                </td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+
+        {/* 3-COLUMN SIGNATURE BLOCK */}
+        <div className="grid grid-cols-3 gap-3 pt-4 shrink-0 text-center text-[7.5px] font-bold text-slate-800">
+          <div className={cn('border-t pt-0.5', borderMid)}>Guardian Sign</div>
+          <div className={cn('border-t pt-0.5', borderMid)}>Cashier / Seal</div>
+          <div className={cn('border-t pt-0.5 relative', borderMid)}>
             {principalSignatureUrl && (
               <img
                 src={principalSignatureUrl}
                 alt="Principal signature"
                 className={cn(
-                  'h-6 object-contain absolute bottom-3 left-1/2 -translate-x-1/2 mix-blend-multiply',
+                  'h-5 object-contain absolute bottom-3 left-1/2 -translate-x-1/2 mix-blend-multiply',
                   isInkSaver && 'grayscale'
                 )}
                 referrerPolicy="no-referrer"
@@ -726,6 +824,14 @@ export function SingleToppersBackCard({
           : 'bg-gradient-to-b from-indigo-50/80 via-white to-amber-50/65 border-[1.5px] border-indigo-900'
       )}
     >
+      {/* Matching 50% center fold ticks so Front & Back fold cleanly together */}
+      {config.showCutGuides && (
+        <>
+          <div className="absolute left-1/2 top-0 -translate-x-1/2 h-[8px] border-l-[1.5px] border-slate-500/70 pointer-events-none z-10" />
+          <div className="absolute left-1/2 bottom-0 -translate-x-1/2 h-[8px] border-l-[1.5px] border-slate-500/70 pointer-events-none z-10" />
+        </>
+      )}
+
       {/* Compact Prestigious Header */}
       <div
         className={cn(

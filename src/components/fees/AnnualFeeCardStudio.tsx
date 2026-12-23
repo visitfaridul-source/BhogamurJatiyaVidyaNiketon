@@ -29,9 +29,11 @@ import {
   FeeCardConfig,
   FeeCardDuplexFlip,
   FeeCardMonthEntry,
+  FeeCardPaidEntry,
   FeeCardSheetItem,
   MONTHS_APR_MAR,
   MONTHS_JAN_DEC,
+  getStudentRealPhoto,
   isHslcTopper
 } from './AnnualFeeCard';
 import { cn, formatSerialRoll } from '@/lib/utils';
@@ -129,6 +131,10 @@ export default function AnnualFeeCardStudio({
     monthCycle: 'apr-mar',
     defaultTuition: '',
     defaultOtherFee: '',
+    sessionFee: '',
+    previousBalance: '',
+    pageNoPrefix: '',
+    pageNoStart: 1,
     theme: 'color',
     autoFillPayments: true,
     showAdmissionCta: true,
@@ -138,7 +144,8 @@ export default function AnnualFeeCardStudio({
     officeTiming: 'Office: 9:00 AM – 2:00 PM',
     duplexFlip: 'long-edge',
     backDensity: 'auto',
-    showCutGuides: true
+    showCutGuides: true,
+    showStudentPhoto: true
   });
 
   // Topper manager state (reads directly from Firestore settings.toppersList)
@@ -178,6 +185,18 @@ export default function AnnualFeeCardStudio({
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [isOpen, onClose]);
+
+  const classCounts = useMemo(() => {
+    const counts: Record<string, { total: number; photos: number }> = {};
+    students.forEach((s) => {
+      const cls = s.class || '';
+      if (!cls) return;
+      if (!counts[cls]) counts[cls] = { total: 0, photos: 0 };
+      counts[cls].total += 1;
+      if (getStudentRealPhoto(s)) counts[cls].photos += 1;
+    });
+    return counts;
+  }, [students]);
 
   const availableSections = useMemo(() => {
     const set = new Set<string>();
@@ -233,6 +252,18 @@ export default function AnnualFeeCardStudio({
     setSelectedStudentIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   };
 
+  const visibleWithPhotoCount = useMemo(
+    () => filteredStudents.filter((s) => Boolean(getStudentRealPhoto(s))).length,
+    [filteredStudents]
+  );
+
+  // One-click Class-Wise generation: selects all visible students of chosen class/section in roll order
+  const handleGenerateClassWise = () => {
+    if (filteredStudents.length === 0) return;
+    setSelectedStudentIds(filteredStudents.map((s) => s.id));
+    setBlankCardCount(0);
+  };
+
   const hslcToppers = useMemo(
     () => topperDrafts.filter((t) => isHslcTopper(t)),
     [topperDrafts]
@@ -242,21 +273,65 @@ export default function AnnualFeeCardStudio({
     [topperDrafts]
   );
 
-  // Build card items (selected students + blank admission cards)
+  // Build card items (selected students + blank admission cards) with unique Page No. & Fees Paid entries
   const cardItems: FeeCardSheetItem[] = useMemo(() => {
     const months = config.monthCycle === 'apr-mar' ? MONTHS_APR_MAR : MONTHS_JAN_DEC;
+    const parseAmt = (v?: string) => {
+      const cleaned = (v || '').replace(/[^0-9.]/g, '');
+      if (!cleaned) return null;
+      const n = parseFloat(cleaned);
+      return Number.isFinite(n) ? n : null;
+    };
+    const sNum = parseAmt(config.sessionFee);
+    const tNum = parseAmt(config.defaultTuition);
+    const pNum = parseAmt(config.previousBalance);
+    const hasDueTotal = sNum !== null || tNum !== null || pNum !== null;
+    const totalDueAmount = hasDueTotal ? (sNum || 0) + (tNum || 0) + (pNum || 0) : 0;
+
+    const startNum = Math.max(1, Math.floor(Number(config.pageNoStart) || 1));
+    const prefix = (config.pageNoPrefix || '').trim();
+    const formatPageNo = (offset: number) => `${prefix}${String(startNum + offset).padStart(3, '0')}`;
+
     const studentItems: FeeCardSheetItem[] = students
       .filter((s) => selectedSet.has(s.id))
-      .map((student) => {
+      .sort((a, b) => {
+        if (a.class !== b.class) return (a.class || '').localeCompare(b.class || '', undefined, { numeric: true });
+        if (a.section !== b.section) return (a.section || '').localeCompare(b.section || '');
+        const ra = parseInt(formatSerialRoll(a.roll), 10) || 9999;
+        const rb = parseInt(formatSerialRoll(b.roll), 10) || 9999;
+        if (ra !== rb) return ra - rb;
+        return (a.name || '').localeCompare(b.name || '');
+      })
+      .map((student, idx) => {
         const studentPaidTx = config.autoFillPayments
-          ? transactions.filter(
-              (tx) =>
-                tx.status === 'Paid' &&
-                ((tx.studentId && tx.studentId === student.id) ||
-                  (!tx.studentId &&
-                    String(tx.student || '').trim().toLowerCase() === String(student.name || '').trim().toLowerCase()))
-            )
+          ? transactions
+              .filter(
+                (tx) =>
+                  tx.status === 'Paid' &&
+                  ((tx.studentId && tx.studentId === student.id) ||
+                    (!tx.studentId &&
+                      String(tx.student || '').trim().toLowerCase() === String(student.name || '').trim().toLowerCase()))
+              )
+              .sort((a, b) => {
+                const ta = new Date(a.date).getTime() || 0;
+                const tb = new Date(b.date).getTime() || 0;
+                return ta - tb;
+              })
           : [];
+
+        let runningBalance = totalDueAmount;
+        const paidEntries: FeeCardPaidEntry[] = studentPaidTx.slice(0, 14).map((tx) => {
+          const amt = Number(tx.amount) || 0;
+          if (hasDueTotal) runningBalance -= amt;
+          const modeLabel = String(tx.mode || '').trim();
+          const rcptSuffix = String(tx.id || '').slice(-4);
+          return {
+            date: formatShortDate(tx.date),
+            amount: amt > 0 ? Math.round(amt).toLocaleString('en-IN') : '',
+            balance: hasDueTotal ? Math.round(Math.max(0, runningBalance)).toLocaleString('en-IN') : '',
+            collector: modeLabel ? `${modeLabel}${rcptSuffix ? ` · ${rcptSuffix}` : ''}` : rcptSuffix ? `Rcpt ${rcptSuffix}` : 'Paid'
+          };
+        });
 
         const monthEntries: FeeCardMonthEntry[] = months.map((m) => {
           const matched = studentPaidTx.find((tx) => {
@@ -293,22 +368,38 @@ export default function AnnualFeeCardStudio({
         return {
           id: `st-${student.id}`,
           isBlank: false,
+          pageNo: formatPageNo(idx),
           student,
-          monthEntries
+          monthEntries,
+          paidEntries
         };
       });
 
     const blanks: FeeCardSheetItem[] = Array.from({ length: Math.max(0, Math.min(40, blankCardCount)) }).map((_, i) => ({
       id: `blank-${i}`,
       isBlank: true,
+      pageNo: formatPageNo(studentItems.length + i),
       monthEntries: months.map((m) => ({
         monthLabel: m.full,
         shortLabel: m.short
-      }))
+      })),
+      paidEntries: []
     }));
 
     return [...studentItems, ...blanks];
-  }, [students, selectedSet, transactions, config.monthCycle, config.autoFillPayments, blankCardCount]);
+  }, [
+    students,
+    selectedSet,
+    transactions,
+    config.monthCycle,
+    config.autoFillPayments,
+    config.sessionFee,
+    config.defaultTuition,
+    config.previousBalance,
+    config.pageNoPrefix,
+    config.pageNoStart,
+    blankCardCount
+  ]);
 
   // Paginate strictly 2 cards per A4 Portrait sheet
   const a4Sheets: FeeCardSheetItem[][] = useMemo(() => {
@@ -330,8 +421,8 @@ export default function AnnualFeeCardStudio({
         side: 'back',
         sheetIndex: 0,
         cards: [
-          { id: 'back-dummy-0', isBlank: true, monthEntries: [] },
-          { id: 'back-dummy-1', isBlank: true, monthEntries: [] }
+          { id: 'back-dummy-0', isBlank: true, pageNo: '001', monthEntries: [], paidEntries: [] },
+          { id: 'back-dummy-1', isBlank: true, pageNo: '002', monthEntries: [], paidEntries: [] }
         ]
       });
       return pages;
@@ -650,12 +741,15 @@ export default function AnnualFeeCardStudio({
                           }}
                           className="h-8 px-2 rounded-lg border border-slate-200 text-xs font-medium text-slate-800 bg-white focus:outline-none focus:border-indigo-500 cursor-pointer"
                         >
-                          <option value="ALL">All Classes</option>
-                          {UNIQUE_CLASSES.map((c) => (
-                            <option key={c} value={c}>
-                              {c}
-                            </option>
-                          ))}
+                          <option value="ALL">All Classes ({students.length})</option>
+                          {UNIQUE_CLASSES.map((c) => {
+                            const cnt = classCounts[c]?.total || 0;
+                            return (
+                              <option key={c} value={c}>
+                                {c}{cnt > 0 ? ` (${cnt})` : ''}
+                              </option>
+                            );
+                          })}
                         </select>
                         <select
                           value={selectedSection}
@@ -669,6 +763,26 @@ export default function AnnualFeeCardStudio({
                             </option>
                           ))}
                         </select>
+                      </div>
+
+                      {/* One-Click Class-Wise Fee Card Generation */}
+                      <button
+                        type="button"
+                        onClick={handleGenerateClassWise}
+                        disabled={filteredStudents.length === 0}
+                        className="w-full h-8 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-45 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                      >
+                        <Users className="w-3.5 h-3.5" />
+                        <span>
+                          {selectedClass === 'ALL'
+                            ? `Generate All (${filteredStudents.length})`
+                            : `Generate ${selectedClass}${selectedSection !== 'ALL' ? `-${selectedSection}` : ''} (${filteredStudents.length})`}
+                        </span>
+                      </button>
+
+                      <div className="flex items-center justify-between text-[11px] text-slate-500 px-0.5 tabular-nums">
+                        <span>{visibleWithPhotoCount} of {filteredStudents.length} with photo</span>
+                        <span>Sorted by roll no.</span>
                       </div>
 
                       <div className="relative">
@@ -706,11 +820,12 @@ export default function AnnualFeeCardStudio({
                     <div className="flex-1 overflow-y-auto divide-y divide-slate-100">
                       {filteredStudents.map((st) => {
                         const checked = selectedSet.has(st.id);
+                        const realPhoto = getStudentRealPhoto(st);
                         return (
                           <label
                             key={st.id}
                             className={cn(
-                              'px-3 py-2 flex items-center gap-2.5 cursor-pointer transition-colors',
+                              'px-3 py-1.5 flex items-center gap-2 cursor-pointer transition-colors',
                               checked ? 'bg-indigo-50/70' : 'hover:bg-slate-50'
                             )}
                           >
@@ -718,11 +833,20 @@ export default function AnnualFeeCardStudio({
                               type="checkbox"
                               checked={checked}
                               onChange={() => toggleStudent(st.id)}
-                              className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                              className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 shrink-0"
                             />
+                            <div className="w-7 h-8 rounded-[4px] overflow-hidden border border-slate-300 bg-slate-100 flex items-center justify-center shrink-0">
+                              {realPhoto ? (
+                                <img src={realPhoto} alt={st.name} className="w-full h-full object-cover object-top" />
+                              ) : (
+                                <span className="text-[8px] font-bold text-slate-400">
+                                  {(st.name || 'S').slice(0, 2).toUpperCase()}
+                                </span>
+                              )}
+                            </div>
                             <div className="min-w-0 flex-1">
                               <div className="text-xs font-semibold text-slate-900 truncate">{st.name}</div>
-                              <div className="text-[11px] text-slate-500 flex items-center gap-1.5 tabular-nums">
+                              <div className="text-[11px] text-slate-500 flex items-center gap-1 tabular-nums">
                                 <span>{st.class}{st.section ? `-${st.section}` : ''}</span>
                                 {formatSerialRoll(st.roll) && (
                                   <>
@@ -731,7 +855,7 @@ export default function AnnualFeeCardStudio({
                                   </>
                                 )}
                                 <span aria-hidden="true">·</span>
-                                <span className="font-mono">{st.id}</span>
+                                <span className="font-mono truncate">{st.id}</span>
                               </div>
                             </div>
                           </label>
@@ -878,6 +1002,18 @@ export default function AnnualFeeCardStudio({
                           Show cut line &amp; alignment ticks
                         </span>
                       </label>
+
+                      <label className="flex items-center gap-2 cursor-pointer select-none">
+                        <input
+                          type="checkbox"
+                          checked={config.showStudentPhoto}
+                          onChange={(e) => setConfig((c) => ({ ...c, showStudentPhoto: e.target.checked }))}
+                          className="rounded border-indigo-300 text-indigo-600 focus:ring-indigo-500"
+                        />
+                        <span className="text-[11px] font-medium text-indigo-950">
+                          Show student photo on front card
+                        </span>
+                      </label>
                     </div>
 
                     <div className="grid grid-cols-2 gap-2">
@@ -903,27 +1039,65 @@ export default function AnnualFeeCardStudio({
                       </label>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-2">
-                      <label className="block">
-                        <span className="text-xs font-medium text-slate-700">Monthly Fee (₹)</span>
-                        <input
-                          type="text"
-                          placeholder="Leave blank"
-                          value={config.defaultTuition}
-                          onChange={(e) => setConfig((c) => ({ ...c, defaultTuition: e.target.value }))}
-                          className="mt-1 w-full h-8 px-2.5 rounded-lg border border-slate-200 text-xs font-mono"
-                        />
-                      </label>
-                      <label className="block">
-                        <span className="text-xs font-medium text-slate-700">Bus / Other (₹)</span>
-                        <input
-                          type="text"
-                          placeholder="Leave blank"
-                          value={config.defaultOtherFee}
-                          onChange={(e) => setConfig((c) => ({ ...c, defaultOtherFee: e.target.value }))}
-                          className="mt-1 w-full h-8 px-2.5 rounded-lg border border-slate-200 text-xs font-mono"
-                        />
-                      </label>
+                    {/* Fee Due Table Defaults (Left Column) */}
+                    <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200 space-y-2">
+                      <span className="block text-xs font-semibold text-slate-800">
+                        Fee Due for {config.session || '2026-27'} (optional)
+                      </span>
+                      <div className="grid grid-cols-3 gap-1.5">
+                        <label className="block">
+                          <span className="text-[10px] font-medium text-slate-600">Session Fee</span>
+                          <input
+                            type="text"
+                            placeholder="Blank"
+                            value={config.sessionFee}
+                            onChange={(e) => setConfig((c) => ({ ...c, sessionFee: e.target.value }))}
+                            className="mt-0.5 w-full h-7 px-2 rounded-md border border-slate-200 bg-white text-xs font-mono"
+                          />
+                        </label>
+                        <label className="block">
+                          <span className="text-[10px] font-medium text-slate-600">Tuition Fee</span>
+                          <input
+                            type="text"
+                            placeholder="Blank"
+                            value={config.defaultTuition}
+                            onChange={(e) => setConfig((c) => ({ ...c, defaultTuition: e.target.value }))}
+                            className="mt-0.5 w-full h-7 px-2 rounded-md border border-slate-200 bg-white text-xs font-mono"
+                          />
+                        </label>
+                        <label className="block">
+                          <span className="text-[10px] font-medium text-slate-600">Prev Balance</span>
+                          <input
+                            type="text"
+                            placeholder="Blank"
+                            value={config.previousBalance}
+                            onChange={(e) => setConfig((c) => ({ ...c, previousBalance: e.target.value }))}
+                            className="mt-0.5 w-full h-7 px-2 rounded-md border border-slate-200 bg-white text-xs font-mono"
+                          />
+                        </label>
+                      </div>
+                      <div className="grid grid-cols-2 gap-1.5 pt-1 border-t border-slate-200">
+                        <label className="block">
+                          <span className="text-[10px] font-medium text-slate-600">Page No. Prefix</span>
+                          <input
+                            type="text"
+                            placeholder="e.g. FC-"
+                            value={config.pageNoPrefix}
+                            onChange={(e) => setConfig((c) => ({ ...c, pageNoPrefix: e.target.value }))}
+                            className="mt-0.5 w-full h-7 px-2 rounded-md border border-slate-200 bg-white text-xs font-mono"
+                          />
+                        </label>
+                        <label className="block">
+                          <span className="text-[10px] font-medium text-slate-600">Start Page No.</span>
+                          <input
+                            type="number"
+                            min={1}
+                            value={config.pageNoStart}
+                            onChange={(e) => setConfig((c) => ({ ...c, pageNoStart: Math.max(1, Number(e.target.value) || 1) }))}
+                            className="mt-0.5 w-full h-7 px-2 rounded-md border border-slate-200 bg-white text-xs font-mono"
+                          />
+                        </label>
+                      </div>
                     </div>
 
                     <label className="flex items-start gap-2 cursor-pointer select-none pt-1">
