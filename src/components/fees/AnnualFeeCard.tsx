@@ -1012,25 +1012,20 @@ export function SingleToppersBackCard({
           {config.showAdmissionCta && (
             <div
               className={cn(
-                'rounded-md px-2 py-1 text-center',
+                'rounded-md px-2.5 py-1.5 flex items-center justify-between gap-2',
                 isInkSaver
                   ? 'border-[1.5px] border-black bg-slate-100 text-black'
                   : 'bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 text-white'
               )}
             >
-              <div className="text-[10.5px] font-black uppercase tracking-wide leading-tight">
+              <div className="text-[10px] font-black uppercase tracking-wide leading-none shrink-0">
                 {config.admissionTitle || 'Admission Open'}
               </div>
-              <div className={cn('mt-0.5 flex items-center justify-center gap-2.5 text-[9.5px] font-black font-mono tabular-nums', isInkSaver ? 'text-black' : 'text-white')}>
-                <span className="inline-flex items-center gap-1">
-                  <Phone className="w-2.5 h-2.5 shrink-0" />
-                  8638803208
-                </span>
+              <div className={cn('flex items-center gap-1.5 text-[9.5px] font-black font-mono tabular-nums leading-none shrink-0 whitespace-nowrap', isInkSaver ? 'text-black' : 'text-white')}>
+                <Phone className="w-2.5 h-2.5 shrink-0" />
+                <span>8638803208</span>
                 <span aria-hidden="true">·</span>
-                <span className="inline-flex items-center gap-1">
-                  <Phone className="w-2.5 h-2.5 shrink-0" />
-                  9365000378
-                </span>
+                <span>9365000378</span>
               </div>
             </div>
           )}
