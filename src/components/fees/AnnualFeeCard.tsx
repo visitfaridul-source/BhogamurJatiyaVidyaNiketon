@@ -788,6 +788,119 @@ export function SingleAnnualFeeCard({
   );
 }
 
+function computeCoverTopperGrid(count: number): BackGridLayout {
+  if (count <= 1) {
+    return {
+      cols: 1,
+      photoSize: 102,
+      cardPadding: 'p-1.5',
+      gapClass: 'gap-2',
+      nameClass: 'text-[10px]',
+      pctClass: 'text-[9.5px]',
+      metaClass: 'text-[7.5px]',
+      showRankLine: true,
+      hslcLimit: 1,
+      hsLimit: 1
+    };
+  }
+  if (count === 2) {
+    return {
+      cols: 2,
+      photoSize: 82,
+      cardPadding: 'p-1.5',
+      gapClass: 'gap-2',
+      nameClass: 'text-[9px]',
+      pctClass: 'text-[8.5px]',
+      metaClass: 'text-[7px]',
+      showRankLine: true,
+      hslcLimit: 2,
+      hsLimit: 2
+    };
+  }
+  if (count === 3) {
+    return {
+      cols: 3,
+      photoSize: 70,
+      cardPadding: 'p-1',
+      gapClass: 'gap-1.5',
+      nameClass: 'text-[8px]',
+      pctClass: 'text-[8px]',
+      metaClass: 'text-[6.5px]',
+      showRankLine: true,
+      hslcLimit: 3,
+      hsLimit: 3
+    };
+  }
+  if (count === 4) {
+    return {
+      cols: 2,
+      photoSize: 54,
+      cardPadding: 'px-1.5 py-1',
+      gapClass: 'gap-1.5',
+      nameClass: 'text-[8px]',
+      pctClass: 'text-[8px]',
+      metaClass: 'text-[6.5px]',
+      showRankLine: true,
+      hslcLimit: 4,
+      hsLimit: 4
+    };
+  }
+  if (count <= 6) {
+    return {
+      cols: 3,
+      photoSize: 50,
+      cardPadding: 'px-1 py-1',
+      gapClass: 'gap-1.5',
+      nameClass: 'text-[7.5px]',
+      pctClass: 'text-[7.5px]',
+      metaClass: 'text-[6px]',
+      showRankLine: true,
+      hslcLimit: 6,
+      hsLimit: 6
+    };
+  }
+  if (count <= 8) {
+    return {
+      cols: 4,
+      photoSize: 44,
+      cardPadding: 'px-0.5 py-1',
+      gapClass: 'gap-1',
+      nameClass: 'text-[7px]',
+      pctClass: 'text-[7px]',
+      metaClass: 'text-[6px]',
+      showRankLine: true,
+      hslcLimit: 8,
+      hsLimit: 8
+    };
+  }
+  if (count <= 12) {
+    return {
+      cols: 4,
+      photoSize: 34,
+      cardPadding: 'px-0.5 py-0.5',
+      gapClass: 'gap-1',
+      nameClass: 'text-[6.5px]',
+      pctClass: 'text-[6.5px]',
+      metaClass: 'text-[5.5px]',
+      showRankLine: false,
+      hslcLimit: 12,
+      hsLimit: 12
+    };
+  }
+  return {
+    cols: 6,
+    photoSize: 28,
+    cardPadding: 'px-0.5 py-0.5',
+    gapClass: 'gap-[3px]',
+    nameClass: 'text-[5.8px]',
+    pctClass: 'text-[5.8px]',
+    metaClass: 'text-[5px]',
+    showRankLine: false,
+    hslcLimit: 18,
+    hsLimit: 18
+  };
+}
+
 interface SingleToppersBackCardProps {
   item?: FeeCardSheetItem;
   schoolName: string;
@@ -796,13 +909,14 @@ interface SingleToppersBackCardProps {
   logoUrl: string | null;
   hslcToppers: Topper[];
   hsToppers: Topper[];
+  coverToppers?: Topper[];
   config: FeeCardConfig;
 }
 
 /**
  * FULL-WIDTH 2-COLUMN BACK SHEET CARD (766×534px = exact 383px | 383px booklet cover spread):
  * - LEFT HALF (Outside Back Cover): "Our Pride · Board Toppers" (HSLC & HS economical photo grid + Admission Open)
- * - RIGHT HALF (Outside Front Cover): Top "FEES CARD" title + School Logo/Name + large Student Photo + student details
+ * - RIGHT HALF (Outside Front Cover): Top "FEES CARD" title + School Logo/Name + Selected Toppers photo grid + student details
  */
 export function SingleToppersBackCard({
   item,
@@ -812,6 +926,7 @@ export function SingleToppersBackCard({
   logoUrl,
   hslcToppers,
   hsToppers,
+  coverToppers,
   config
 }: SingleToppersBackCardProps) {
   const isInkSaver = config.theme === 'inksaver';
@@ -820,8 +935,10 @@ export function SingleToppersBackCard({
   const visibleHs = hsToppers.slice(0, layout.hsLimit);
   const totalShown = visibleHslc.length + visibleHs.length;
 
+  const selectedCoverList = (coverToppers || []).slice(0, 18);
+  const coverLayout = computeCoverTopperGrid(selectedCoverList.length);
+
   const student = item?.student;
-  const studentPhoto = config.showStudentPhoto ? getStudentRealPhoto(student) : null;
   const classText = student
     ? `${student.class || ''}${student.section ? ` - ${student.section}` : ''}`
     : '';
@@ -1030,25 +1147,25 @@ export function SingleToppersBackCard({
         </div>
       </div>
 
-      {/* RIGHT HALF (EXACT 50% = 383px): OUTSIDE FRONT COVER — FEES CARD + STUDENT PHOTO */}
+      {/* RIGHT HALF (EXACT 50% = 383px): OUTSIDE FRONT COVER — FEES CARD + SELECTED TOPPERS */}
       <div className="w-1/2 h-full box-border px-[12px] py-[10px] flex flex-col bg-white min-w-0 min-h-0">
         <div
           className={cn(
-            'flex-1 rounded-md border-[2px] p-3 flex flex-col items-center justify-between text-center bg-white relative',
+            'flex-1 rounded-md border-[2px] p-2.5 flex flex-col items-center justify-between text-center bg-white relative min-h-0 overflow-hidden',
             borderStrong
           )}
         >
           {/* Decorative Inner Corner Hairline Frame */}
           <div
             className={cn(
-              'w-full flex flex-col items-center border-b-[2px] pb-2.5',
+              'w-full flex flex-col items-center border-b-[2px] pb-2 shrink-0',
               borderStrong
             )}
           >
             {/* Top Bold Title: FEES CARD */}
             <div
               className={cn(
-                'w-full rounded py-1.5 px-2 mb-2.5 border-[1.5px] text-center',
+                'w-full rounded py-1.5 px-2 mb-2 border-[1.5px] text-center',
                 isInkSaver
                   ? 'bg-slate-100 border-slate-900 text-slate-950'
                   : 'bg-amber-100 border-indigo-950 text-indigo-950'
@@ -1066,7 +1183,7 @@ export function SingleToppersBackCard({
             <div className="flex items-center justify-center gap-2 w-full">
               <div
                 className={cn(
-                  'w-10 h-10 rounded-full flex items-center justify-center shrink-0 overflow-hidden bg-white border-[1.5px]',
+                  'w-9 h-9 rounded-full flex items-center justify-center shrink-0 overflow-hidden bg-white border-[1.5px]',
                   borderStrong
                 )}
               >
@@ -1074,18 +1191,18 @@ export function SingleToppersBackCard({
                   <img
                     src={logoUrl}
                     alt={schoolName}
-                    className={cn('w-7 h-7 object-contain', isInkSaver && 'grayscale')}
+                    className={cn('w-6.5 h-6.5 object-contain', isInkSaver && 'grayscale')}
                     referrerPolicy="no-referrer"
                   />
                 ) : (
-                  <GraduationCap className="w-5 h-5 text-slate-950" />
+                  <GraduationCap className="w-4.5 h-4.5 text-slate-950" />
                 )}
               </div>
               <div className="text-left min-w-0">
-                <h2 className="text-[12.5px] font-black uppercase tracking-tight text-slate-950 leading-tight line-clamp-2">
+                <h2 className="text-[12px] font-black uppercase tracking-tight text-slate-950 leading-tight line-clamp-2">
                   {schoolName || 'Bhogamur Jatiya Vidya Niketon'}
                 </h2>
-                <p className="text-[7.5px] font-semibold text-slate-700 leading-tight truncate mt-0.5">
+                <p className="text-[7px] font-semibold text-slate-700 leading-tight truncate mt-0.5">
                   {schoolAddress || 'Goreswar, Assam'}
                   {schoolPhone ? ` · ${schoolPhone}` : ''}
                 </p>
@@ -1093,28 +1210,72 @@ export function SingleToppersBackCard({
             </div>
           </div>
 
-          {/* CENTER: PROMINENT STUDENT PHOTO */}
-          <div className="flex flex-col items-center justify-center my-2">
-            <div
-              className={cn(
-                'w-[126px] h-[146px] rounded-[6px] overflow-hidden border-[2px] bg-white flex items-center justify-center shadow-xs',
-                borderStrong
-              )}
-            >
-              {studentPhoto ? (
-                <img
-                  src={studentPhoto}
-                  alt={student?.name || 'Student photo'}
-                  className={cn('w-full h-full object-cover object-top', isInkSaver && 'grayscale')}
-                  referrerPolicy="no-referrer"
-                />
-              ) : (
-                <span className="text-[9px] font-bold uppercase tracking-wider text-slate-400 text-center leading-snug px-3">
-                  Paste Student Photo Here
+          {/* CENTER: SELECTED TOPPERS SHOWCASE (NO STUDENT PHOTO) */}
+          <div className="w-full flex-1 min-h-0 flex flex-col justify-center items-center py-1.5 overflow-hidden">
+            {selectedCoverList.length > 0 ? (
+              <div className="w-full flex flex-col items-center gap-1 min-h-0">
+                <div className="flex items-center justify-center gap-1 shrink-0">
+                  <Star
+                    className={cn(
+                      'w-2.5 h-2.5 shrink-0',
+                      isInkSaver ? 'text-slate-900' : 'text-amber-500 fill-amber-500'
+                    )}
+                  />
+                  <span
+                    className={cn(
+                      'text-[8px] font-black uppercase tracking-widest',
+                      isInkSaver ? 'text-slate-950' : 'text-indigo-950'
+                    )}
+                  >
+                    Our Pride · Top Achievers
+                  </span>
+                  <Star
+                    className={cn(
+                      'w-2.5 h-2.5 shrink-0',
+                      isInkSaver ? 'text-slate-900' : 'text-amber-500 fill-amber-500'
+                    )}
+                  />
+                </div>
+                <div
+                  className={cn(
+                    'w-full grid items-start justify-items-center',
+                    selectedCoverList.length === 1
+                      ? 'grid-cols-1'
+                      : getGridColsClass(coverLayout.cols),
+                    coverLayout.gapClass
+                  )}
+                >
+                  {selectedCoverList.map((t) => (
+                    <div
+                      key={t.id}
+                      className={cn(
+                        'w-full min-w-0',
+                        selectedCoverList.length === 1 && 'max-w-[165px]'
+                      )}
+                    >
+                      <TopperPortraitTile
+                        topper={t}
+                        isInkSaver={isInkSaver}
+                        accent={isHslcTopper(t) ? 'hslc' : 'hs'}
+                        layout={coverLayout}
+                      />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <div className="w-full rounded-md border border-dashed border-slate-300 px-3 py-8 flex flex-col items-center justify-center text-center gap-1">
+                <Award className="w-6 h-6 text-slate-300 print:hidden" />
+                <span className="text-[8.5px] font-semibold text-slate-400 print:hidden">
+                  Select toppers from the Toppers tab to show on cover
                 </span>
-              )}
-            </div>
-            <div className="mt-2 text-[12px] font-black uppercase tracking-tight text-slate-950 leading-tight min-h-[15px] max-w-[300px] truncate">
+                <span className="hidden print:inline text-[9px] font-bold uppercase tracking-widest text-slate-500">
+                  Excellence in Education
+                </span>
+              </div>
+            )}
+
+            <div className="mt-1.5 text-[11px] font-black uppercase tracking-tight text-slate-950 leading-tight min-h-[14px] max-w-[300px] truncate shrink-0">
               {student?.name || '____________________________'}
             </div>
           </div>
@@ -1265,6 +1426,7 @@ interface A4FeeCardBackSheetProps {
   logoUrl: string | null;
   hslcToppers: Topper[];
   hsToppers: Topper[];
+  coverToppers?: Topper[];
   config: FeeCardConfig;
 }
 
@@ -1282,6 +1444,7 @@ export function A4FeeCardBackSheet({
   logoUrl,
   hslcToppers,
   hsToppers,
+  coverToppers,
   config
 }: A4FeeCardBackSheetProps) {
   const topItem = config.duplexFlip === 'short-edge' ? cards[1] : cards[0];
@@ -1310,6 +1473,7 @@ export function A4FeeCardBackSheet({
           logoUrl={logoUrl}
           hslcToppers={hslcToppers}
           hsToppers={hsToppers}
+          coverToppers={coverToppers}
           config={config}
         />
       ) : (
@@ -1325,7 +1489,7 @@ export function A4FeeCardBackSheet({
             <Scissors className="w-3 h-3 shrink-0" />
             <div className="flex-1 border-t border-dashed border-slate-400" />
             <span className="text-[7px] font-mono uppercase tracking-wider shrink-0">
-              OUTSIDE COVER (Toppers | Fees Card Cover) · Sheet {sheetIndex + 1} · {config.duplexFlip === 'short-edge' ? 'Short-Edge Flip' : 'Long-Edge Flip'}
+              OUTSIDE COVER (Toppers | Fees Card) · Sheet {sheetIndex + 1} · {config.duplexFlip === 'short-edge' ? 'Short-Edge Flip' : 'Long-Edge Flip'}
             </span>
             <div className="flex-1 border-t border-dashed border-slate-400" />
             <Scissors className="w-3 h-3 shrink-0 rotate-180" />
@@ -1344,6 +1508,7 @@ export function A4FeeCardBackSheet({
           logoUrl={logoUrl}
           hslcToppers={hslcToppers}
           hsToppers={hsToppers}
+          coverToppers={coverToppers}
           config={config}
         />
       ) : (

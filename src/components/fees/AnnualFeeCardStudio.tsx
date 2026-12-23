@@ -150,6 +150,18 @@ export default function AnnualFeeCardStudio({
 
   // Topper manager state (reads directly from Firestore settings.toppersList)
   const [topperDrafts, setTopperDrafts] = useState<Topper[]>(() => settings.toppersList || []);
+  const [selectedCoverTopperIds, setSelectedCoverTopperIds] = useState<string[]>(() => {
+    try {
+      const saved = window.localStorage.getItem('fee_card_cover_topper_ids');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed.filter((id): id is string => typeof id === 'string');
+      }
+    } catch {
+      // Ignore storage access errors
+    }
+    return (settings.toppersList || []).slice(0, 6).map((t) => t.id);
+  });
   const [isSavingToppers, setIsSavingToppers] = useState(false);
   const [toppersSaved, setToppersSaved] = useState(false);
   const [newTopper, setNewTopper] = useState<{
@@ -171,9 +183,26 @@ export default function AnnualFeeCardStudio({
   });
   const printAreaRef = useRef<HTMLDivElement | null>(null);
 
+  const persistCoverIds = (ids: string[]) => {
+    try {
+      window.localStorage.setItem('fee_card_cover_topper_ids', JSON.stringify(ids));
+    } catch {
+      // Ignore storage access errors
+    }
+  };
+
   useEffect(() => {
     if (isOpen) {
-      setTopperDrafts(settings.toppersList || []);
+      const list = settings.toppersList || [];
+      setTopperDrafts(list);
+      try {
+        const saved = window.localStorage.getItem('fee_card_cover_topper_ids');
+        if (!saved && list.length > 0) {
+          setSelectedCoverTopperIds(list.slice(0, 6).map((t) => t.id));
+        }
+      } catch {
+        // Ignore storage access errors
+      }
     }
   }, [isOpen, settings.toppersList]);
 
@@ -272,6 +301,19 @@ export default function AnnualFeeCardStudio({
     () => topperDrafts.filter((t) => !isHslcTopper(t)),
     [topperDrafts]
   );
+  const coverTopperSet = useMemo(() => new Set(selectedCoverTopperIds), [selectedCoverTopperIds]);
+  const coverToppers = useMemo(
+    () => topperDrafts.filter((t) => coverTopperSet.has(t.id)),
+    [topperDrafts, coverTopperSet]
+  );
+
+  const toggleCoverTopper = (id: string) => {
+    setSelectedCoverTopperIds((prev) => {
+      const next = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id];
+      persistCoverIds(next);
+      return next;
+    });
+  };
 
   // Build card items (selected students + blank admission cards) with unique Page No. & Fees Paid entries
   const cardItems: FeeCardSheetItem[] = useMemo(() => {
@@ -529,6 +571,11 @@ export default function AnnualFeeCardStudio({
 
   const handleDeleteTopper = (id: string) => {
     setTopperDrafts((prev) => prev.filter((t) => t.id !== id));
+    setSelectedCoverTopperIds((prev) => {
+      const next = prev.filter((x) => x !== id);
+      persistCoverIds(next);
+      return next;
+    });
   };
 
   const handleSaveToppers = async () => {
@@ -615,6 +662,8 @@ export default function AnnualFeeCardStudio({
                   <span>{printablePages.length} A4 {printablePages.length === 1 ? 'page' : 'pages'}</span>
                   <span aria-hidden="true">·</span>
                   <span>{hslcToppers.length} HSLC / {hsToppers.length} HS Toppers</span>
+                  <span aria-hidden="true">·</span>
+                  <span>{coverToppers.length} Cover</span>
                 </p>
               </div>
 
@@ -1271,17 +1320,74 @@ export default function AnnualFeeCardStudio({
                     </div>
 
                     <div className="flex-1 overflow-y-auto p-2.5 space-y-2">
-                      <div className="text-[11px] font-semibold text-slate-500 px-1">
-                        Dedicated Back Page arranges all {topperDrafts.length} toppers economically (HSLC: {hslcToppers.length} · HS: {hsToppers.length})
+                      <div className="p-2 rounded-lg bg-amber-50/80 border border-amber-200 space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[11px] font-bold text-amber-950">
+                            Cover Toppers: {coverToppers.length} selected
+                          </span>
+                          <div className="flex items-center gap-1.5 text-[10px] font-semibold">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const next = topperDrafts.slice(0, 6).map((t) => t.id);
+                                setSelectedCoverTopperIds(next);
+                                persistCoverIds(next);
+                              }}
+                              className="text-indigo-700 hover:underline cursor-pointer"
+                            >
+                              Top 6
+                            </button>
+                            <span className="text-slate-300">|</span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const next = topperDrafts.map((t) => t.id);
+                                setSelectedCoverTopperIds(next);
+                                persistCoverIds(next);
+                              }}
+                              className="text-indigo-700 hover:underline cursor-pointer"
+                            >
+                              All
+                            </button>
+                            <span className="text-slate-300">|</span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedCoverTopperIds([]);
+                                persistCoverIds([]);
+                              }}
+                              className="text-rose-600 hover:underline cursor-pointer"
+                            >
+                              Clear
+                            </button>
+                          </div>
+                        </div>
+                        <p className="text-[10px] text-amber-900/80 leading-snug">
+                          Checked toppers appear on the back <strong>right cover column</strong> (Fees Card). All {topperDrafts.length} toppers show on the <strong>left column</strong> (HSLC: {hslcToppers.length} · HS: {hsToppers.length}).
+                        </p>
                       </div>
                       {topperDrafts.map((t) => {
                         const isX = isHslcTopper(t);
+                        const isCoverSelected = coverTopperSet.has(t.id);
                         return (
                           <div
                             key={t.id}
-                            className="p-2 rounded-lg border border-slate-200 bg-white flex items-center gap-2.5"
+                            className={cn(
+                              'p-2 rounded-lg border flex items-center gap-2 transition-colors',
+                              isCoverSelected
+                                ? 'border-amber-400 bg-amber-50/40'
+                                : 'border-slate-200 bg-white'
+                            )}
                           >
-                            <label className="w-10 h-10 rounded-full overflow-hidden border border-slate-300 bg-slate-100 flex items-center justify-center shrink-0 cursor-pointer relative group" title="Click to upload photo">
+                            <input
+                              type="checkbox"
+                              checked={isCoverSelected}
+                              onChange={() => toggleCoverTopper(t.id)}
+                              title="Show on Back Right Cover Column"
+                              aria-label={`Select ${t.name} for fee card cover`}
+                              className="rounded border-slate-300 text-amber-600 focus:ring-amber-500 shrink-0 cursor-pointer"
+                            />
+                            <label className="w-9 h-9 rounded-full overflow-hidden border border-slate-300 bg-slate-100 flex items-center justify-center shrink-0 cursor-pointer relative group" title="Click to upload photo">
                               {t.imageUrl ? (
                                 <img src={t.imageUrl} alt={t.name} className="w-full h-full object-cover object-top" />
                               ) : (
@@ -1295,7 +1401,9 @@ export default function AnnualFeeCardStudio({
                               />
                             </label>
                             <div className="min-w-0 flex-1">
-                              <div className="text-xs font-semibold text-slate-900 truncate">{t.name}</div>
+                              <div className="text-xs font-semibold text-slate-900 truncate flex items-center gap-1">
+                                <span className="truncate">{t.name}</span>
+                              </div>
                               <div className="text-[11px] text-slate-500 flex items-center gap-1 tabular-nums">
                                 <span className={cn('font-semibold', isX ? 'text-indigo-700' : 'text-amber-700')}>
                                   {isX ? 'HSLC' : 'HS'}
@@ -1385,6 +1493,7 @@ export default function AnnualFeeCardStudio({
                             logoUrl={settings.logoUrl}
                             hslcToppers={hslcToppers}
                             hsToppers={hsToppers}
+                            coverToppers={coverToppers}
                             config={config}
                           />
                         )}
