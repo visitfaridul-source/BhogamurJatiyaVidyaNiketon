@@ -257,29 +257,9 @@ function computeBackGridLayout(
   };
 }
 
-function getGridColsClass(cols: number): string {
-  switch (cols) {
-    case 2:
-      return 'grid-cols-2';
-    case 3:
-      return 'grid-cols-3';
-    case 4:
-      return 'grid-cols-4';
-    case 5:
-      return 'grid-cols-5';
-    case 6:
-      return 'grid-cols-6';
-    case 7:
-      return 'grid-cols-7';
-    case 8:
-      return 'grid-cols-8';
-    case 9:
-      return 'grid-cols-9';
-    case 10:
-      return 'grid-cols-10';
-    default:
-      return 'grid-cols-6';
-  }
+function getFlexTileWidth(cols: number, gapClass: string): string {
+  const gapPx = gapClass === 'gap-1.5' ? 6 : gapClass === 'gap-[3px]' ? 3 : 4;
+  return `calc((100% - ${(cols - 1) * gapPx}px) / ${cols})`;
 }
 
 interface TopperPortraitTileProps {
@@ -944,9 +924,13 @@ export function SingleToppersBackCard({
               </div>
 
               {visibleHslc.length > 0 ? (
-                <div className={cn('grid', getGridColsClass(layout.cols), layout.gapClass)}>
+                <div className={cn('flex flex-wrap justify-center w-full', layout.gapClass)}>
                   {visibleHslc.map((t) => (
-                    <div key={t.id} className="contents">
+                    <div
+                      key={t.id}
+                      style={{ width: getFlexTileWidth(layout.cols, layout.gapClass) }}
+                      className="min-w-0 shrink-0"
+                    >
                       <TopperPortraitTile topper={t} isInkSaver={isInkSaver} accent="hslc" layout={layout} />
                     </div>
                   ))}
@@ -984,9 +968,13 @@ export function SingleToppersBackCard({
               </div>
 
               {visibleHs.length > 0 ? (
-                <div className={cn('grid', getGridColsClass(layout.cols), layout.gapClass)}>
+                <div className={cn('flex flex-wrap justify-center w-full', layout.gapClass)}>
                   {visibleHs.map((t) => (
-                    <div key={t.id} className="contents">
+                    <div
+                      key={t.id}
+                      style={{ width: getFlexTileWidth(layout.cols, layout.gapClass) }}
+                      className="min-w-0 shrink-0"
+                    >
                       <TopperPortraitTile topper={t} isInkSaver={isInkSaver} accent="hs" layout={layout} />
                     </div>
                   ))}
@@ -1025,19 +1013,12 @@ export function SingleToppersBackCard({
           </div>
 
           {config.showAdmissionCta && (
-            <div
-              className={cn(
-                'rounded-md px-2.5 py-2 flex items-center justify-between gap-2',
-                isInkSaver
-                  ? 'border-[1.5px] border-black bg-slate-100 text-black'
-                  : 'bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 text-white'
-              )}
-            >
-              <div className="text-[12px] font-black uppercase tracking-tight leading-none shrink-0">
+            <div className="rounded-md px-2.5 py-2 flex items-center justify-between gap-2 bg-white border-[2px] border-black text-black">
+              <div className="text-[12px] font-black uppercase tracking-tight leading-none shrink-0 text-black">
                 {config.admissionTitle || 'Admission Open'}
               </div>
-              <div className={cn('flex items-center gap-1 text-[11.5px] font-black font-mono tabular-nums tracking-tight leading-none shrink-0 whitespace-nowrap', isInkSaver ? 'text-black' : 'text-white')}>
-                <Phone className="w-3 h-3 shrink-0" />
+              <div className="flex items-center gap-1 text-[11.5px] font-black font-mono tabular-nums tracking-tight leading-none shrink-0 whitespace-nowrap text-black">
+                <Phone className="w-3 h-3 shrink-0 text-black" />
                 <span>8638803208</span>
                 <span aria-hidden="true">·</span>
                 <span>9365000378</span>
@@ -1138,12 +1119,16 @@ export function SingleToppersBackCard({
                 </div>
                 <div
                   className={cn(
-                    'w-full grid grid-cols-5 items-start justify-items-center',
+                    'flex flex-wrap justify-center w-full',
                     coverLayout.gapClass
                   )}
                 >
                   {selectedCoverList.map((t) => (
-                    <div key={t.id} className="w-full min-w-0">
+                    <div
+                      key={t.id}
+                      style={{ width: getFlexTileWidth(coverLayout.cols, coverLayout.gapClass) }}
+                      className="min-w-0 shrink-0"
+                    >
                       <TopperPortraitTile
                         topper={t}
                         isInkSaver={isInkSaver}
