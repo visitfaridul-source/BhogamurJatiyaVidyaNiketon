@@ -129,6 +129,7 @@ export function getStudentRealPhoto(student?: Student): string | null {
 interface BackGridLayout {
   cols: number;
   photoSize: number;
+  photoHeight?: number;
   cardPadding: string;
   gapClass: string;
   nameClass: string;
@@ -141,23 +142,23 @@ interface BackGridLayout {
 
 /**
  * Calculates economical, zero-overflow photo grid dimensions inside the
- * exact 50% Left Column (383×534px → ~361×365px available for HSLC + HS topper grids).
+ * exact 50% Left Column (383×534px → ~361×385px available for HSLC + HS topper grids).
+ * Uses 5 photos per row cleanly with percentage embedded inside each attractive photo frame.
  */
 function computeBackGridLayout(
   hslcCount: number,
   hsCount: number,
   density: FeeCardBackDensity
 ): BackGridLayout {
-  const total = hslcCount + hsCount;
-
   if (density === 'showcase') {
     return {
       cols: 3,
-      photoSize: 52,
+      photoSize: 72,
+      photoHeight: 80,
       cardPadding: 'p-1',
       gapClass: 'gap-1.5',
       nameClass: 'text-[9px]',
-      pctClass: 'text-[9px]',
+      pctClass: 'text-[9.5px]',
       metaClass: 'text-[7.5px]',
       showRankLine: false,
       hslcLimit: 6,
@@ -167,55 +168,59 @@ function computeBackGridLayout(
 
   if (density === 'balanced') {
     const rowsNeeded =
-      (hslcCount > 0 ? Math.ceil(Math.min(hslcCount, 15) / 5) : 0) +
-      (hsCount > 0 ? Math.ceil(Math.min(hsCount, 15) / 5) : 0);
+      (hslcCount > 0 ? Math.ceil(Math.min(hslcCount, 25) / 5) : 0) +
+      (hsCount > 0 ? Math.ceil(Math.min(hsCount, 25) / 5) : 0);
     return {
       cols: 5,
-      photoSize: rowsNeeded <= 3 ? 52 : rowsNeeded === 4 ? 44 : 36,
-      cardPadding: rowsNeeded <= 3 ? 'px-0.5 py-1' : 'px-0.5 py-0.5',
+      photoSize: rowsNeeded <= 3 ? 60 : rowsNeeded <= 4 ? 58 : 54,
+      photoHeight: rowsNeeded <= 3 ? 68 : rowsNeeded <= 4 ? 62 : 52,
+      cardPadding: 'px-[2px] pt-[2px] pb-[3px]',
       gapClass: 'gap-1',
-      nameClass: rowsNeeded <= 3 ? 'text-[8px]' : 'text-[7.5px]',
-      pctClass: rowsNeeded <= 3 ? 'text-[8px]' : 'text-[7.5px]',
+      nameClass: rowsNeeded <= 3 ? 'text-[8.5px]' : 'text-[7.5px]',
+      pctClass: rowsNeeded <= 4 ? 'text-[8.5px]' : 'text-[7.5px]',
       metaClass: 'text-[7px]',
       showRankLine: false,
-      hslcLimit: 15,
-      hsLimit: 15
+      hslcLimit: 25,
+      hsLimit: 25
     };
   }
 
   if (density === 'dense') {
     return {
       cols: 6,
-      photoSize: 30,
-      cardPadding: 'px-0.5 py-0.5',
+      photoSize: 48,
+      photoHeight: 50,
+      cardPadding: 'px-[2px] pt-[2px] pb-[2px]',
       gapClass: 'gap-[3px]',
-      nameClass: 'text-[7px]',
+      nameClass: 'text-[6.8px]',
       pctClass: 'text-[7px]',
       metaClass: 'text-[6px]',
       showRankLine: false,
-      hslcLimit: 24,
-      hsLimit: 24
+      hslcLimit: 30,
+      hsLimit: 30
     };
   }
 
-  // AUTO (5 photos per row · Economical Best Fit inside 383px Left Half)
+  // AUTO (Strictly 5 photos per row · fits up to 5 full lines = 25 toppers effortlessly)
   const cols = 5;
   const hslcRows = hslcCount > 0 ? Math.ceil(hslcCount / cols) : 0;
   const hsRows = hsCount > 0 ? Math.ceil(hsCount / cols) : 0;
   const totalRows = Math.max(1, hslcRows + hsRows);
   const bothSections = hslcCount > 0 && hsCount > 0;
-  const availableHeight = 378 - (bothSections ? 38 : 22);
+  const availableHeight = 398 - (bothSections ? 38 : 22);
   const maxRowHeight = Math.floor(availableHeight / totalRows);
-  const photoSize = Math.max(28, Math.min(58, maxRowHeight - 28));
+  const photoHeight = Math.max(36, Math.min(72, maxRowHeight - 21));
+  const photoSize = Math.max(46, Math.min(60, totalRows <= 4 ? 60 : 56));
 
   if (totalRows <= 2) {
     return {
       cols,
       photoSize,
-      cardPadding: 'px-0.5 py-1',
-      gapClass: 'gap-1',
+      photoHeight: Math.min(72, photoHeight),
+      cardPadding: 'px-[3px] pt-[3px] pb-[3px]',
+      gapClass: 'gap-1.5',
       nameClass: 'text-[8.5px]',
-      pctClass: 'text-[8.5px]',
+      pctClass: 'text-[9px]',
       metaClass: 'text-[7px]',
       showRankLine: false,
       hslcLimit: 25,
@@ -226,27 +231,29 @@ function computeBackGridLayout(
     return {
       cols,
       photoSize,
-      cardPadding: 'px-0.5 py-0.5',
+      photoHeight: Math.min(66, photoHeight),
+      cardPadding: 'px-[2px] pt-[2px] pb-[3px]',
       gapClass: 'gap-1',
-      nameClass: 'text-[7.5px]',
-      pctClass: 'text-[7.5px]',
+      nameClass: 'text-[8px]',
+      pctClass: 'text-[8.5px]',
       metaClass: 'text-[6.5px]',
       showRankLine: false,
-      hslcLimit: 30,
-      hsLimit: 30
+      hslcLimit: 25,
+      hsLimit: 25
     };
   }
   return {
     cols,
     photoSize,
-    cardPadding: 'px-0.5 py-0.5',
+    photoHeight: Math.min(54, photoHeight),
+    cardPadding: 'px-[2px] pt-[2px] pb-[2px]',
     gapClass: 'gap-[3px]',
-    nameClass: 'text-[7px]',
-    pctClass: 'text-[7px]',
+    nameClass: 'text-[7.2px]',
+    pctClass: 'text-[7.5px]',
     metaClass: 'text-[6px]',
     showRankLine: false,
-    hslcLimit: 35,
-    hsLimit: 35
+    hslcLimit: 30,
+    hsLimit: 30
   };
 }
 
@@ -283,30 +290,32 @@ interface TopperPortraitTileProps {
 }
 
 function TopperPortraitTile({ topper, isInkSaver, accent, layout }: TopperPortraitTileProps) {
+  const frameHeight = layout.photoHeight ?? Math.round(layout.photoSize * 1.12);
+
   return (
     <div
       className={cn(
-        'flex flex-col items-center text-center rounded-[5px] border min-w-0 overflow-hidden',
+        'flex flex-col items-center text-center rounded-[6px] border-[1.5px] min-w-0 w-full overflow-hidden shadow-xs',
         layout.cardPadding,
         isInkSaver
-          ? 'bg-white border-slate-400'
+          ? 'bg-white border-black'
           : accent === 'hslc'
-            ? 'bg-white/95 border-indigo-200/90'
-            : 'bg-white/95 border-amber-200/90'
+            ? 'bg-gradient-to-b from-indigo-50 via-white to-indigo-100/80 border-indigo-900'
+            : 'bg-gradient-to-b from-amber-50 via-white to-amber-100/80 border-amber-700'
       )}
     >
+      {/* Attractive Merit Portrait Frame with Strong-Color Percentage Badge Inside */}
       <div
         style={{
-          width: `${layout.photoSize}px`,
-          height: `${Math.round(layout.photoSize * 1.04)}px`
+          height: `${frameHeight}px`
         }}
         className={cn(
-          'rounded-[4px] overflow-hidden border flex items-center justify-center shrink-0 mb-0.5',
+          'relative w-full rounded-[4px] overflow-hidden border-[1.5px] flex items-center justify-center shrink-0',
           isInkSaver
-            ? 'border-slate-700 bg-slate-100'
+            ? 'border-black bg-slate-100'
             : accent === 'hslc'
-              ? 'border-indigo-400 bg-indigo-50'
-              : 'border-amber-400 bg-amber-50'
+              ? 'border-amber-400 ring-1 ring-indigo-900/20 bg-indigo-50'
+              : 'border-rose-700 ring-1 ring-amber-400/60 bg-amber-50'
         )}
       >
         {topper.imageUrl ? (
@@ -319,36 +328,38 @@ function TopperPortraitTile({ topper, isInkSaver, accent, layout }: TopperPortra
         ) : (
           <span
             className={cn(
-              'font-bold tracking-tight',
-              layout.photoSize >= 44 ? 'text-[11px]' : 'text-[8.5px]',
+              'font-black tracking-tight -mt-2',
+              frameHeight >= 52 ? 'text-[12px]' : 'text-[9.5px]',
               isInkSaver
-                ? 'text-slate-800'
+                ? 'text-black'
                 : accent === 'hslc'
-                  ? 'text-indigo-700'
-                  : 'text-amber-700'
+                  ? 'text-indigo-900'
+                  : 'text-amber-900'
             )}
           >
             {getInitials(topper.name)}
           </span>
         )}
+
+        {/* Strong High-Contrast Percentage Ribbon Inside Bottom of Photo */}
+        <div
+          className={cn(
+            'absolute inset-x-0 bottom-0 py-[1.5px] px-0.5 text-center font-black font-mono tabular-nums leading-none tracking-tight border-t',
+            layout.pctClass,
+            isInkSaver
+              ? 'bg-black text-white border-white'
+              : accent === 'hslc'
+                ? 'bg-indigo-950 text-amber-300 border-amber-400'
+                : 'bg-rose-800 text-amber-200 border-amber-300'
+          )}
+        >
+          {topper.percentage}
+        </div>
       </div>
 
-      <div className={cn('font-extrabold text-black leading-tight truncate w-full', layout.nameClass)}>
+      {/* Bold Student Name Underneath */}
+      <div className={cn('font-extrabold text-black leading-tight truncate w-full pt-[2px]', layout.nameClass)}>
         {topper.name}
-      </div>
-
-      <div
-        className={cn(
-          'font-black font-mono tabular-nums leading-tight w-full text-center',
-          layout.pctClass,
-          isInkSaver
-            ? 'text-black'
-            : accent === 'hslc'
-              ? 'text-indigo-900'
-              : 'text-amber-900'
-        )}
-      >
-        {topper.percentage}
       </div>
     </div>
   );
@@ -751,11 +762,12 @@ function computeCoverTopperGrid(count: number): BackGridLayout {
   if (rows <= 1) {
     return {
       cols: 5,
-      photoSize: 52,
-      cardPadding: 'px-0.5 py-1',
+      photoSize: 56,
+      photoHeight: 68,
+      cardPadding: 'px-[2px] pt-[2px] pb-[3px]',
       gapClass: 'gap-1',
       nameClass: 'text-[8px]',
-      pctClass: 'text-[8px]',
+      pctClass: 'text-[8.5px]',
       metaClass: 'text-[6.5px]',
       showRankLine: false,
       hslcLimit: 5,
@@ -765,11 +777,12 @@ function computeCoverTopperGrid(count: number): BackGridLayout {
   if (rows === 2) {
     return {
       cols: 5,
-      photoSize: 48,
-      cardPadding: 'px-0.5 py-1',
+      photoSize: 54,
+      photoHeight: 60,
+      cardPadding: 'px-[2px] pt-[2px] pb-[3px]',
       gapClass: 'gap-1',
       nameClass: 'text-[7.5px]',
-      pctClass: 'text-[7.5px]',
+      pctClass: 'text-[8px]',
       metaClass: 'text-[6.5px]',
       showRankLine: false,
       hslcLimit: 10,
@@ -779,11 +792,12 @@ function computeCoverTopperGrid(count: number): BackGridLayout {
   if (rows === 3) {
     return {
       cols: 5,
-      photoSize: 40,
-      cardPadding: 'px-0.5 py-0.5',
+      photoSize: 48,
+      photoHeight: 48,
+      cardPadding: 'px-[2px] pt-[2px] pb-[2px]',
       gapClass: 'gap-1',
       nameClass: 'text-[7px]',
-      pctClass: 'text-[7px]',
+      pctClass: 'text-[7.5px]',
       metaClass: 'text-[6px]',
       showRankLine: false,
       hslcLimit: 15,
@@ -792,11 +806,12 @@ function computeCoverTopperGrid(count: number): BackGridLayout {
   }
   return {
     cols: 5,
-    photoSize: 30,
-    cardPadding: 'px-0.5 py-0.5',
+    photoSize: 42,
+    photoHeight: 38,
+    cardPadding: 'px-[2px] pt-[2px] pb-[2px]',
     gapClass: 'gap-[3px]',
     nameClass: 'text-[6.5px]',
-    pctClass: 'text-[6.5px]',
+    pctClass: 'text-[7px]',
     metaClass: 'text-[5.5px]',
     showRankLine: false,
     hslcLimit: 20,
@@ -1012,17 +1027,17 @@ export function SingleToppersBackCard({
           {config.showAdmissionCta && (
             <div
               className={cn(
-                'rounded-md px-2.5 py-1.5 flex items-center justify-between gap-2',
+                'rounded-md px-2.5 py-2 flex items-center justify-between gap-2',
                 isInkSaver
                   ? 'border-[1.5px] border-black bg-slate-100 text-black'
                   : 'bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 text-white'
               )}
             >
-              <div className="text-[10px] font-black uppercase tracking-wide leading-none shrink-0">
+              <div className="text-[12px] font-black uppercase tracking-tight leading-none shrink-0">
                 {config.admissionTitle || 'Admission Open'}
               </div>
-              <div className={cn('flex items-center gap-1.5 text-[9.5px] font-black font-mono tabular-nums leading-none shrink-0 whitespace-nowrap', isInkSaver ? 'text-black' : 'text-white')}>
-                <Phone className="w-2.5 h-2.5 shrink-0" />
+              <div className={cn('flex items-center gap-1 text-[11.5px] font-black font-mono tabular-nums tracking-tight leading-none shrink-0 whitespace-nowrap', isInkSaver ? 'text-black' : 'text-white')}>
+                <Phone className="w-3 h-3 shrink-0" />
                 <span>8638803208</span>
                 <span aria-hidden="true">·</span>
                 <span>9365000378</span>
