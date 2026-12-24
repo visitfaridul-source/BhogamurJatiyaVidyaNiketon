@@ -321,16 +321,16 @@ function TopperPortraitTile({ topper, isInkSaver, accent, layout }: TopperPortra
           </span>
         )}
 
-        {/* Strong High-Contrast Percentage Ribbon Inside Bottom of Photo */}
+        {/* Rounded Semi-Transparent Percentage Badge Inside Bottom of Photo */}
         <div
           className={cn(
-            'absolute inset-x-0 bottom-0 py-[1.5px] px-0.5 text-center font-black font-mono tabular-nums leading-none tracking-tight border-t',
+            'absolute bottom-[2.5px] left-1/2 -translate-x-1/2 px-1.5 py-[1.5px] rounded-full whitespace-nowrap text-center font-black font-mono tabular-nums leading-none tracking-tight border backdrop-blur-[2px] shadow-xs',
             layout.pctClass,
             isInkSaver
-              ? 'bg-black text-white border-white'
+              ? 'bg-black/55 text-white border-white/85'
               : accent === 'hslc'
-                ? 'bg-indigo-950 text-amber-300 border-amber-400'
-                : 'bg-rose-800 text-amber-200 border-amber-300'
+                ? 'bg-indigo-950/60 text-white border-amber-300/85'
+                : 'bg-rose-900/60 text-white border-amber-200/85'
           )}
         >
           {topper.percentage}
