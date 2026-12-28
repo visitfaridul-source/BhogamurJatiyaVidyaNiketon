@@ -64,7 +64,21 @@ export interface SubstituteDisplayConfig {
   showFreeTeachersStrip: boolean;
   manualAbsentByDate: Record<string, string[]>;
   substituteOverrides: Record<string, string>;
+  enforceWingExclusion: boolean;
+  primaryMaxTeacherNames: string[];
+  upperBlockedClasses: string[];
+  teacherExcludedClasses: Record<string, string[]>;
 }
+
+export const DEFAULT_UPPER_BLOCKED_CLASSES = [
+  'Class 6',
+  'Class 7',
+  'Class 8',
+  'Class 9',
+  'Class 10',
+  'Class 11',
+  'Class 12',
+];
 
 export const DEFAULT_SUBSTITUTE_DISPLAY_CONFIG: SubstituteDisplayConfig = {
   autoAssignSubstitute: true,
@@ -76,6 +90,10 @@ export const DEFAULT_SUBSTITUTE_DISPLAY_CONFIG: SubstituteDisplayConfig = {
   showFreeTeachersStrip: true,
   manualAbsentByDate: {},
   substituteOverrides: {},
+  enforceWingExclusion: true,
+  primaryMaxTeacherNames: [],
+  upperBlockedClasses: DEFAULT_UPPER_BLOCKED_CLASSES,
+  teacherExcludedClasses: {},
 };
 
 export interface OnlineClassEvent {

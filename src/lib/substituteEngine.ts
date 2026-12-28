@@ -3,6 +3,7 @@ import {
   TimetableSlot,
   SubstituteDisplayConfig,
   DEFAULT_SUBSTITUTE_DISPLAY_CONFIG,
+  DEFAULT_UPPER_BLOCKED_CLASSES,
 } from '@/context/WebsiteContext';
 import type { Teacher } from '@/context/SchoolContext';
 
@@ -44,6 +45,7 @@ export interface ResolvedScheduleSlot extends TimetableSlot {
   isManualOverride: boolean;
   substituteStatus: 'normal' | 'assigned' | 'override' | 'unassigned' | 'break';
   candidateFreeTeachers: ResolvedTeacherInfo[];
+  blockedByExclusionTeachers: ResolvedTeacherInfo[];
 }
 
 export interface DayScheduleAnalysis {
@@ -106,6 +108,20 @@ export function getEffectiveSubstituteConfig(
     substituteOverrides: cfg?.substituteOverrides && typeof cfg.substituteOverrides === 'object'
       ? cfg.substituteOverrides
       : {},
+    enforceWingExclusion:
+      typeof cfg?.enforceWingExclusion === 'boolean'
+        ? cfg.enforceWingExclusion
+        : DEFAULT_SUBSTITUTE_DISPLAY_CONFIG.enforceWingExclusion,
+    primaryMaxTeacherNames: Array.isArray(cfg?.primaryMaxTeacherNames)
+      ? cfg.primaryMaxTeacherNames.filter((x) => typeof x === 'string' && x.trim().length > 0)
+      : DEFAULT_SUBSTITUTE_DISPLAY_CONFIG.primaryMaxTeacherNames,
+    upperBlockedClasses: Array.isArray(cfg?.upperBlockedClasses) && cfg.upperBlockedClasses.length > 0
+      ? cfg.upperBlockedClasses.filter((x) => typeof x === 'string' && x.trim().length > 0)
+      : DEFAULT_UPPER_BLOCKED_CLASSES,
+    teacherExcludedClasses:
+      cfg?.teacherExcludedClasses && typeof cfg.teacherExcludedClasses === 'object'
+        ? cfg.teacherExcludedClasses
+        : {},
   };
 }
 
@@ -116,6 +132,108 @@ export function normalizeTeacherKey(name?: string): string {
     .replace(/\b(mr|mrs|ms|miss|dr|prof|md|smt|sri|shri)\.?\s+/g, '')
     .replace(/[^a-z0-9]+/g, ' ')
     .trim();
+}
+
+const ROMAN_TO_NUM: Record<string, string> = {
+  xii: '12',
+  xi: '11',
+  ix: '9',
+  viii: '8',
+  vii: '7',
+  vi: '6',
+  iv: '4',
+  iii: '3',
+  ii: '2',
+  x: '10',
+  v: '5',
+  i: '1',
+};
+
+export function normalizeClassKey(classId?: string): string {
+  if (!classId) return '';
+  const lower = classId.toLowerCase().trim();
+  if (lower.includes('ankur') || lower.includes('nursery')) return 'nursery';
+  if (lower.includes('prak') || lower.includes('prathomik') || lower === 'lkg' || lower === 'ukg') {
+    return lower.includes('ukg') ? 'ukg' : lower.includes('lkg') ? 'lkg' : 'prak';
+  }
+  const numMatch = lower.match(/\b(1[0-2]|[1-9])\b/);
+  if (numMatch) return `class_${numMatch[1]}`;
+  const romanMatch = lower.match(/\b(xii|xi|ix|viii|vii|vi|iv|iii|ii|x|v|i)\b/);
+  if (romanMatch && ROMAN_TO_NUM[romanMatch[1]]) {
+    return `class_${ROMAN_TO_NUM[romanMatch[1]]}`;
+  }
+  return lower.replace(/[^a-z0-9]+/g, '_');
+}
+
+export function isUpperProtectedClass(
+  classId: string,
+  upperBlockedClasses: string[] = DEFAULT_UPPER_BLOCKED_CLASSES
+): boolean {
+  const targetKey = normalizeClassKey(classId);
+  if (!targetKey) return false;
+  return upperBlockedClasses.some((c) => normalizeClassKey(c) === targetKey);
+}
+
+export function isTeacherExcludedFromClass(
+  teacher: Pick<ResolvedTeacherInfo, 'id' | 'name'>,
+  classId: string,
+  cfg: SubstituteDisplayConfig
+): boolean {
+  if (!cfg.enforceWingExclusion) return false;
+
+  const tKey = normalizeTeacherKey(teacher.name);
+  const classKey = normalizeClassKey(classId);
+
+  // 1. Check explicit per-teacher excluded classes map
+  const specificList =
+    cfg.teacherExcludedClasses[tKey] ||
+    cfg.teacherExcludedClasses[teacher.id] ||
+    cfg.teacherExcludedClasses[teacher.name] ||
+    [];
+  if (Array.isArray(specificList) && specificList.some((c) => normalizeClassKey(c) === classKey)) {
+    return true;
+  }
+
+  // 2. Check Primary-Only exclusion list against protected upper classes (VI–XII)
+  if (isUpperProtectedClass(classId, cfg.upperBlockedClasses)) {
+    const isPrimaryOnly = cfg.primaryMaxTeacherNames.some(
+      (entry) => entry === teacher.id || normalizeTeacherKey(entry) === tKey
+    );
+    if (isPrimaryOnly) return true;
+  }
+
+  return false;
+}
+
+export function detectTeacherWingProfile(
+  teacherName: string,
+  slots: TimetableSlot[],
+  upperBlockedClasses: string[] = DEFAULT_UPPER_BLOCKED_CLASSES
+): { classes: string[]; teachesPrimary: boolean; teachesUpper: boolean; isPrimaryOnly: boolean } {
+  const tKey = normalizeTeacherKey(teacherName);
+  const classSet = new Set<string>();
+  let teachesPrimary = false;
+  let teachesUpper = false;
+
+  slots.forEach((s) => {
+    if (isBreakSlot(s)) return;
+    if (normalizeTeacherKey(s.teacher) !== tKey) return;
+    const c = (s.classId || '').trim();
+    if (!c) return;
+    classSet.add(c);
+    if (isUpperProtectedClass(c, upperBlockedClasses)) {
+      teachesUpper = true;
+    } else {
+      teachesPrimary = true;
+    }
+  });
+
+  return {
+    classes: Array.from(classSet).sort(),
+    teachesPrimary,
+    teachesUpper,
+    isPrimaryOnly: teachesPrimary && !teachesUpper,
+  };
 }
 
 export function getTodayDateStr(now: Date = new Date()): string {
@@ -562,45 +680,80 @@ export function analyzeDaySchedule(params: {
   // Track already-assigned substitute intervals so one teacher is never double-booked
   const assignedSubIntervals: { teacherKey: string; start: number | null; end: number | null; rawTime: string }[] = [];
 
-  const getFreeTeachersForSlot = (target: typeof parsedRaw[number]): ResolvedTeacherInfo[] => {
-    return presentTeachers
-      .filter((candidate) => {
-        const candKey = normalizeTeacherKey(candidate.name);
-        // Never assign the absent teacher themselves
-        if (candKey === target.origKey) return false;
+  // Pre-compute each teacher's wing profile from weekly/day slots so auto-substitute matches wing naturally
+  const teacherWingMap = new Map<string, { teachesPrimary: boolean; teachesUpper: boolean }>();
+  const allKnownSlots = [...(params.timetableSlots || []), ...rawSlotsForDay];
+  presentTeachers.forEach((t) => {
+    const profile = detectTeacherWingProfile(t.name, allKnownSlots, cfg.upperBlockedClasses);
+    teacherWingMap.set(normalizeTeacherKey(t.name), {
+      teachesPrimary: profile.teachesPrimary,
+      teachesUpper: profile.teachesUpper,
+    });
+  });
 
-        // Check regular schedule overlap
-        const hasRegularOverlap = parsedRaw.some((other) => {
-          if (other.isBreak) return false;
-          if (other.origKey !== candKey) return false;
-          return rangesOverlap(
-            target.startMinutes,
-            target.endMinutes,
-            other.startMinutes,
-            other.endMinutes,
-            target.slot.time,
-            other.slot.time
-          );
-        });
-        if (hasRegularOverlap) return false;
+  const getFreeTeachersForSlot = (
+    target: typeof parsedRaw[number]
+  ): { eligible: ResolvedTeacherInfo[]; blocked: ResolvedTeacherInfo[] } => {
+    const targetIsUpper = isUpperProtectedClass(target.slot.classId, cfg.upperBlockedClasses);
+    const freeRaw = presentTeachers.filter((candidate) => {
+      const candKey = normalizeTeacherKey(candidate.name);
+      // Never assign the absent teacher themselves
+      if (candKey === target.origKey) return false;
 
-        // Check substitute assignment overlap
-        const hasSubOverlap = assignedSubIntervals.some((sub) => {
-          if (sub.teacherKey !== candKey) return false;
-          return rangesOverlap(
-            target.startMinutes,
-            target.endMinutes,
-            sub.start,
-            sub.end,
-            target.slot.time,
-            sub.rawTime
-          );
-        });
-        if (hasSubOverlap) return false;
+      // Check regular schedule overlap
+      const hasRegularOverlap = parsedRaw.some((other) => {
+        if (other.isBreak) return false;
+        if (other.origKey !== candKey) return false;
+        return rangesOverlap(
+          target.startMinutes,
+          target.endMinutes,
+          other.startMinutes,
+          other.endMinutes,
+          target.slot.time,
+          other.slot.time
+        );
+      });
+      if (hasRegularOverlap) return false;
 
-        return true;
-      })
-      .sort((a, b) => {
+      // Check substitute assignment overlap
+      const hasSubOverlap = assignedSubIntervals.some((sub) => {
+        if (sub.teacherKey !== candKey) return false;
+        return rangesOverlap(
+          target.startMinutes,
+          target.endMinutes,
+          sub.start,
+          sub.end,
+          target.slot.time,
+          sub.rawTime
+        );
+      });
+      if (hasSubOverlap) return false;
+
+      return true;
+    });
+
+    const eligible: ResolvedTeacherInfo[] = [];
+    const blocked: ResolvedTeacherInfo[] = [];
+
+    freeRaw.forEach((candidate) => {
+      if (isTeacherExcludedFromClass(candidate, target.slot.classId, cfg)) {
+        blocked.push(candidate);
+      } else {
+        eligible.push(candidate);
+      }
+    });
+
+    const sortCandidates = (list: ResolvedTeacherInfo[]) =>
+      list.sort((a, b) => {
+        // 1. Prefer matching wing (Upper teachers for VI-XII, Primary teachers for Nursery-V)
+        const aWing = teacherWingMap.get(normalizeTeacherKey(a.name));
+        const bWing = teacherWingMap.get(normalizeTeacherKey(b.name));
+        const aWingMatch = targetIsUpper ? !!aWing?.teachesUpper : !!aWing?.teachesPrimary;
+        const bWingMatch = targetIsUpper ? !!bWing?.teachesUpper : !!bWing?.teachesPrimary;
+        if (aWingMatch && !bWingMatch) return -1;
+        if (!aWingMatch && bWingMatch) return 1;
+
+        // 2. Match subject first if enabled
         if (cfg.preferSameSubject) {
           const targetSubj = (target.slot.subject || '').toLowerCase();
           const aMatch =
@@ -616,15 +769,23 @@ export function analyzeDaySchedule(params: {
           if (aMatch && !bMatch) return -1;
           if (!aMatch && bMatch) return 1;
         }
+
+        // 3. Balance daily teaching load
         if (cfg.balanceWorkload) {
           const aLoad = teacherLoadCount.get(normalizeTeacherKey(a.name)) || 0;
           const bLoad = teacherLoadCount.get(normalizeTeacherKey(b.name)) || 0;
           if (aLoad !== bLoad) return aLoad - bLoad;
         }
-        // Prefer real directory teachers slightly if tied
+
+        // 4. Prefer real directory teachers slightly if tied
         if (a.fromDirectory !== b.fromDirectory) return a.fromDirectory ? -1 : 1;
         return a.name.localeCompare(b.name);
       });
+
+    return {
+      eligible: sortCandidates(eligible),
+      blocked: sortCandidates(blocked),
+    };
   };
 
   // First honor manual substitute overrides so workload & conflicts respect admin choices
@@ -675,6 +836,7 @@ export function analyzeDaySchedule(params: {
         isManualOverride: false,
         substituteStatus: 'break',
         candidateFreeTeachers: [],
+        blockedByExclusionTeachers: [],
       });
       return;
     }
@@ -682,7 +844,11 @@ export function analyzeDaySchedule(params: {
     totalTeachingSlots++;
     const isOrigAbsent = !!p.origKey && absentSourceMap.has(p.origKey);
     const absentSource = isOrigAbsent ? absentSourceMap.get(p.origKey) : undefined;
-    const candidates = isOrigAbsent ? getFreeTeachersForSlot(p) : [];
+    const candidateResult = isOrigAbsent
+      ? getFreeTeachersForSlot(p)
+      : { eligible: [], blocked: [] };
+    const candidates = candidateResult.eligible;
+    const blockedByExclusion = candidateResult.blocked;
     const manualSubName = (cfg.substituteOverrides[p.overrideKey] || '').trim();
 
     let effectiveName = p.slot.teacher || 'Unassigned';
@@ -743,6 +909,7 @@ export function analyzeDaySchedule(params: {
       isManualOverride,
       substituteStatus,
       candidateFreeTeachers: candidates,
+      blockedByExclusionTeachers: blockedByExclusion,
     });
   });
 

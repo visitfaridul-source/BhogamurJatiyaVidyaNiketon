@@ -20,6 +20,8 @@ import {
   Copy,
   Radio,
   AlertTriangle,
+  ShieldBan,
+  Wand2,
 } from 'lucide-react';
 import {
   useWebsite,
@@ -27,6 +29,7 @@ import {
   OnlineClassEvent,
   FeeStructureTier,
   SubstituteDisplayConfig,
+  DEFAULT_UPPER_BLOCKED_CLASSES,
 } from '@/context/WebsiteContext';
 import { useSchool } from '@/context/SchoolContext';
 import {
@@ -34,9 +37,11 @@ import {
   analyzeDaySchedule,
   buildAllAvailableTeachers,
   buildStandardClassRoutine,
+  detectTeacherWingProfile,
   getDayName,
   getEffectiveSubstituteConfig,
   getTodayDateStr,
+  normalizeClassKey,
   normalizeTeacherKey,
 } from '@/lib/substituteEngine';
 import {
@@ -427,6 +432,8 @@ export default function WebsitePagesSettings() {
               analysis={analysis}
               previewTimeMinutes={previewTimeMinutes}
               setPreviewTimeMinutes={setPreviewTimeMinutes}
+              timetableSlots={timetableSlots}
+              configuredClasses={configuredClasses}
             />
           )}
 
@@ -477,6 +484,8 @@ function SubstituteAndDisplayPanel({
   analysis,
   previewTimeMinutes,
   setPreviewTimeMinutes,
+  timetableSlots,
+  configuredClasses,
 }: {
   todayDateStr: string;
   todayDayName: string;
@@ -487,8 +496,13 @@ function SubstituteAndDisplayPanel({
   analysis: ReturnType<typeof analyzeDaySchedule>;
   previewTimeMinutes: number | null;
   setPreviewTimeMinutes: (m: number | null) => void;
+  timetableSlots: TimetableSlot[];
+  configuredClasses: string[];
 }) {
   const [teacherSearch, setTeacherSearch] = useState('');
+  const [exclSearch, setExclSearch] = useState('');
+  const [expandedExclTeacherKey, setExpandedExclTeacherKey] = useState<string | null>(null);
+  const [autoDetectMsg, setAutoDetectMsg] = useState('');
 
   const manualToday = config.manualAbsentByDate[todayDateStr] || [];
   const manualSet = useMemo(() => new Set(manualToday), [manualToday]);
@@ -496,6 +510,121 @@ function SubstituteAndDisplayPanel({
     () => new Set(manualToday.map((x) => normalizeTeacherKey(x))),
     [manualToday]
   );
+
+  // Wing profile per teacher based on saved timetable + resolved day slots
+  const wingProfiles = useMemo(() => {
+    const map = new Map<
+      string,
+      ReturnType<typeof detectTeacherWingProfile>
+    >();
+    const combinedSlots = [...timetableSlots, ...analysis.allSlots];
+    allTeachers.forEach((t) => {
+      const key = normalizeTeacherKey(t.name);
+      map.set(key, detectTeacherWingProfile(t.name, combinedSlots, config.upperBlockedClasses));
+    });
+    return map;
+  }, [allTeachers, timetableSlots, analysis.allSlots, config.upperBlockedClasses]);
+
+  const primaryExclKeys = useMemo(
+    () => new Set((config.primaryMaxTeacherNames || []).map((x) => normalizeTeacherKey(x))),
+    [config.primaryMaxTeacherNames]
+  );
+
+  const togglePrimaryExcluded = (teacherId: string, teacherName: string) => {
+    const key = normalizeTeacherKey(teacherName);
+    const exists =
+      config.primaryMaxTeacherNames.includes(teacherId) || primaryExclKeys.has(key);
+    const next = exists
+      ? config.primaryMaxTeacherNames.filter(
+          (entry) => entry !== teacherId && normalizeTeacherKey(entry) !== key
+        )
+      : [...config.primaryMaxTeacherNames, teacherName];
+    updateConfig({ primaryMaxTeacherNames: next });
+  };
+
+  const toggleProtectedUpperClass = (cls: string) => {
+    const targetKey = normalizeClassKey(cls);
+    const exists = config.upperBlockedClasses.some((c) => normalizeClassKey(c) === targetKey);
+    const next = exists
+      ? config.upperBlockedClasses.filter((c) => normalizeClassKey(c) !== targetKey)
+      : [...config.upperBlockedClasses, cls];
+    updateConfig({ upperBlockedClasses: next });
+  };
+
+  const toggleTeacherSpecificClassBlock = (teacherName: string, cls: string) => {
+    const tKey = normalizeTeacherKey(teacherName);
+    const clsKey = normalizeClassKey(cls);
+    const current = config.teacherExcludedClasses[tKey] || [];
+    const exists = current.some((c) => normalizeClassKey(c) === clsKey);
+    const nextList = exists
+      ? current.filter((c) => normalizeClassKey(c) !== clsKey)
+      : [...current, cls];
+    const nextMap = { ...config.teacherExcludedClasses };
+    if (nextList.length === 0) {
+      delete nextMap[tKey];
+    } else {
+      nextMap[tKey] = nextList;
+    }
+    updateConfig({ teacherExcludedClasses: nextMap });
+  };
+
+  const handleAutoDetectPrimary = () => {
+    const detectedNames: string[] = [];
+    allTeachers.forEach((t) => {
+      const profile = wingProfiles.get(normalizeTeacherKey(t.name));
+      if (profile?.isPrimaryOnly) {
+        detectedNames.push(t.name);
+      }
+    });
+    const mergedKeys = new Set(
+      (config.primaryMaxTeacherNames || []).map((x) => normalizeTeacherKey(x))
+    );
+    const nextList = [...(config.primaryMaxTeacherNames || [])];
+    let added = 0;
+    detectedNames.forEach((name) => {
+      const k = normalizeTeacherKey(name);
+      if (!mergedKeys.has(k)) {
+        mergedKeys.add(k);
+        nextList.push(name);
+        added++;
+      }
+    });
+    updateConfig({
+      enforceWingExclusion: true,
+      primaryMaxTeacherNames: nextList,
+    });
+    setAutoDetectMsg(
+      added > 0
+        ? `Added ${added} Primary (I–V) teacher${added === 1 ? '' : 's'} to exclusion list`
+        : detectedNames.length > 0
+          ? 'All detected Primary teachers are already excluded'
+          : 'No Primary-only teachers detected yet'
+    );
+    window.setTimeout(() => setAutoDetectMsg(''), 3500);
+  };
+
+  const filteredExclTeachers = useMemo(() => {
+    const q = exclSearch.trim().toLowerCase();
+    if (!q) return allTeachers;
+    return allTeachers.filter(
+      (t) =>
+        t.name.toLowerCase().includes(q) ||
+        t.subject.toLowerCase().includes(q)
+    );
+  }, [allTeachers, exclSearch]);
+
+  const upperClassChipOptions = useMemo(() => {
+    const base = [...DEFAULT_UPPER_BLOCKED_CLASSES];
+    const seen = new Set(base.map((c) => normalizeClassKey(c)));
+    (configuredClasses || []).forEach((c) => {
+      const k = normalizeClassKey(c);
+      if (k && !seen.has(k) && /^class_(6|7|8|9|10|11|12)$/.test(k)) {
+        seen.add(k);
+        base.push(c);
+      }
+    });
+    return base;
+  }, [configuredClasses]);
 
   const toggleManualAbsent = (teacherId: string, teacherName: string) => {
     const key = normalizeTeacherKey(teacherName);
@@ -723,6 +852,209 @@ function SubstituteAndDisplayPanel({
         </div>
       </div>
 
+      {/* Row 1.5: Persistent Wing & Class Exclusion List (Class I–V blocked from VI–XII) */}
+      <div className="rounded-xl border border-amber-300 bg-amber-50/40 overflow-hidden">
+        <div className="bg-gradient-to-r from-amber-600 to-orange-500 text-white px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <ShieldBan className="w-4 h-4 shrink-0" />
+            <h3 className="text-xs sm:text-sm font-extrabold truncate">
+              Wing Exclusion List (Class I–V Blocked from Class VI–XII)
+            </h3>
+            <span className="text-[11px] font-bold text-amber-100 tabular-nums shrink-0">
+              · {config.primaryMaxTeacherNames.length} locked
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={handleAutoDetectPrimary}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white text-amber-800 hover:bg-amber-50 text-[11px] font-extrabold cursor-pointer whitespace-nowrap"
+            >
+              <Wand2 className="w-3.5 h-3.5" />
+              Auto-Detect Primary
+            </button>
+            {config.primaryMaxTeacherNames.length > 0 && (
+              <button
+                type="button"
+                onClick={() =>
+                  updateConfig({ primaryMaxTeacherNames: [], teacherExcludedClasses: {} })
+                }
+                className="px-2 py-1 rounded-md bg-white/15 hover:bg-white/25 text-white text-[11px] font-bold cursor-pointer"
+              >
+                Clear All
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() =>
+                updateConfig({ enforceWingExclusion: !config.enforceWingExclusion })
+              }
+              className={`px-2.5 py-1 rounded-md text-[11px] font-extrabold cursor-pointer transition ${
+                config.enforceWingExclusion
+                  ? 'bg-emerald-500 text-emerald-950'
+                  : 'bg-slate-800 text-slate-200'
+              }`}
+            >
+              {config.enforceWingExclusion ? 'Rule ON' : 'Rule OFF'}
+            </button>
+          </div>
+        </div>
+
+        <div className="p-3.5 space-y-3">
+          {autoDetectMsg && (
+            <div className="px-3 py-1.5 rounded-lg bg-emerald-100 border border-emerald-300 text-emerald-900 text-xs font-bold">
+              {autoDetectMsg}
+            </div>
+          )}
+
+          {/* Protected Upper Classes */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-[11px] font-extrabold text-amber-950 mr-1">
+              Protected Upper Classes:
+            </span>
+            {upperClassChipOptions.map((cls) => {
+              const isProtected = config.upperBlockedClasses.some(
+                (c) => normalizeClassKey(c) === normalizeClassKey(cls)
+              );
+              return (
+                <button
+                  key={cls}
+                  type="button"
+                  onClick={() => toggleProtectedUpperClass(cls)}
+                  className={`px-2.5 py-1 rounded-md border text-[11px] font-bold transition cursor-pointer ${
+                    isProtected
+                      ? 'bg-amber-600 text-white border-amber-700'
+                      : 'bg-white text-slate-600 border-slate-300 hover:bg-amber-100'
+                  }`}
+                >
+                  {cls}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Search + Primary-Only Exclusion Teacher List */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="relative flex-1 min-w-[200px] max-w-xs">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2" />
+              <input
+                type="text"
+                placeholder="Search teacher to lock/unlock..."
+                value={exclSearch}
+                onChange={(e) => setExclSearch(e.target.value)}
+                className="w-full pl-8 pr-2.5 py-1.5 text-xs bg-white border border-amber-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500"
+              />
+            </div>
+            <span className="text-[11px] text-amber-900/80 font-medium">
+              Saved permanently · Once set, auto-substitute never assigns Primary-only teachers to Class VI–XII
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-[260px] overflow-y-auto pr-1">
+            {filteredExclTeachers.map((t) => {
+              const key = normalizeTeacherKey(t.name);
+              const isPrimaryExcluded =
+                config.primaryMaxTeacherNames.includes(t.id) || primaryExclKeys.has(key);
+              const specificBlocked = config.teacherExcludedClasses[key] || [];
+              const profile = wingProfiles.get(key);
+              const isExpanded = expandedExclTeacherKey === key;
+
+              return (
+                <div
+                  key={`excl-${t.id}`}
+                  className={`rounded-lg border p-2 transition ${
+                    isPrimaryExcluded || specificBlocked.length > 0
+                      ? 'bg-amber-100/70 border-amber-300'
+                      : 'bg-white border-slate-200'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <TeacherAvatar
+                        name={t.name}
+                        avatar={t.avatar}
+                        size="sm"
+                        toneOverride={
+                          isPrimaryExcluded ? 'bg-amber-600 text-white' : undefined
+                        }
+                      />
+                      <div className="min-w-0 leading-tight">
+                        <div className="text-[11px] font-bold text-slate-900 truncate">
+                          {t.name}
+                        </div>
+                        <div className="text-[10px] text-slate-600 truncate">
+                          {profile?.isPrimaryOnly
+                            ? 'Detected: I–V'
+                            : profile?.teachesUpper
+                              ? 'Teaches VI–XII'
+                              : t.subject}
+                          {specificBlocked.length > 0 && (
+                            <span className="text-rose-700 font-bold">
+                              {' '}
+                              · {specificBlocked.length} custom block
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => togglePrimaryExcluded(t.id, t.name)}
+                        className={`px-2 py-1 rounded text-[10px] font-extrabold transition cursor-pointer whitespace-nowrap ${
+                          isPrimaryExcluded
+                            ? 'bg-amber-600 text-white hover:bg-amber-700'
+                            : 'bg-slate-100 text-slate-700 hover:bg-amber-200'
+                        }`}
+                        title="Toggle exclusion from protected upper classes (VI–XII)"
+                      >
+                        {isPrimaryExcluded ? 'No VI–XII' : 'All'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setExpandedExclTeacherKey(isExpanded ? null : key)
+                        }
+                        className="px-1.5 py-1 rounded text-[10px] font-bold bg-white border border-slate-200 hover:bg-slate-100 text-slate-600 cursor-pointer"
+                        title="Custom class exclusions"
+                      >
+                        {isExpanded ? '−' : '+'}
+                      </button>
+                    </div>
+                  </div>
+
+                  {isExpanded && (
+                    <div className="mt-2 pt-2 border-t border-amber-200/80 flex flex-wrap gap-1">
+                      {configuredClasses.map((cls) => {
+                        const blocked = specificBlocked.some(
+                          (c) => normalizeClassKey(c) === normalizeClassKey(cls)
+                        );
+                        return (
+                          <button
+                            key={`${t.id}-${cls}`}
+                            type="button"
+                            onClick={() => toggleTeacherSpecificClassBlock(t.name, cls)}
+                            className={`px-1.5 py-0.5 rounded text-[10px] font-bold border cursor-pointer ${
+                              blocked
+                                ? 'bg-rose-600 text-white border-rose-700'
+                                : 'bg-white text-slate-600 border-slate-200 hover:bg-rose-50'
+                            }`}
+                          >
+                            {blocked ? `✕ ${cls}` : cls}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
       {/* Row 2: Proxy / Substitute Assignments Table */}
       <div className="rounded-xl border border-slate-200 overflow-hidden bg-white">
         <div className="px-3.5 py-2.5 bg-gradient-to-r from-emerald-700 to-teal-600 text-white flex flex-wrap items-center justify-between gap-2">
@@ -733,7 +1065,7 @@ function SubstituteAndDisplayPanel({
             </h3>
           </div>
           <span className="text-[11px] text-emerald-100">
-            Free teachers with no class during that time are selected automatically
+            Free teachers matched by wing, subject & load (exclusion rules enforced)
           </span>
         </div>
 
@@ -760,9 +1092,13 @@ function SubstituteAndDisplayPanel({
                   const freeNames = new Set(
                     slot.candidateFreeTeachers.map((t) => normalizeTeacherKey(t.name))
                   );
+                  const blockedNames = new Set(
+                    slot.blockedByExclusionTeachers.map((t) => normalizeTeacherKey(t.name))
+                  );
                   const otherTeachers = allTeachers.filter(
                     (t) =>
                       !freeNames.has(normalizeTeacherKey(t.name)) &&
+                      !blockedNames.has(normalizeTeacherKey(t.name)) &&
                       normalizeTeacherKey(t.name) !== slot.originalTeacherKey
                   );
 
@@ -783,7 +1119,7 @@ function SubstituteAndDisplayPanel({
                           {slot.originalTeacherName}
                         </span>
                       </td>
-                      <td className="py-2 px-3 min-w-[210px]">
+                      <td className="py-2 px-3 min-w-[230px]">
                         <div className="flex items-center gap-1.5">
                           <select
                             value={currentOverride}
@@ -800,7 +1136,7 @@ function SubstituteAndDisplayPanel({
                                 : '— Unassigned —'}
                             </option>
                             {slot.candidateFreeTeachers.length > 0 && (
-                              <optgroup label="Free Teachers at This Time">
+                              <optgroup label="Eligible Free Teachers (Same Wing Priority)">
                                 {slot.candidateFreeTeachers.map((t) => (
                                   <option key={t.id} value={t.name}>
                                     {t.name} ({t.subject}) · Free
@@ -808,8 +1144,17 @@ function SubstituteAndDisplayPanel({
                                 ))}
                               </optgroup>
                             )}
+                            {slot.blockedByExclusionTeachers.length > 0 && (
+                              <optgroup label="Blocked by Exclusion Rule (Primary-Only)">
+                                {slot.blockedByExclusionTeachers.map((t) => (
+                                  <option key={t.id} value={t.name}>
+                                    {t.name} ({t.subject}) · Excluded
+                                  </option>
+                                ))}
+                              </optgroup>
+                            )}
                             {otherTeachers.length > 0 && (
-                              <optgroup label="Other Teachers">
+                              <optgroup label="Other / Busy Teachers">
                                 {otherTeachers.map((t) => (
                                   <option key={t.id} value={t.name}>
                                     {t.name} ({t.subject})
@@ -829,6 +1174,13 @@ function SubstituteAndDisplayPanel({
                             </button>
                           )}
                         </div>
+                        {slot.blockedByExclusionTeachers.length > 0 && (
+                          <div className="text-[10px] font-semibold text-amber-800 mt-0.5 flex items-center gap-1">
+                            <ShieldBan className="w-3 h-3 shrink-0" />
+                            {slot.blockedByExclusionTeachers.length} teacher
+                            {slot.blockedByExclusionTeachers.length === 1 ? '' : 's'} blocked by wing rule
+                          </div>
+                        )}
                       </td>
                       <td className="py-2 px-3 text-right whitespace-nowrap font-bold">
                         {slot.isManualOverride ? (
