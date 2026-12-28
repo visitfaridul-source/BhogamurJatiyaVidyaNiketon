@@ -1,45 +1,162 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { Save, Plus, Trash2, Check } from 'lucide-react';
-import { useWebsite, TimetableSlot, OnlineClassEvent, FeeStructureTier, FeeStructureItem } from '@/context/WebsiteContext';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
+import {
+  Save,
+  Plus,
+  Trash2,
+  Check,
+  CalendarClock,
+  UserX,
+  UserCheck,
+  Video,
+  IndianRupee,
+  ExternalLink,
+  Tv,
+  ArrowRightLeft,
+  RotateCcw,
+  SlidersHorizontal,
+  Sparkles,
+  Search,
+  Copy,
+  Radio,
+  AlertTriangle,
+} from 'lucide-react';
+import {
+  useWebsite,
+  TimetableSlot,
+  OnlineClassEvent,
+  FeeStructureTier,
+  SubstituteDisplayConfig,
+} from '@/context/WebsiteContext';
+import { useSchool } from '@/context/SchoolContext';
+import {
+  SCHOOL_DAYS,
+  analyzeDaySchedule,
+  buildAllAvailableTeachers,
+  buildStandardClassRoutine,
+  getDayName,
+  getEffectiveSubstituteConfig,
+  getTodayDateStr,
+  normalizeTeacherKey,
+} from '@/lib/substituteEngine';
+import {
+  AbsentTeacherSlideShowcase,
+  CurrentlyTeachingBoard,
+  TeacherAvatar,
+} from '@/components/timetable/LiveScheduleWidgets';
+
+type TabKey = 'substitute' | 'timetable' | 'onlineClasses' | 'fees';
+
+const TIER_ACCENTS = [
+  'from-indigo-600 to-blue-600',
+  'from-emerald-600 to-teal-600',
+  'from-violet-600 to-purple-600',
+  'from-amber-600 to-orange-500',
+];
+
+const ONLINE_TOP_ACCENTS = [
+  'bg-emerald-600',
+  'bg-indigo-600',
+  'bg-sky-600',
+  'bg-violet-600',
+  'bg-amber-500',
+  'bg-rose-500',
+];
+
+function ToggleSwitch({
+  checked,
+  onChange,
+  label,
+  hint,
+  accentClass = 'bg-indigo-600',
+}: {
+  checked: boolean;
+  onChange: (next: boolean) => void;
+  label: string;
+  hint: string;
+  accentClass?: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={() => onChange(!checked)}
+      className={`w-full text-left flex items-center justify-between gap-3 px-3 py-2.5 rounded-lg border transition cursor-pointer ${
+        checked ? 'border-slate-300 bg-white' : 'border-slate-200 bg-slate-50/70'
+      }`}
+    >
+      <div className="min-w-0">
+        <div className="text-xs font-bold text-slate-900 leading-tight">{label}</div>
+        <div className="text-[11px] text-slate-500 leading-tight mt-0.5">{hint}</div>
+      </div>
+      <span
+        className={`relative inline-flex h-5 w-9 shrink-0 rounded-full transition-colors ${
+          checked ? accentClass : 'bg-slate-300'
+        }`}
+      >
+        <span
+          className={`inline-block h-4 w-4 rounded-full bg-white shadow transform transition-transform mt-0.5 ${
+            checked ? 'translate-x-4.5' : 'translate-x-0.5'
+          }`}
+        />
+      </span>
+    </button>
+  );
+}
 
 export default function WebsitePagesSettings() {
+  const navigate = useNavigate();
   const { settings, updateSettings } = useWebsite();
-  const [activeTab, setActiveTab] = useState<'timetable' | 'onlineClasses' | 'fees'>('timetable');
+  const { teachers, attendanceMap } = useSchool();
+
+  const [activeTab, setActiveTab] = useState<TabKey>('substitute');
+  const [now, setNow] = useState(() => new Date());
+  const [previewTimeMinutes, setPreviewTimeMinutes] = useState<number | null>(null);
+  const [saved, setSaved] = useState(false);
 
   const [timetableSlots, setTimetableSlots] = useState<TimetableSlot[]>(settings.timetableSlots || []);
   const [onlineClasses, setOnlineClasses] = useState<OnlineClassEvent[]>(settings.onlineClasses || []);
   const [feeStructures, setFeeStructures] = useState<FeeStructureTier[]>(settings.feeStructures || []);
-  const [saved, setSaved] = useState(false);
+  const [substituteConfig, setSubstituteConfig] = useState<SubstituteDisplayConfig>(() =>
+    getEffectiveSubstituteConfig(settings.substituteConfig)
+  );
+
+  // Tick live clock every 30s inside settings preview
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(new Date()), 30000);
+    return () => window.clearInterval(id);
+  }, []);
 
   const lastSettingsRef = useRef({
     timetableSlots: settings.timetableSlots || [],
     onlineClasses: settings.onlineClasses || [],
     feeStructures: settings.feeStructures || [],
+    substituteConfig: getEffectiveSubstituteConfig(settings.substituteConfig),
   });
-
   const isDirtyRef = useRef(false);
 
-  // Sync settings -> local states if not actively modified by user
   useEffect(() => {
     if (!isDirtyRef.current) {
+      const nextSub = getEffectiveSubstituteConfig(settings.substituteConfig);
       lastSettingsRef.current = {
         timetableSlots: settings.timetableSlots || [],
         onlineClasses: settings.onlineClasses || [],
         feeStructures: settings.feeStructures || [],
+        substituteConfig: nextSub,
       };
       setTimetableSlots(settings.timetableSlots || []);
       setOnlineClasses(settings.onlineClasses || []);
       setFeeStructures(settings.feeStructures || []);
+      setSubstituteConfig(nextSub);
     }
   }, [settings]);
 
-  // Auto-sync local state changes back to parent context with debounce
   useEffect(() => {
     const baseline = lastSettingsRef.current;
-    const isDifferent = 
+    const isDifferent =
       JSON.stringify(timetableSlots) !== JSON.stringify(baseline.timetableSlots) ||
       JSON.stringify(onlineClasses) !== JSON.stringify(baseline.onlineClasses) ||
-      JSON.stringify(feeStructures) !== JSON.stringify(baseline.feeStructures);
+      JSON.stringify(feeStructures) !== JSON.stringify(baseline.feeStructures) ||
+      JSON.stringify(substituteConfig) !== JSON.stringify(baseline.substituteConfig);
 
     if (isDifferent) {
       isDirtyRef.current = true;
@@ -48,17 +165,18 @@ export default function WebsitePagesSettings() {
           timetableSlots,
           onlineClasses,
           feeStructures,
+          substituteConfig,
         });
-        // Sync reference baseline to prevent duplicate sync loops
         lastSettingsRef.current = {
           timetableSlots,
           onlineClasses,
           feeStructures,
+          substituteConfig,
         };
-      }, 500); // 500ms debounce
+      }, 450);
       return () => clearTimeout(timer);
     }
-  }, [timetableSlots, onlineClasses, feeStructures, updateSettings]);
+  }, [timetableSlots, onlineClasses, feeStructures, substituteConfig, updateSettings]);
 
   const handleSave = () => {
     isDirtyRef.current = false;
@@ -66,276 +184,1338 @@ export default function WebsitePagesSettings() {
       timetableSlots,
       onlineClasses,
       feeStructures,
+      substituteConfig,
     };
     updateSettings(nextVal);
     lastSettingsRef.current = nextVal;
-    
     setSaved(true);
-    setTimeout(() => setSaved(false), 3000);
+    setTimeout(() => setSaved(false), 2600);
+  };
+
+  const todayDateStr = useMemo(() => getTodayDateStr(now), [now]);
+  const todayDayName = useMemo(() => getDayName(now), [now]);
+
+  const configuredClasses = useMemo(() => {
+    const list =
+      settings.timetableClasses && settings.timetableClasses.length > 0
+        ? settings.timetableClasses
+        : [
+            'Ankur (Nursery)',
+            'Prak-Prathomik',
+            'Class 1',
+            'Class 2',
+            'Class 3',
+            'Class 4',
+            'Class 5',
+            'Class 6',
+            'Class 7',
+            'Class 8',
+            'Class 9',
+            'Class 10',
+            'Class 11',
+            'Class 12',
+          ];
+    return list;
+  }, [settings.timetableClasses]);
+
+  const configuredDays = useMemo(
+    () => (settings.timetableDays && settings.timetableDays.length > 0 ? settings.timetableDays : SCHOOL_DAYS),
+    [settings.timetableDays]
+  );
+
+  const allTeachers = useMemo(
+    () => buildAllAvailableTeachers(teachers || [], timetableSlots),
+    [teachers, timetableSlots]
+  );
+
+  const analysis = useMemo(
+    () =>
+      analyzeDaySchedule({
+        now,
+        dateStr: todayDateStr,
+        dayName: todayDayName,
+        classes: configuredClasses,
+        timetableSlots,
+        directoryTeachers: teachers || [],
+        attendanceMap: attendanceMap || {},
+        substituteConfig,
+        previewTimeMinutes,
+        useFallbackForEmptyClasses: true,
+      }),
+    [
+      now,
+      todayDateStr,
+      todayDayName,
+      configuredClasses,
+      timetableSlots,
+      teachers,
+      attendanceMap,
+      substituteConfig,
+      previewTimeMinutes,
+    ]
+  );
+
+  const tabs: { key: TabKey; label: string; icon: React.ReactNode; activeClass: string; badge?: number }[] = [
+    {
+      key: 'substitute',
+      label: 'Substitute & Live',
+      icon: <ArrowRightLeft className="w-3.5 h-3.5" />,
+      activeClass: 'bg-rose-600 text-white border-rose-600',
+      badge: analysis.absentTeachers.length || undefined,
+    },
+    {
+      key: 'timetable',
+      label: 'Timetable',
+      icon: <CalendarClock className="w-3.5 h-3.5" />,
+      activeClass: 'bg-indigo-600 text-white border-indigo-600',
+      badge: timetableSlots.length || undefined,
+    },
+    {
+      key: 'onlineClasses',
+      label: 'Online Classes',
+      icon: <Video className="w-3.5 h-3.5" />,
+      activeClass: 'bg-emerald-600 text-white border-emerald-600',
+      badge: onlineClasses.length || undefined,
+    },
+    {
+      key: 'fees',
+      label: 'Fee Structure',
+      icon: <IndianRupee className="w-3.5 h-3.5" />,
+      activeClass: 'bg-amber-600 text-white border-amber-600',
+      badge: feeStructures.length || undefined,
+    },
+  ];
+
+  const updateSubConfig = (patch: Partial<SubstituteDisplayConfig>) => {
+    setSubstituteConfig((prev) => ({ ...prev, ...patch }));
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-6 rounded-xl border border-slate-200">
-        <div>
-          <h1 className="text-2xl font-bold font-serif text-slate-800">Custom Pages Settings</h1>
-          <p className="text-slate-500 mt-1">Manage data for Timetable, Online Classes, and Fee Structure pages</p>
+    <div className="space-y-4">
+      {/* Compact Colorful Header */}
+      <div className="rounded-xl bg-gradient-to-r from-indigo-700 via-blue-700 to-teal-600 text-white px-4 py-3.5 flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
+        <div className="min-w-0">
+          <h1 className="text-lg sm:text-xl font-extrabold tracking-tight leading-tight">
+            Custom Pages & Live Routine Control
+          </h1>
+          <p className="text-xs text-blue-100 mt-0.5">
+            {todayDayName} · {todayDateStr} · Manage Timetable, Auto-Substitute Teachers, Live Display, Online Classes & Fees
+          </p>
         </div>
-        <button
-          onClick={handleSave}
-          className={`flex items-center gap-2 px-4 py-2 rounded-lg font-semibold transition ${
-            saved 
-              ? 'bg-emerald-500 text-white shadow-emerald-500/10' 
-              : 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-indigo-600/10'
-          }`}
-        >
-          {saved ? <Check size={20} /> : <Save size={20} />}
-          {saved ? 'Saved!' : 'Save Changes'}
-        </button>
+
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => navigate('/timetable')}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 border border-white/25 text-white text-xs font-semibold transition cursor-pointer whitespace-nowrap"
+          >
+            <ExternalLink className="w-3.5 h-3.5" />
+            Live Display
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate('/timetable?tv=1')}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold transition cursor-pointer whitespace-nowrap"
+          >
+            <Tv className="w-3.5 h-3.5" />
+            TV Mode
+          </button>
+          <button
+            type="button"
+            onClick={handleSave}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+              saved
+                ? 'bg-emerald-400 text-emerald-950'
+                : 'bg-white text-indigo-800 hover:bg-indigo-50'
+            }`}
+          >
+            {saved ? <Check className="w-3.5 h-3.5" /> : <Save className="w-3.5 h-3.5" />}
+            {saved ? 'Saved' : 'Save Changes'}
+          </button>
+        </div>
       </div>
 
-      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-        <div className="flex border-b border-slate-200">
-          <button
-            onClick={() => setActiveTab('timetable')}
-            className={`px-6 py-3 text-sm font-medium transition ${activeTab === 'timetable' ? 'border-b-2 border-indigo-600 text-indigo-600 bg-indigo-50/50' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'}`}
-          >
-            Timetable Page
-          </button>
-          <button
-            onClick={() => setActiveTab('onlineClasses')}
-            className={`px-6 py-3 text-sm font-medium transition ${activeTab === 'onlineClasses' ? 'border-b-2 border-indigo-600 text-indigo-600 bg-indigo-50/50' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'}`}
-          >
-            Online Classes
-          </button>
-          <button
-            onClick={() => setActiveTab('fees')}
-            className={`px-6 py-3 text-sm font-medium transition ${activeTab === 'fees' ? 'border-b-2 border-indigo-600 text-indigo-600 bg-indigo-50/50' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'}`}
-          >
-            Fee Structure
-          </button>
+      {/* Economical Colorful Summary Strip */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+        <div className="rounded-lg border border-indigo-200 bg-indigo-50/70 px-3 py-2 flex items-center justify-between gap-2">
+          <div>
+            <div className="text-[11px] font-semibold text-indigo-700">Teaching Now</div>
+            <div className="text-lg font-extrabold text-indigo-950 tabular-nums leading-tight">
+              {analysis.activePeriodSlots.length}
+            </div>
+          </div>
+          <Radio className="w-5 h-5 text-indigo-600 shrink-0" />
         </div>
 
-        <div className="p-6">
+        <div className="rounded-lg border border-rose-200 bg-rose-50/70 px-3 py-2 flex items-center justify-between gap-2">
+          <div>
+            <div className="text-[11px] font-semibold text-rose-700">Absent Today</div>
+            <div className="text-lg font-extrabold text-rose-950 tabular-nums leading-tight">
+              {analysis.absentTeachers.length}
+            </div>
+          </div>
+          <UserX className="w-5 h-5 text-rose-600 shrink-0" />
+        </div>
+
+        <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 px-3 py-2 flex items-center justify-between gap-2">
+          <div>
+            <div className="text-[11px] font-semibold text-emerald-700">Substitutes Assigned</div>
+            <div className="text-lg font-extrabold text-emerald-950 tabular-nums leading-tight">
+              {analysis.coveredSlotsCount}
+              {analysis.unassignedSlotsCount > 0 && (
+                <span className="text-xs font-bold text-amber-700 ml-1">
+                  ({analysis.unassignedSlotsCount} open)
+                </span>
+              )}
+            </div>
+          </div>
+          <ArrowRightLeft className="w-5 h-5 text-emerald-600 shrink-0" />
+        </div>
+
+        <div className="rounded-lg border border-teal-200 bg-teal-50/70 px-3 py-2 flex items-center justify-between gap-2">
+          <div>
+            <div className="text-[11px] font-semibold text-teal-700">Free Teachers Now</div>
+            <div className="text-lg font-extrabold text-teal-950 tabular-nums leading-tight">
+              {analysis.freeTeachersNow.length}
+            </div>
+          </div>
+          <UserCheck className="w-5 h-5 text-teal-600 shrink-0" />
+        </div>
+      </div>
+
+      {/* Main Tabbed Workspace */}
+      <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
+        <div className="px-3 py-2.5 border-b border-slate-200 bg-slate-50 flex flex-wrap items-center gap-1.5">
+          {tabs.map((tab) => {
+            const isActive = activeTab === tab.key;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => setActiveTab(tab.key)}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+                  isActive
+                    ? tab.activeClass
+                    : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+                }`}
+              >
+                {tab.icon}
+                {tab.label}
+                {typeof tab.badge === 'number' && (
+                  <span
+                    className={`ml-0.5 text-[10px] font-bold tabular-nums ${
+                      isActive ? 'text-white/90' : 'text-slate-500'
+                    }`}
+                  >
+                    ({tab.badge})
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="p-3.5 sm:p-4">
+          {activeTab === 'substitute' && (
+            <SubstituteAndDisplayPanel
+              todayDateStr={todayDateStr}
+              todayDayName={todayDayName}
+              allTeachers={allTeachers}
+              attendanceMap={attendanceMap || {}}
+              config={substituteConfig}
+              updateConfig={updateSubConfig}
+              analysis={analysis}
+              previewTimeMinutes={previewTimeMinutes}
+              setPreviewTimeMinutes={setPreviewTimeMinutes}
+            />
+          )}
+
           {activeTab === 'timetable' && (
             <TimetableSettings
               slots={timetableSlots}
               setSlots={setTimetableSlots}
-              classes={settings.timetableClasses || []}
-              days={settings.timetableDays || []}
+              classes={configuredClasses}
+              days={configuredDays}
+              teacherNames={allTeachers.map((t) => t.name)}
             />
           )}
 
           {activeTab === 'onlineClasses' && (
             <OnlineClassesSettings
-               classes={onlineClasses}
-               setClasses={setOnlineClasses}
+              classes={onlineClasses}
+              setClasses={setOnlineClasses}
+              teacherNames={allTeachers.map((t) => t.name)}
             />
           )}
 
           {activeTab === 'fees' && (
             <FeeStructureSettings
-               tiers={feeStructures}
-               setTiers={setFeeStructures}
+              tiers={feeStructures}
+              setTiers={setFeeStructures}
             />
           )}
         </div>
       </div>
+
+      {/* Shared teacher autocomplete datalist */}
+      <datalist id="school-teachers-datalist">
+        {allTeachers.map((t) => (
+          <option key={t.id} value={t.name} />
+        ))}
+      </datalist>
     </div>
   );
 }
 
-function TimetableSettings({ slots, setSlots, classes, days }: { slots: TimetableSlot[], setSlots: any, classes: string[], days: string[] }) {
-  const addSlot = () => setSlots([...slots, { id: Date.now().toString(), classId: classes[0], day: days[0], time: '', subject: '', teacher: '', room: '', type: 'Theory' }]);
-  const updateSlot = (index: number, key: string, value: string) => {
-    const updated = [...slots];
-    updated[index] = { ...updated[index], [key]: value };
-    setSlots(updated);
+function SubstituteAndDisplayPanel({
+  todayDateStr,
+  todayDayName,
+  allTeachers,
+  attendanceMap,
+  config,
+  updateConfig,
+  analysis,
+  previewTimeMinutes,
+  setPreviewTimeMinutes,
+}: {
+  todayDateStr: string;
+  todayDayName: string;
+  allTeachers: ReturnType<typeof buildAllAvailableTeachers>;
+  attendanceMap: Record<string, { status: string; remarks?: string }>;
+  config: SubstituteDisplayConfig;
+  updateConfig: (patch: Partial<SubstituteDisplayConfig>) => void;
+  analysis: ReturnType<typeof analyzeDaySchedule>;
+  previewTimeMinutes: number | null;
+  setPreviewTimeMinutes: (m: number | null) => void;
+}) {
+  const [teacherSearch, setTeacherSearch] = useState('');
+
+  const manualToday = config.manualAbsentByDate[todayDateStr] || [];
+  const manualSet = useMemo(() => new Set(manualToday), [manualToday]);
+  const manualKeys = useMemo(
+    () => new Set(manualToday.map((x) => normalizeTeacherKey(x))),
+    [manualToday]
+  );
+
+  const toggleManualAbsent = (teacherId: string, teacherName: string) => {
+    const key = normalizeTeacherKey(teacherName);
+    const isCurrentlyManual = manualSet.has(teacherId) || manualKeys.has(key);
+    const nextList = isCurrentlyManual
+      ? manualToday.filter((item) => item !== teacherId && normalizeTeacherKey(item) !== key)
+      : [...manualToday, teacherName];
+    updateConfig({
+      manualAbsentByDate: {
+        ...config.manualAbsentByDate,
+        [todayDateStr]: nextList,
+      },
+    });
   };
-  const removeSlot = (index: number) => {
-    const updated = [...slots];
-    updated.splice(index, 1);
-    setSlots(updated);
+
+  const setOverride = (overrideKey: string, teacherName: string) => {
+    const nextOverrides = { ...config.substituteOverrides };
+    if (!teacherName) {
+      delete nextOverrides[overrideKey];
+    } else {
+      nextOverrides[overrideKey] = teacherName;
+    }
+    updateConfig({ substituteOverrides: nextOverrides });
   };
+
+  const clearTodayManualAbsent = () => {
+    const nextMap = { ...config.manualAbsentByDate };
+    delete nextMap[todayDateStr];
+    updateConfig({ manualAbsentByDate: nextMap });
+  };
+
+  const impactedSlots = useMemo(
+    () => analysis.allSlots.filter((s) => s.isOriginalAbsent),
+    [analysis.allSlots]
+  );
+
+  const filteredTeachers = useMemo(() => {
+    const q = teacherSearch.trim().toLowerCase();
+    if (!q) return allTeachers;
+    return allTeachers.filter(
+      (t) =>
+        t.name.toLowerCase().includes(q) ||
+        t.subject.toLowerCase().includes(q)
+    );
+  }, [allTeachers, teacherSearch]);
 
   return (
     <div className="space-y-4">
-      <div className="flex justify-between items-center">
-        <h3 className="text-lg font-semibold">Manage Timetable Slots</h3>
-        <button onClick={addSlot} className="flex items-center gap-2 bg-indigo-50 text-indigo-600 px-3 py-1.5 rounded-lg text-sm font-medium">
-          <Plus size={16} /> Add Slot
-        </button>
+      {/* Row 1: Display & Auto-Substitute Settings */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
+        <div className="lg:col-span-8 rounded-xl border border-indigo-200 bg-indigo-50/40 p-3.5 space-y-2.5">
+          <div className="flex items-center gap-2">
+            <SlidersHorizontal className="w-4 h-4 text-indigo-700" />
+            <h3 className="text-sm font-extrabold text-indigo-950">
+              Auto-Substitute & Display Settings
+            </h3>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+            <ToggleSwitch
+              checked={config.autoAssignSubstitute}
+              onChange={(v) => updateConfig({ autoAssignSubstitute: v })}
+              label="Auto-Assign Free Teacher"
+              hint="Replace absent teacher with free teacher"
+              accentClass="bg-emerald-600"
+            />
+            <ToggleSwitch
+              checked={config.preferSameSubject}
+              onChange={(v) => updateConfig({ preferSameSubject: v })}
+              label="Match Subject First"
+              hint="Prefer free teacher of same subject"
+              accentClass="bg-indigo-600"
+            />
+            <ToggleSwitch
+              checked={config.balanceWorkload}
+              onChange={(v) => updateConfig({ balanceWorkload: v })}
+              label="Balance Daily Load"
+              hint="Pick teacher with fewer periods today"
+              accentClass="bg-sky-600"
+            />
+            <ToggleSwitch
+              checked={config.showLiveTeacherDisplay}
+              onChange={(v) => updateConfig({ showLiveTeacherDisplay: v })}
+              label="Show Live Teaching Board"
+              hint="Show who is taking each class now"
+              accentClass="bg-blue-600"
+            />
+            <ToggleSwitch
+              checked={config.showAbsentTeacherSlider}
+              onChange={(v) => updateConfig({ showAbsentTeacherSlider: v })}
+              label="Absent Slide Animation"
+              hint="Slide carousel of absent teachers"
+              accentClass="bg-rose-600"
+            />
+            <ToggleSwitch
+              checked={config.showFreeTeachersStrip}
+              onChange={(v) => updateConfig({ showFreeTeachersStrip: v })}
+              label="Show Free Teachers Strip"
+              hint="List teachers without class right now"
+              accentClass="bg-teal-600"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-indigo-200/70">
+            <div className="flex items-center gap-2 text-xs font-semibold text-indigo-900">
+              <span>Absent Slide Duration:</span>
+              <input
+                type="range"
+                min={2}
+                max={15}
+                step={1}
+                value={config.absentSlideIntervalSec}
+                onChange={(e) =>
+                  updateConfig({ absentSlideIntervalSec: Number(e.target.value) || 5 })
+                }
+                className="w-28 accent-rose-600 cursor-pointer"
+              />
+              <span className="font-extrabold text-rose-700 tabular-nums w-8">
+                {config.absentSlideIntervalSec}s
+              </span>
+            </div>
+            <span className="text-[11px] text-indigo-800/80">
+              Syncs automatically with live Attendance & /timetable display
+            </span>
+          </div>
+        </div>
+
+        {/* Right: Quick Mark Absent Today */}
+        <div className="lg:col-span-4 rounded-xl border border-rose-200 bg-rose-50/40 p-3.5 flex flex-col max-h-[310px]">
+          <div className="flex items-center justify-between gap-2 mb-2">
+            <div className="flex items-center gap-1.5">
+              <UserX className="w-4 h-4 text-rose-700" />
+              <h3 className="text-xs font-extrabold text-rose-950">
+                Today's Absent Toggle
+              </h3>
+            </div>
+            {manualToday.length > 0 && (
+              <button
+                type="button"
+                onClick={clearTodayManualAbsent}
+                className="text-[11px] font-bold text-rose-700 hover:underline cursor-pointer"
+              >
+                Clear Manual
+              </button>
+            )}
+          </div>
+
+          <div className="relative mb-2">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2" />
+            <input
+              type="text"
+              placeholder="Search teacher..."
+              value={teacherSearch}
+              onChange={(e) => setTeacherSearch(e.target.value)}
+              className="w-full pl-8 pr-2.5 py-1.5 text-xs bg-white border border-rose-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-rose-500"
+            />
+          </div>
+
+          <div className="overflow-y-auto space-y-1 pr-1 flex-1">
+            {filteredTeachers.length === 0 ? (
+              <div className="text-xs text-slate-500 text-center py-4">No teachers found.</div>
+            ) : (
+              filteredTeachers.map((t) => {
+                const key = normalizeTeacherKey(t.name);
+                const attRecord = attendanceMap[`${todayDateStr}:${t.id}`];
+                const isAttAbsent = !!attRecord && attRecord.status === 'Absent';
+                const isManAbsent = manualSet.has(t.id) || manualKeys.has(key);
+                const isAbsent = isAttAbsent || isManAbsent;
+
+                return (
+                  <div
+                    key={t.id}
+                    className={`flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg border text-xs ${
+                      isAbsent
+                        ? 'bg-rose-100/80 border-rose-300'
+                        : 'bg-white border-slate-200'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <TeacherAvatar
+                        name={t.name}
+                        avatar={t.avatar}
+                        size="sm"
+                        toneOverride={isAbsent ? 'bg-rose-600 text-white' : undefined}
+                      />
+                      <div className="min-w-0">
+                        <div className="font-bold text-slate-900 truncate text-[11px]">
+                          {t.name}
+                        </div>
+                        <div className="text-[10px] text-slate-500 truncate">
+                          {t.subject}
+                          {isAttAbsent && (
+                            <span className="text-rose-700 font-bold"> · Attendance Absent</span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={isAttAbsent && !isManAbsent}
+                      onClick={() => toggleManualAbsent(t.id, t.name)}
+                      title={
+                        isAttAbsent && !isManAbsent
+                          ? 'Marked Absent in Attendance module'
+                          : isManAbsent
+                            ? 'Mark Present (remove manual absent)'
+                            : 'Mark Absent for today'
+                      }
+                      className={`px-2 py-1 rounded text-[10px] font-bold whitespace-nowrap shrink-0 transition ${
+                        isAttAbsent && !isManAbsent
+                          ? 'bg-rose-700 text-white opacity-80 cursor-not-allowed'
+                          : isManAbsent
+                            ? 'bg-rose-600 hover:bg-emerald-600 text-white cursor-pointer'
+                            : 'bg-slate-100 hover:bg-rose-600 hover:text-white text-slate-700 cursor-pointer'
+                      }`}
+                    >
+                      {isAbsent ? 'Absent' : 'Mark Absent'}
+                    </button>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </div>
       </div>
 
-      <div className="overflow-x-auto">
-        <table className="w-full text-left text-sm border-collapse rounded-lg overflow-hidden border border-slate-200">
-          <thead className="bg-slate-50">
+      {/* Row 2: Proxy / Substitute Assignments Table */}
+      <div className="rounded-xl border border-slate-200 overflow-hidden bg-white">
+        <div className="px-3.5 py-2.5 bg-gradient-to-r from-emerald-700 to-teal-600 text-white flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <ArrowRightLeft className="w-4 h-4" />
+            <h3 className="text-xs sm:text-sm font-bold">
+              Substitute / Proxy Class Assignments ({impactedSlots.length})
+            </h3>
+          </div>
+          <span className="text-[11px] text-emerald-100">
+            Free teachers with no class during that time are selected automatically
+          </span>
+        </div>
+
+        {impactedSlots.length === 0 ? (
+          <div className="px-4 py-6 text-center text-xs text-slate-500">
+            No classes affected by absent teachers on {todayDayName}. Toggle any teacher absent above (or mark them Absent in Attendance) to see automatic free-teacher proxy assignments.
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="bg-slate-50 border-b border-slate-200 text-slate-600">
+                  <th className="py-2 px-3 font-bold">Class & Period</th>
+                  <th className="py-2 px-3 font-bold">Time</th>
+                  <th className="py-2 px-3 font-bold">Subject</th>
+                  <th className="py-2 px-3 font-bold">Absent Teacher</th>
+                  <th className="py-2 px-3 font-bold">Assigned Free Teacher (Override)</th>
+                  <th className="py-2 px-3 font-bold text-right">Mode</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {impactedSlots.map((slot) => {
+                  const currentOverride = config.substituteOverrides[slot.overrideKey] || '';
+                  const freeNames = new Set(
+                    slot.candidateFreeTeachers.map((t) => normalizeTeacherKey(t.name))
+                  );
+                  const otherTeachers = allTeachers.filter(
+                    (t) =>
+                      !freeNames.has(normalizeTeacherKey(t.name)) &&
+                      normalizeTeacherKey(t.name) !== slot.originalTeacherKey
+                  );
+
+                  return (
+                    <tr key={slot.overrideKey} className="hover:bg-slate-50/80">
+                      <td className="py-2 px-3 font-bold text-slate-900 whitespace-nowrap">
+                        {slot.classId}{' '}
+                        <span className="text-indigo-700">· {slot.periodLabel}</span>
+                      </td>
+                      <td className="py-2 px-3 text-slate-700 tabular-nums whitespace-nowrap">
+                        {slot.time}
+                      </td>
+                      <td className="py-2 px-3 font-semibold text-slate-800 whitespace-nowrap">
+                        {slot.subject}
+                      </td>
+                      <td className="py-2 px-3 whitespace-nowrap">
+                        <span className="font-semibold text-rose-700 line-through">
+                          {slot.originalTeacherName}
+                        </span>
+                      </td>
+                      <td className="py-2 px-3 min-w-[210px]">
+                        <div className="flex items-center gap-1.5">
+                          <select
+                            value={currentOverride}
+                            onChange={(e) => setOverride(slot.overrideKey, e.target.value)}
+                            className={`w-full px-2 py-1 rounded border text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500 ${
+                              slot.substituteStatus === 'unassigned'
+                                ? 'border-amber-400 bg-amber-50 text-amber-900'
+                                : 'border-emerald-300 bg-emerald-50/60 text-emerald-950'
+                            }`}
+                          >
+                            <option value="">
+                              {config.autoAssignSubstitute && slot.candidateFreeTeachers.length > 0
+                                ? `Auto: ${slot.candidateFreeTeachers[0].name} (Free)`
+                                : '— Unassigned —'}
+                            </option>
+                            {slot.candidateFreeTeachers.length > 0 && (
+                              <optgroup label="Free Teachers at This Time">
+                                {slot.candidateFreeTeachers.map((t) => (
+                                  <option key={t.id} value={t.name}>
+                                    {t.name} ({t.subject}) · Free
+                                  </option>
+                                ))}
+                              </optgroup>
+                            )}
+                            {otherTeachers.length > 0 && (
+                              <optgroup label="Other Teachers">
+                                {otherTeachers.map((t) => (
+                                  <option key={t.id} value={t.name}>
+                                    {t.name} ({t.subject})
+                                  </option>
+                                ))}
+                              </optgroup>
+                            )}
+                          </select>
+                          {currentOverride && (
+                            <button
+                              type="button"
+                              onClick={() => setOverride(slot.overrideKey, '')}
+                              title="Reset to Auto-Pick Free Teacher"
+                              className="p-1.5 rounded border border-slate-200 hover:bg-slate-100 text-slate-600 cursor-pointer shrink-0"
+                            >
+                              <RotateCcw className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                      <td className="py-2 px-3 text-right whitespace-nowrap font-bold">
+                        {slot.isManualOverride ? (
+                          <span className="text-indigo-700">Manual</span>
+                        ) : slot.isSubstitute ? (
+                          <span className="text-emerald-700">Auto Free</span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 text-amber-700">
+                            <AlertTriangle className="w-3 h-3" /> Open
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {/* Row 3: Live Display & Absent Slide Preview */}
+      <div className="space-y-3 pt-1">
+        <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-slate-600">
+          <Sparkles className="w-3.5 h-3.5 text-indigo-600" />
+          Live Public Display Preview (/timetable)
+        </div>
+
+        {config.showAbsentTeacherSlider && (
+          <AbsentTeacherSlideShowcase
+            absentTeachers={analysis.absentTeachers}
+            intervalSec={config.absentSlideIntervalSec}
+            compact
+            dayName={todayDayName}
+          />
+        )}
+
+        {config.showLiveTeacherDisplay && (
+          <CurrentlyTeachingBoard
+            analysis={analysis}
+            previewTimeMinutes={previewTimeMinutes}
+            onSelectPreviewTime={setPreviewTimeMinutes}
+            showFreeStrip={config.showFreeTeachersStrip}
+            compact
+          />
+        )}
+      </div>
+    </div>
+  );
+}
+
+function TimetableSettings({
+  slots,
+  setSlots,
+  classes,
+  days,
+  teacherNames,
+}: {
+  slots: TimetableSlot[];
+  setSlots: React.Dispatch<React.SetStateAction<TimetableSlot[]>>;
+  classes: string[];
+  days: string[];
+  teacherNames: string[];
+}) {
+  const [filterClass, setFilterClass] = useState<string>('ALL');
+  const [filterDay, setFilterDay] = useState<string>('ALL');
+  const [search, setSearch] = useState('');
+
+  const addSlot = () => {
+    const defaultClass = filterClass !== 'ALL' ? filterClass : classes[0] || 'Class 1';
+    const defaultDay = filterDay !== 'ALL' ? filterDay : days[0] || 'Monday';
+    setSlots((prev) => [
+      ...prev,
+      {
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        classId: defaultClass,
+        day: defaultDay,
+        period: '1st',
+        time: '9:30 AM – 10:10 AM',
+        subject: '',
+        teacher: teacherNames[0] || '',
+        room: '',
+        type: 'Theory',
+      },
+    ]);
+  };
+
+  const loadStandardRoutine = () => {
+    const targetClass = filterClass !== 'ALL' ? filterClass : classes[0] || 'Class 1';
+    const targetDay = filterDay !== 'ALL' ? filterDay : days[0] || 'Monday';
+    const template = buildStandardClassRoutine(targetClass, targetDay).map((item, idx) => ({
+      ...item,
+      id: `${Date.now()}-${idx}`,
+    }));
+    setSlots((prev) => {
+      const filtered = prev.filter(
+        (s) =>
+          !(
+            s.classId?.toLowerCase() === targetClass.toLowerCase() &&
+            s.day?.toLowerCase() === targetDay.toLowerCase()
+          )
+      );
+      return [...filtered, ...template];
+    });
+  };
+
+  const updateSlotById = (id: string, key: keyof TimetableSlot, value: string) => {
+    setSlots((prev) => prev.map((s) => (s.id === id ? { ...s, [key]: value } : s)));
+  };
+
+  const removeSlotById = (id: string) => {
+    setSlots((prev) => prev.filter((s) => s.id !== id));
+  };
+
+  const filteredSlots = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return slots.filter((s) => {
+      if (filterClass !== 'ALL' && s.classId !== filterClass) return false;
+      if (filterDay !== 'ALL' && s.day !== filterDay) return false;
+      if (
+        q &&
+        !(
+          (s.subject || '').toLowerCase().includes(q) ||
+          (s.teacher || '').toLowerCase().includes(q) ||
+          (s.classId || '').toLowerCase().includes(q) ||
+          (s.room || '').toLowerCase().includes(q)
+        )
+      ) {
+        return false;
+      }
+      return true;
+    });
+  }, [slots, filterClass, filterDay, search]);
+
+  return (
+    <div className="space-y-3">
+      {/* Compact filter + action bar */}
+      <div className="flex flex-wrap items-center justify-between gap-2 bg-indigo-50/60 border border-indigo-200 rounded-lg p-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            value={filterClass}
+            onChange={(e) => setFilterClass(e.target.value)}
+            className="px-2.5 py-1.5 text-xs font-semibold bg-white border border-indigo-200 rounded-md"
+          >
+            <option value="ALL">All Classes</option>
+            {classes.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={filterDay}
+            onChange={(e) => setFilterDay(e.target.value)}
+            className="px-2.5 py-1.5 text-xs font-semibold bg-white border border-indigo-200 rounded-md"
+          >
+            <option value="ALL">All Days</option>
+            {days.map((d) => (
+              <option key={d} value={d}>
+                {d}
+              </option>
+            ))}
+          </select>
+
+          <div className="relative">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2 top-2" />
+            <input
+              type="text"
+              placeholder="Search subject/teacher..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="pl-7 pr-2.5 py-1.5 text-xs bg-white border border-indigo-200 rounded-md w-44"
+            />
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={loadStandardRoutine}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-white border border-indigo-300 text-indigo-700 hover:bg-indigo-100 text-xs font-bold cursor-pointer whitespace-nowrap"
+          >
+            <Copy className="w-3.5 h-3.5" />
+            Fill Standard Day
+          </button>
+          <button
+            type="button"
+            onClick={addSlot}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer whitespace-nowrap"
+          >
+            <Plus className="w-3.5 h-3.5" /> Add Slot
+          </button>
+        </div>
+      </div>
+
+      {/* Compact Dense Routine Table */}
+      <div className="overflow-x-auto rounded-lg border border-slate-200">
+        <table className="w-full text-left text-xs border-collapse">
+          <thead className="bg-slate-100 text-slate-700">
             <tr>
-              <th className="p-3 border-b border-slate-200 font-semibold">Class</th>
-              <th className="p-3 border-b border-slate-200 font-semibold">Day</th>
-              <th className="p-3 border-b border-slate-200 font-semibold">Time</th>
-              <th className="p-3 border-b border-slate-200 font-semibold">Subject</th>
-              <th className="p-3 border-b border-slate-200 font-semibold">Type</th>
-              <th className="p-3 border-b border-slate-200 font-semibold">Teacher</th>
-              <th className="p-3 border-b border-slate-200 font-semibold">Actions</th>
+              <th className="p-2 border-b border-slate-200 font-bold">Class</th>
+              <th className="p-2 border-b border-slate-200 font-bold">Day</th>
+              <th className="p-2 border-b border-slate-200 font-bold w-20">Period</th>
+              <th className="p-2 border-b border-slate-200 font-bold min-w-[140px]">Time</th>
+              <th className="p-2 border-b border-slate-200 font-bold min-w-[120px]">Subject</th>
+              <th className="p-2 border-b border-slate-200 font-bold">Type</th>
+              <th className="p-2 border-b border-slate-200 font-bold min-w-[145px]">Teacher</th>
+              <th className="p-2 border-b border-slate-200 font-bold w-24">Room</th>
+              <th className="p-2 border-b border-slate-200 font-bold w-10 text-center">Del</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
-            {slots.map((slot, idx) => (
-              <tr key={slot.id} className="bg-white">
-                <td className="p-2"><select className="w-full p-2 border rounded-md" value={slot.classId} onChange={e => updateSlot(idx, 'classId', e.target.value)}>{classes.map(c => <option key={c} value={c}>{c}</option>)}</select></td>
-                <td className="p-2"><select className="w-full p-2 border rounded-md" value={slot.day} onChange={e => updateSlot(idx, 'day', e.target.value)}>{days.map(d => <option key={d} value={d}>{d}</option>)}</select></td>
-                <td className="p-2"><input type="text" className="w-full p-2 border rounded-md" placeholder="e.g. 08:00 AM" value={slot.time} onChange={e => updateSlot(idx, 'time', e.target.value)} /></td>
-                <td className="p-2"><input type="text" className="w-full p-2 border rounded-md" placeholder="Subject" value={slot.subject} onChange={e => updateSlot(idx, 'subject', e.target.value)} /></td>
-                <td className="p-2"><select className="w-full p-2 border rounded-md" value={slot.type} onChange={e => updateSlot(idx, 'type', e.target.value)}><option value="Theory">Theory</option><option value="Practical">Practical</option><option value="Break">Break</option></select></td>
-                <td className="p-2"><input type="text" className="w-full p-2 border rounded-md" placeholder="Teacher" value={slot.teacher} onChange={e => updateSlot(idx, 'teacher', e.target.value)} /></td>
-                <td className="p-2"><button onClick={() => removeSlot(idx)} className="p-2 text-red-500 hover:bg-red-50 rounded-md"><Trash2 size={16} /></button></td>
+            {filteredSlots.map((slot) => (
+              <tr
+                key={slot.id}
+                className={slot.type === 'Break' ? 'bg-amber-50/40' : 'bg-white hover:bg-slate-50/70'}
+              >
+                <td className="p-1.5">
+                  <select
+                    className="w-full px-1.5 py-1 border border-slate-200 rounded text-xs"
+                    value={slot.classId || ''}
+                    onChange={(e) => updateSlotById(slot.id, 'classId', e.target.value)}
+                  >
+                    {!classes.includes(slot.classId) && slot.classId && (
+                      <option value={slot.classId}>{slot.classId}</option>
+                    )}
+                    {classes.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </select>
+                </td>
+                <td className="p-1.5">
+                  <select
+                    className="w-full px-1.5 py-1 border border-slate-200 rounded text-xs"
+                    value={slot.day || ''}
+                    onChange={(e) => updateSlotById(slot.id, 'day', e.target.value)}
+                  >
+                    {days.map((d) => (
+                      <option key={d} value={d}>
+                        {d}
+                      </option>
+                    ))}
+                  </select>
+                </td>
+                <td className="p-1.5">
+                  <input
+                    type="text"
+                    className="w-full px-1.5 py-1 border border-slate-200 rounded text-xs"
+                    placeholder="1st"
+                    value={slot.period || ''}
+                    onChange={(e) => updateSlotById(slot.id, 'period', e.target.value)}
+                  />
+                </td>
+                <td className="p-1.5">
+                  <input
+                    type="text"
+                    className="w-full px-1.5 py-1 border border-slate-200 rounded text-xs tabular-nums"
+                    placeholder="9:30 AM – 10:10 AM"
+                    value={slot.time || ''}
+                    onChange={(e) => updateSlotById(slot.id, 'time', e.target.value)}
+                  />
+                </td>
+                <td className="p-1.5">
+                  <input
+                    type="text"
+                    className="w-full px-1.5 py-1 border border-slate-200 rounded text-xs font-medium"
+                    placeholder="Subject"
+                    value={slot.subject || ''}
+                    onChange={(e) => updateSlotById(slot.id, 'subject', e.target.value)}
+                  />
+                </td>
+                <td className="p-1.5">
+                  <select
+                    className="w-full px-1.5 py-1 border border-slate-200 rounded text-xs"
+                    value={slot.type || 'Theory'}
+                    onChange={(e) => updateSlotById(slot.id, 'type', e.target.value)}
+                  >
+                    <option value="Theory">Theory</option>
+                    <option value="Practical">Practical</option>
+                    <option value="Break">Break</option>
+                  </select>
+                </td>
+                <td className="p-1.5">
+                  <input
+                    type="text"
+                    list="school-teachers-datalist"
+                    className="w-full px-1.5 py-1 border border-slate-200 rounded text-xs"
+                    placeholder="Select or type teacher"
+                    value={slot.teacher || ''}
+                    onChange={(e) => updateSlotById(slot.id, 'teacher', e.target.value)}
+                  />
+                </td>
+                <td className="p-1.5">
+                  <input
+                    type="text"
+                    className="w-full px-1.5 py-1 border border-slate-200 rounded text-xs"
+                    placeholder="Room 101"
+                    value={slot.room || ''}
+                    onChange={(e) => updateSlotById(slot.id, 'room', e.target.value)}
+                  />
+                </td>
+                <td className="p-1.5 text-center">
+                  <button
+                    type="button"
+                    onClick={() => removeSlotById(slot.id)}
+                    className="p-1 text-rose-600 hover:bg-rose-50 rounded cursor-pointer"
+                    title="Delete slot"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </td>
               </tr>
             ))}
           </tbody>
         </table>
-        {slots.length === 0 && <p className="text-center text-slate-500 py-6">No slots found.</p>}
+
+        {filteredSlots.length === 0 && (
+          <div className="text-center text-slate-500 py-8 text-xs">
+            No custom timetable slots match this filter. Click <strong>Add Slot</strong> or{' '}
+            <strong>Fill Standard Day</strong> to populate quickly.
+          </div>
+        )}
       </div>
     </div>
   );
 }
 
-function OnlineClassesSettings({ classes, setClasses }: { classes: OnlineClassEvent[], setClasses: any }) {
-  const addClass = () => setClasses([...classes, { id: Date.now().toString(), subject: '', class: '', teacher: '', time: '', students: 0, meetLink: '' }]);
-  const updateClass = (index: number, key: string, value: string | number) => {
-    const updated = [...classes];
-    updated[index] = { ...updated[index], [key]: value };
-    setClasses(updated);
+function OnlineClassesSettings({
+  classes,
+  setClasses,
+  teacherNames,
+}: {
+  classes: OnlineClassEvent[];
+  setClasses: React.Dispatch<React.SetStateAction<OnlineClassEvent[]>>;
+  teacherNames: string[];
+}) {
+  const addClass = () =>
+    setClasses((prev) => [
+      ...prev,
+      {
+        id: Date.now().toString(),
+        subject: '',
+        class: '',
+        teacher: teacherNames[0] || '',
+        time: '',
+        students: 0,
+        meetLink: '',
+      },
+    ]);
+
+  const updateClass = (index: number, key: keyof OnlineClassEvent, value: string | number) => {
+    setClasses((prev) => {
+      const updated = [...prev];
+      updated[index] = { ...updated[index], [key]: value };
+      return updated;
+    });
   };
+
   const removeClass = (index: number) => {
-    const updated = [...classes];
-    updated.splice(index, 1);
-    setClasses(updated);
+    setClasses((prev) => prev.filter((_, i) => i !== index));
   };
 
   return (
-    <div className="space-y-4">
-      <div className="flex justify-between items-center">
-        <h3 className="text-lg font-semibold">Manage Online Classes</h3>
-        <button onClick={addClass} className="flex items-center gap-2 bg-indigo-50 text-indigo-600 px-3 py-1.5 rounded-lg text-sm font-medium">
-          <Plus size={16} /> Add Class
+    <div className="space-y-3">
+      <div className="flex items-center justify-between gap-2 bg-emerald-50/70 border border-emerald-200 rounded-lg px-3 py-2">
+        <h3 className="text-sm font-extrabold text-emerald-950">
+          Live Online Classes ({classes.length})
+        </h3>
+        <button
+          type="button"
+          onClick={addClass}
+          className="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-md text-xs font-bold cursor-pointer"
+        >
+          <Plus className="w-3.5 h-3.5" /> Add Class
         </button>
       </div>
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-         {classes.map((cls, idx) => (
-             <div key={cls.id} className="border border-slate-200 rounded-lg p-4 space-y-3 relative group">
-                <button onClick={() => removeClass(idx)} className="absolute top-2 right-2 p-1.5 bg-white text-red-500 rounded hover:bg-red-50 border border-slate-100 shadow-sm opacity-0 group-hover:opacity-100 transition-opacity">
-                   <Trash2 size={14} />
+
+      <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+        {classes.map((cls, idx) => (
+          <div
+            key={cls.id}
+            className="border border-slate-200 rounded-lg overflow-hidden bg-white flex flex-col"
+          >
+            <div className={`h-1 w-full ${ONLINE_TOP_ACCENTS[idx % ONLINE_TOP_ACCENTS.length]}`} />
+            <div className="p-3 space-y-2 relative">
+              <div className="flex items-center justify-between gap-2">
+                <label className="text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                  Subject & Topic
+                </label>
+                <button
+                  type="button"
+                  onClick={() => removeClass(idx)}
+                  className="p-1 text-rose-500 hover:bg-rose-50 rounded cursor-pointer"
+                  title="Remove class"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
                 </button>
+              </div>
+              <input
+                type="text"
+                className="w-full px-2 py-1.5 border border-slate-200 rounded text-xs font-semibold"
+                placeholder="e.g. Mathematics (Algebra)"
+                value={cls.subject || ''}
+                onChange={(e) => updateClass(idx, 'subject', e.target.value)}
+              />
+              <div className="grid grid-cols-2 gap-2">
                 <div>
-                   <label className="text-xs font-semibold text-slate-500 mb-1 block">Subject & Topic</label>
-                   <input type="text" className="w-full p-2 border rounded-md text-sm" value={cls.subject} onChange={e => updateClass(idx, 'subject', e.target.value)} />
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                   <div>
-                     <label className="text-xs font-semibold text-slate-500 mb-1 block">Class Name</label>
-                     <input type="text" className="w-full p-2 border rounded-md text-sm" value={cls.class} onChange={e => updateClass(idx, 'class', e.target.value)} />
-                   </div>
-                   <div>
-                     <label className="text-xs font-semibold text-slate-500 mb-1 block">Students</label>
-                     <input type="number" className="w-full p-2 border rounded-md text-sm" value={cls.students} onChange={e => updateClass(idx, 'students', parseInt(e.target.value))} />
-                   </div>
-                </div>
-                <div>
-                   <label className="text-xs font-semibold text-slate-500 mb-1 block">Teacher</label>
-                   <input type="text" className="w-full p-2 border rounded-md text-sm" value={cls.teacher} onChange={e => updateClass(idx, 'teacher', e.target.value)} />
-                </div>
-                <div>
-                   <label className="text-xs font-semibold text-slate-500 mb-1 block">Time</label>
-                   <input type="text" className="w-full p-2 border rounded-md text-sm" value={cls.time} onChange={e => updateClass(idx, 'time', e.target.value)} />
+                  <label className="text-[10px] font-bold text-slate-500 block mb-0.5">Class</label>
+                  <input
+                    type="text"
+                    className="w-full px-2 py-1 border border-slate-200 rounded text-xs"
+                    value={cls.class || ''}
+                    onChange={(e) => updateClass(idx, 'class', e.target.value)}
+                  />
                 </div>
                 <div>
-                   <label className="text-xs font-semibold text-slate-500 mb-1 block">Meeting Link</label>
-                   <input type="text" className="w-full p-2 border rounded-md text-sm" value={cls.meetLink} onChange={e => updateClass(idx, 'meetLink', e.target.value)} />
+                  <label className="text-[10px] font-bold text-slate-500 block mb-0.5">Students</label>
+                  <input
+                    type="number"
+                    className="w-full px-2 py-1 border border-slate-200 rounded text-xs tabular-nums"
+                    value={cls.students || 0}
+                    onChange={(e) => updateClass(idx, 'students', parseInt(e.target.value, 10) || 0)}
+                  />
                 </div>
-             </div>
-         ))}
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="text-[10px] font-bold text-slate-500 block mb-0.5">Teacher</label>
+                  <input
+                    type="text"
+                    list="school-teachers-datalist"
+                    className="w-full px-2 py-1 border border-slate-200 rounded text-xs"
+                    value={cls.teacher || ''}
+                    onChange={(e) => updateClass(idx, 'teacher', e.target.value)}
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] font-bold text-slate-500 block mb-0.5">Time</label>
+                  <input
+                    type="text"
+                    className="w-full px-2 py-1 border border-slate-200 rounded text-xs tabular-nums"
+                    value={cls.time || ''}
+                    onChange={(e) => updateClass(idx, 'time', e.target.value)}
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="text-[10px] font-bold text-slate-500 block mb-0.5">
+                  Meeting Link
+                </label>
+                <input
+                  type="text"
+                  className="w-full px-2 py-1 border border-slate-200 rounded text-xs text-blue-700"
+                  placeholder="https://meet.google.com/..."
+                  value={cls.meetLink || ''}
+                  onChange={(e) => updateClass(idx, 'meetLink', e.target.value)}
+                />
+              </div>
+            </div>
+          </div>
+        ))}
       </div>
-      {classes.length === 0 && <p className="text-center text-slate-500 py-6">No online classes scheduled.</p>}
+
+      {classes.length === 0 && (
+        <p className="text-center text-slate-500 py-6 text-xs">No online classes scheduled.</p>
+      )}
     </div>
   );
 }
 
-function FeeStructureSettings({ tiers, setTiers }: { tiers: FeeStructureTier[], setTiers: any }) {
-  const addTier = () => setTiers([...tiers, { id: Date.now().toString(), tierName: 'New Section', tierSubtitle: '', items: [] }]);
-  const updateTier = (idx: number, key: string, value: string) => {
-     const up = [...tiers];
-     up[idx] = { ...up[idx], [key]: value };
-     setTiers(up);
+function FeeStructureSettings({
+  tiers,
+  setTiers,
+}: {
+  tiers: FeeStructureTier[];
+  setTiers: React.Dispatch<React.SetStateAction<FeeStructureTier[]>>;
+}) {
+  const addTier = () =>
+    setTiers((prev) => [
+      ...prev,
+      { id: Date.now().toString(), tierName: 'New Section', tierSubtitle: '', items: [] },
+    ]);
+
+  const updateTier = (idx: number, key: 'tierName' | 'tierSubtitle', value: string) => {
+    setTiers((prev) => prev.map((t, i) => (i === idx ? { ...t, [key]: value } : t)));
   };
+
   const removeTier = (idx: number) => {
-     const up = [...tiers]; up.splice(idx, 1); setTiers(up);
+    setTiers((prev) => prev.filter((_, i) => i !== idx));
   };
 
   const addItem = (tierIdx: number) => {
-     const up = [...tiers];
-     up[tierIdx].items.push({ id: Date.now().toString(), class: '', admissionFee: '', tuitionFee: '', annualFee: '', totalAnnual: '' });
-     setTiers(up);
+    setTiers((prev) =>
+      prev.map((t, i) =>
+        i === tierIdx
+          ? {
+              ...t,
+              items: [
+                ...t.items,
+                {
+                  id: Date.now().toString(),
+                  class: '',
+                  admissionFee: '',
+                  tuitionFee: '',
+                  annualFee: '',
+                  totalAnnual: '',
+                },
+              ],
+            }
+          : t
+      )
+    );
   };
-  const updateItem = (tierIdx: number, itemIdx: number, key: string, value: string) => {
-     const up = [...tiers];
-     up[tierIdx].items[itemIdx] = { ...up[tierIdx].items[itemIdx], [key]: value };
-     setTiers(up);
+
+  const updateItem = (
+    tierIdx: number,
+    itemIdx: number,
+    key: 'class' | 'admissionFee' | 'tuitionFee' | 'annualFee' | 'totalAnnual',
+    value: string
+  ) => {
+    setTiers((prev) =>
+      prev.map((t, i) =>
+        i === tierIdx
+          ? {
+              ...t,
+              items: t.items.map((item, j) => (j === itemIdx ? { ...item, [key]: value } : item)),
+            }
+          : t
+      )
+    );
   };
+
   const removeItem = (tierIdx: number, itemIdx: number) => {
-     const up = [...tiers];
-     up[tierIdx].items.splice(itemIdx, 1);
-     setTiers(up);
+    setTiers((prev) =>
+      prev.map((t, i) =>
+        i === tierIdx ? { ...t, items: t.items.filter((_, j) => j !== itemIdx) } : t
+      )
+    );
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex justify-between items-center">
-        <h3 className="text-lg font-semibold">Manage Fee Structures</h3>
-        <button onClick={addTier} className="flex items-center gap-2 bg-indigo-50 text-indigo-600 px-3 py-1.5 rounded-lg text-sm font-medium">
-          <Plus size={16} /> Add Section
+    <div className="space-y-3.5">
+      <div className="flex items-center justify-between gap-2 bg-amber-50/70 border border-amber-200 rounded-lg px-3 py-2">
+        <h3 className="text-sm font-extrabold text-amber-950">
+          Fee Structure Tiers ({tiers.length})
+        </h3>
+        <button
+          type="button"
+          onClick={addTier}
+          className="inline-flex items-center gap-1.5 bg-amber-600 hover:bg-amber-700 text-white px-3 py-1.5 rounded-md text-xs font-bold cursor-pointer"
+        >
+          <Plus className="w-3.5 h-3.5" /> Add Section
         </button>
       </div>
 
       {tiers.map((tier, tierIdx) => (
-         <div key={tier.id} className="border border-slate-200 rounded-xl p-6 relative">
-            <button onClick={() => removeTier(tierIdx)} className="absolute top-4 right-4 p-2 text-red-500 bg-red-50 rounded-lg hover:bg-red-100">
-               <Trash2 size={16} />
-            </button>
-            <div className="grid md:grid-cols-2 gap-4 mb-6">
-               <div>
-                 <label className="text-sm font-semibold text-slate-700 block mb-1">Section Title</label>
-                 <input type="text" className="w-full p-2 border rounded-md" value={tier.tierName} onChange={e => updateTier(tierIdx, 'tierName', e.target.value)} />
-               </div>
-               <div>
-                 <label className="text-sm font-semibold text-slate-700 block mb-1">Subtitle</label>
-                 <input type="text" className="w-full p-2 border rounded-md" value={tier.tierSubtitle} onChange={e => updateTier(tierIdx, 'tierSubtitle', e.target.value)} />
-               </div>
+        <div
+          key={tier.id}
+          className="border border-slate-200 rounded-xl overflow-hidden bg-white"
+        >
+          <div
+            className={`bg-gradient-to-r ${TIER_ACCENTS[tierIdx % TIER_ACCENTS.length]} text-white px-3.5 py-2 flex flex-wrap items-center justify-between gap-2`}
+          >
+            <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
+              <input
+                type="text"
+                className="bg-white/15 border border-white/25 placeholder-white/70 text-white rounded px-2 py-1 text-xs font-bold w-48"
+                placeholder="Section Title"
+                value={tier.tierName || ''}
+                onChange={(e) => updateTier(tierIdx, 'tierName', e.target.value)}
+              />
+              <input
+                type="text"
+                className="bg-white/10 border border-white/20 placeholder-white/70 text-white rounded px-2 py-1 text-xs flex-1 min-w-[160px]"
+                placeholder="Short subtitle..."
+                value={tier.tierSubtitle || ''}
+                onChange={(e) => updateTier(tierIdx, 'tierSubtitle', e.target.value)}
+              />
             </div>
 
-            <div className="bg-slate-50 border border-slate-200 rounded-lg p-4">
-               <div className="flex justify-between items-center mb-4">
-                  <h4 className="font-semibold text-slate-800">Fee Items</h4>
-                  <button onClick={() => addItem(tierIdx)} className="text-sm font-medium text-indigo-600 hover:text-indigo-800">
-                     + Add Item
-                  </button>
-               </div>
-               <div className="space-y-3">
-                  {tier.items.map((item, itemIdx) => (
-                     <div key={item.id} className="flex flex-wrap gap-2 items-center bg-white p-3 rounded-md border border-slate-200">
-                        <input type="text" placeholder="Class" className="flex-1 min-w-[120px] p-2 text-sm border rounded" value={item.class} onChange={e => updateItem(tierIdx, itemIdx, 'class', e.target.value)} />
-                        <input type="text" placeholder="Admission" className="w-28 p-2 text-sm border rounded" value={item.admissionFee} onChange={e => updateItem(tierIdx, itemIdx, 'admissionFee', e.target.value)} />
-                        <input type="text" placeholder="Tuition" className="w-28 p-2 text-sm border rounded" value={item.tuitionFee} onChange={e => updateItem(tierIdx, itemIdx, 'tuitionFee', e.target.value)} />
-                        <input type="text" placeholder="Annual" className="w-28 p-2 text-sm border rounded" value={item.annualFee} onChange={e => updateItem(tierIdx, itemIdx, 'annualFee', e.target.value)} />
-                        <input type="text" placeholder="Total" className="w-28 p-2 text-sm border rounded bg-indigo-50 font-bold" value={item.totalAnnual} onChange={e => updateItem(tierIdx, itemIdx, 'totalAnnual', e.target.value)} />
-                        <button onClick={() => removeItem(tierIdx, itemIdx)} className="p-2 text-red-500 hover:bg-red-50 rounded"><Trash2 size={16}/></button>
-                     </div>
-                  ))}
-               </div>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => addItem(tierIdx)}
+                className="px-2.5 py-1 rounded bg-white text-slate-900 hover:bg-slate-100 text-[11px] font-bold cursor-pointer"
+              >
+                + Row
+              </button>
+              <button
+                type="button"
+                onClick={() => removeTier(tierIdx)}
+                className="p-1.5 rounded bg-white/15 hover:bg-rose-600 text-white cursor-pointer"
+                title="Remove section"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
             </div>
-         </div>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs border-collapse">
+              <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+                <tr>
+                  <th className="py-1.5 px-2.5 font-bold">Class</th>
+                  <th className="py-1.5 px-2.5 font-bold">Admission</th>
+                  <th className="py-1.5 px-2.5 font-bold">Tuition</th>
+                  <th className="py-1.5 px-2.5 font-bold">Annual</th>
+                  <th className="py-1.5 px-2.5 font-bold">Total</th>
+                  <th className="py-1.5 px-2 font-bold w-10 text-center">Del</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {tier.items.map((item, itemIdx) => (
+                  <tr key={item.id} className="hover:bg-slate-50/70">
+                    <td className="p-1.5">
+                      <input
+                        type="text"
+                        placeholder="Class"
+                        className="w-full px-2 py-1 border border-slate-200 rounded text-xs font-semibold"
+                        value={item.class || ''}
+                        onChange={(e) => updateItem(tierIdx, itemIdx, 'class', e.target.value)}
+                      />
+                    </td>
+                    <td className="p-1.5">
+                      <input
+                        type="text"
+                        placeholder="₹0"
+                        className="w-28 px-2 py-1 border border-slate-200 rounded text-xs tabular-nums"
+                        value={item.admissionFee || ''}
+                        onChange={(e) => updateItem(tierIdx, itemIdx, 'admissionFee', e.target.value)}
+                      />
+                    </td>
+                    <td className="p-1.5">
+                      <input
+                        type="text"
+                        placeholder="₹0/mo"
+                        className="w-28 px-2 py-1 border border-slate-200 rounded text-xs tabular-nums"
+                        value={item.tuitionFee || ''}
+                        onChange={(e) => updateItem(tierIdx, itemIdx, 'tuitionFee', e.target.value)}
+                      />
+                    </td>
+                    <td className="p-1.5">
+                      <input
+                        type="text"
+                        placeholder="₹0/yr"
+                        className="w-28 px-2 py-1 border border-slate-200 rounded text-xs tabular-nums"
+                        value={item.annualFee || ''}
+                        onChange={(e) => updateItem(tierIdx, itemIdx, 'annualFee', e.target.value)}
+                      />
+                    </td>
+                    <td className="p-1.5">
+                      <input
+                        type="text"
+                        placeholder="₹0"
+                        className="w-28 px-2 py-1 border border-amber-300 bg-amber-50 rounded text-xs font-bold tabular-nums text-amber-950"
+                        value={item.totalAnnual || ''}
+                        onChange={(e) => updateItem(tierIdx, itemIdx, 'totalAnnual', e.target.value)}
+                      />
+                    </td>
+                    <td className="p-1.5 text-center">
+                      <button
+                        type="button"
+                        onClick={() => removeItem(tierIdx, itemIdx)}
+                        className="p-1 text-rose-500 hover:bg-rose-50 rounded cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {tier.items.length === 0 && (
+              <div className="py-4 text-center text-xs text-slate-500">
+                No fee rows yet. Click <strong>+ Row</strong> above to add a class.
+              </div>
+            )}
+          </div>
+        </div>
       ))}
-      {tiers.length === 0 && <p className="text-center text-slate-500 py-6">No fee structures defined.</p>}
+
+      {tiers.length === 0 && (
+        <p className="text-center text-slate-500 py-6 text-xs">No fee structures defined.</p>
+      )}
     </div>
   );
 }

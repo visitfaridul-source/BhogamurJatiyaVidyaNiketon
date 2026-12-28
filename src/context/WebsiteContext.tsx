@@ -46,12 +46,37 @@ export interface TimetableSlot {
   id: string;
   classId: string;
   day: string;
+  period?: string;
   time: string;
   subject: string;
   teacher: string;
   room: string;
   type: string;
 }
+
+export interface SubstituteDisplayConfig {
+  autoAssignSubstitute: boolean;
+  preferSameSubject: boolean;
+  balanceWorkload: boolean;
+  showLiveTeacherDisplay: boolean;
+  showAbsentTeacherSlider: boolean;
+  absentSlideIntervalSec: number;
+  showFreeTeachersStrip: boolean;
+  manualAbsentByDate: Record<string, string[]>;
+  substituteOverrides: Record<string, string>;
+}
+
+export const DEFAULT_SUBSTITUTE_DISPLAY_CONFIG: SubstituteDisplayConfig = {
+  autoAssignSubstitute: true,
+  preferSameSubject: true,
+  balanceWorkload: true,
+  showLiveTeacherDisplay: true,
+  showAbsentTeacherSlider: true,
+  absentSlideIntervalSec: 5,
+  showFreeTeachersStrip: true,
+  manualAbsentByDate: {},
+  substituteOverrides: {},
+};
 
 export interface OnlineClassEvent {
   id: string;
@@ -244,6 +269,7 @@ export interface WebsiteSettings {
   timetableSlots: TimetableSlot[];
   timetableClasses: string[];
   timetableDays: string[];
+  substituteConfig?: SubstituteDisplayConfig;
   
   onlineClasses: OnlineClassEvent[];
   
@@ -484,6 +510,7 @@ const defaultSettings: WebsiteSettings = {
   ],
   restrictedResultClasses: [],
   resultGradingRules: DEFAULT_RESULT_GRADING_RULES,
+  substituteConfig: DEFAULT_SUBSTITUTE_DISPLAY_CONFIG,
   enableFaceAttendance: true,
   enableQrAttendance: true,
   whatsappConfig: defaultWhatsAppConfig
