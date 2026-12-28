@@ -2,6 +2,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { format } from 'date-fns';
 import {
+  ArrowLeft,
   Home,
   Clock,
   MapPin,
@@ -10,7 +11,6 @@ import {
   Bell,
   CalendarDays,
   Tv,
-  Minimize2,
   ArrowRightLeft,
   AlertTriangle,
   Settings,
@@ -29,6 +29,7 @@ import {
   CurrentlyTeachingBoard,
   TeacherAvatar,
 } from '@/components/timetable/LiveScheduleWidgets';
+import { StationBoardTvMode } from '@/components/timetable/StationBoardTvMode';
 
 export default function TimetablePage() {
   const navigate = useNavigate();
@@ -169,6 +170,32 @@ export default function TimetablePage() {
     }
   };
 
+  const handleBack = () => {
+    if (window.history.length > 1) {
+      navigate(-1);
+    } else {
+      navigate('/admin/website-pages');
+    }
+  };
+
+  if (isTvMode) {
+    return (
+      <StationBoardTvMode
+        schoolName={settings.schoolName || 'Bhogamur Jatiya Vidya Niketon'}
+        logoUrl={settings.logoUrl}
+        now={now}
+        analysis={liveAnalysis}
+        previewTimeMinutes={previewTimeMinutes}
+        onSelectPreviewTime={setPreviewTimeMinutes}
+        absentSlideIntervalSec={subConfig.absentSlideIntervalSec}
+        showAbsentSlider={subConfig.showAbsentTeacherSlider}
+        showFreeStrip={subConfig.showFreeTeachersStrip}
+        onExitTv={() => setSearchParams({})}
+        onBack={handleBack}
+      />
+    );
+  }
+
   return (
     <div id="timetable-page-container" className="min-h-screen bg-slate-100 text-slate-900 pb-10">
       {/* Compact Colorful Hero Header */}
@@ -177,20 +204,28 @@ export default function TimetablePage() {
         className="bg-gradient-to-r from-indigo-800 via-blue-700 to-teal-600 text-white shadow-sm"
       >
         <div className="max-w-7xl mx-auto px-3 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            {!isTvMode && (
-              <button
-                id="back-home-button"
-                type="button"
-                onClick={() => navigate('/')}
-                className="inline-flex items-center gap-1.5 text-sky-100 hover:text-white bg-white/10 hover:bg-white/20 px-3 py-1.5 rounded-lg border border-white/20 text-xs font-semibold transition cursor-pointer shrink-0"
-              >
-                <Home className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Home</span>
-              </button>
-            )}
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+            <button
+              id="back-button"
+              type="button"
+              onClick={handleBack}
+              className="inline-flex items-center gap-1.5 bg-white text-indigo-900 hover:bg-indigo-50 px-3 py-1.5 rounded-lg text-xs font-extrabold transition cursor-pointer shrink-0 shadow-sm"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>Back</span>
+            </button>
+            <button
+              id="back-home-button"
+              type="button"
+              onClick={() => navigate('/')}
+              className="inline-flex items-center gap-1.5 text-sky-100 hover:text-white bg-white/10 hover:bg-white/20 px-2.5 py-1.5 rounded-lg border border-white/20 text-xs font-semibold transition cursor-pointer shrink-0"
+              title="Home"
+            >
+              <Home className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Home</span>
+            </button>
             <div className="min-w-0">
-              <h1 id="timetable-title" className="text-lg sm:text-xl font-extrabold tracking-tight leading-tight truncate">
+              <h1 id="timetable-title" className="text-base sm:text-xl font-extrabold tracking-tight leading-tight truncate">
                 {settings.schoolName || 'School'} · Live Routine Display
               </h1>
               <p id="timetable-subtitle" className="text-xs text-sky-100 truncate">
@@ -216,20 +251,18 @@ export default function TimetablePage() {
               onClick={toggleTvMode}
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold transition cursor-pointer whitespace-nowrap"
             >
-              {isTvMode ? <Minimize2 className="w-3.5 h-3.5" /> : <Tv className="w-3.5 h-3.5" />}
-              {isTvMode ? 'Exit TV' : 'TV Mode'}
+              <Tv className="w-3.5 h-3.5" />
+              TV Mode
             </button>
 
-            {!isTvMode && (
-              <button
-                type="button"
-                onClick={() => navigate('/admin/website-pages')}
-                className="hidden md:inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white/15 hover:bg-white/25 border border-white/25 text-white text-xs font-semibold transition cursor-pointer whitespace-nowrap"
-              >
-                <Settings className="w-3.5 h-3.5" />
-                Manage
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => navigate('/admin/website-pages')}
+              className="hidden md:inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white/15 hover:bg-white/25 border border-white/25 text-white text-xs font-semibold transition cursor-pointer whitespace-nowrap"
+            >
+              <Settings className="w-3.5 h-3.5" />
+              Manage
+            </button>
           </div>
         </div>
       </div>
