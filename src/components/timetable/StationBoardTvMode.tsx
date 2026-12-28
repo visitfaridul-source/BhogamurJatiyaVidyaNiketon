@@ -16,7 +16,6 @@ import {
   AlertTriangle,
   Volume2,
   VolumeX,
-  Bell,
   UserCheck,
   MapPin,
 } from 'lucide-react';
@@ -52,7 +51,7 @@ function playStationChime() {
       const gain = ctx.createGain();
       osc.type = 'sine';
       osc.frequency.setValueAtTime(freq, start);
-      gain.gain.setValueAtTime(0.001, start);
+      gain.setValueAtTime(0.001, start);
       gain.gain.exponentialRampToValueAtTime(0.14, start + 0.04);
       gain.gain.exponentialRampToValueAtTime(0.001, start + dur);
       osc.connect(gain);
@@ -61,7 +60,6 @@ function playStationChime() {
       osc.stop(start + dur + 0.02);
     };
 
-    // Classic gentle two-tone station chime (E5 -> C5)
     playTone(659.25, now, 0.45);
     playTone(523.25, now + 0.35, 0.65);
 
@@ -69,8 +67,108 @@ function playStationChime() {
       ctx.close().catch(() => {});
     }, 1400);
   } catch {
-    // Audio playback may be blocked until user interaction
+    // Ignore autoplay restriction
   }
+}
+
+function CornerReticles({ colorClass = 'border-cyan-400/70' }: { colorClass?: string }) {
+  return (
+    <>
+      <span className={`pointer-events-none absolute top-0 left-0 w-2.5 h-2.5 border-t-2 border-l-2 ${colorClass} rounded-tl-sm`} />
+      <span className={`pointer-events-none absolute top-0 right-0 w-2.5 h-2.5 border-t-2 border-r-2 ${colorClass} rounded-tr-sm`} />
+      <span className={`pointer-events-none absolute bottom-0 left-0 w-2.5 h-2.5 border-b-2 border-l-2 ${colorClass} rounded-bl-sm`} />
+      <span className={`pointer-events-none absolute bottom-0 right-0 w-2.5 h-2.5 border-b-2 border-r-2 ${colorClass} rounded-br-sm`} />
+    </>
+  );
+}
+
+function LiveSignalBars({ active = true }: { active?: boolean }) {
+  const shouldReduceMotion = useReducedMotion();
+  const heights = [0.45, 0.9, 0.65, 1];
+  return (
+    <span className="inline-flex items-end gap-[2px] h-3.5" aria-hidden="true">
+      {heights.map((h, i) => (
+        <motion.span
+          key={i}
+          className={`w-[2.5px] rounded-full ${active ? 'bg-emerald-400' : 'bg-sky-400'}`}
+          initial={{ scaleY: h }}
+          animate={
+            active && !shouldReduceMotion
+              ? { scaleY: [h, 0.25, 1, h * 0.6, h] }
+              : { scaleY: h }
+          }
+          transition={{
+            repeat: Infinity,
+            duration: 1.1 + i * 0.18,
+            ease: 'easeInOut',
+          }}
+          style={{ height: '100%', transformOrigin: 'bottom center' }}
+        />
+      ))}
+    </span>
+  );
+}
+
+function BellCountdownRing({
+  progressPct,
+  countdownText,
+  label,
+}: {
+  progressPct: number;
+  countdownText: string;
+  label: string;
+}) {
+  const radius = 21;
+  const circumference = 2 * Math.PI * radius;
+  const clamped = Math.min(100, Math.max(0, progressPct));
+  const dashOffset = circumference * (1 - clamped / 100);
+
+  return (
+    <div className="hidden md:flex items-center gap-2.5 bg-[#050B18]/90 border border-cyan-400/35 rounded-xl px-3 py-1.5 backdrop-blur-md">
+      <div className="relative w-12 h-12 shrink-0 flex items-center justify-center">
+        <svg className="w-12 h-12 -rotate-90" viewBox="0 0 50 50" aria-hidden="true">
+          <circle
+            cx="25"
+            cy="25"
+            r={radius}
+            fill="none"
+            stroke="rgba(56, 189, 248, 0.16)"
+            strokeWidth="3.5"
+          />
+          <motion.circle
+            cx="25"
+            cy="25"
+            r={radius}
+            fill="none"
+            stroke="url(#bellRingGrad)"
+            strokeWidth="3.5"
+            strokeLinecap="round"
+            strokeDasharray={circumference}
+            initial={false}
+            animate={{ strokeDashoffset: dashOffset }}
+            transition={{ duration: 0.75, ease: 'linear' }}
+          />
+          <defs>
+            <linearGradient id="bellRingGrad" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#22D3EE" />
+              <stop offset="100%" stopColor="#34D399" />
+            </linearGradient>
+          </defs>
+        </svg>
+        <span className="absolute font-mono text-[10px] font-black text-cyan-200 tabular-nums">
+          {Math.round(clamped)}%
+        </span>
+      </div>
+      <div className="leading-none">
+        <div className="font-mono text-[9px] font-black tracking-[0.18em] text-cyan-300/90 uppercase">
+          {label}
+        </div>
+        <div className="font-mono text-xl lg:text-2xl font-black text-cyan-200 tabular-nums mt-1 drop-shadow-[0_0_8px_rgba(34,211,238,0.4)]">
+          {countdownText}
+        </div>
+      </div>
+    </div>
+  );
 }
 
 export function StationBoardTvMode({
@@ -111,7 +209,6 @@ export function StationBoardTvMode({
   const teachingSlots = analysis.activePeriodSlots;
   const teachingTotalPages = Math.max(1, Math.ceil(teachingSlots.length / TEACHING_ROWS_PER_PAGE));
 
-  // Build Free Teachers enriched with their allotted classes today & next upcoming class
   const freeTeacherEntries: FreeTeacherBoardEntry[] = useMemo(() => {
     const activeEnd = teachingSlots[0]?.endMinutes ?? null;
     const currentMin = now.getHours() * 60 + now.getMinutes();
@@ -129,7 +226,7 @@ export function StationBoardTvMode({
       const classList = Array.from(new Set(mySlots.map((s) => s.classId)));
       const allottedSummary =
         classList.length === 0
-          ? 'Standby · Proxy Duty'
+          ? 'Standby · Proxy Ready'
           : classList.slice(0, 3).join(', ') + (classList.length > 3 ? ` +${classList.length - 3}` : '');
 
       return {
@@ -145,7 +242,6 @@ export function StationBoardTvMode({
   const freeTotalPages = Math.max(1, Math.ceil(freeTeacherEntries.length / FREE_ROWS_PER_PAGE));
   const absentCount = analysis.absentTeachers.length;
 
-  // Keep page indices valid
   useEffect(() => {
     if (teachingPage >= teachingTotalPages) setTeachingPage(0);
   }, [teachingTotalPages, teachingPage]);
@@ -158,16 +254,19 @@ export function StationBoardTvMode({
     if (absentIndex >= absentCount) setAbsentIndex(0);
   }, [absentCount, absentIndex]);
 
-  // Trigger optional station chime when active period changes
   useEffect(() => {
     const key = `${analysis.liveMode}:${analysis.activePeriodLabel}:${analysis.activePeriodTime}`;
-    if (lastPeriodKeyRef.current && lastPeriodKeyRef.current !== key && chimeEnabled && analysis.liveMode === 'live') {
+    if (
+      lastPeriodKeyRef.current &&
+      lastPeriodKeyRef.current !== key &&
+      chimeEnabled &&
+      analysis.liveMode === 'live'
+    ) {
       playStationChime();
     }
     lastPeriodKeyRef.current = key;
   }, [analysis.liveMode, analysis.activePeriodLabel, analysis.activePeriodTime, chimeEnabled]);
 
-  // Synchronized smooth auto-rotation for BOTH boards (3–4 teachers per batch)
   useEffect(() => {
     if (!isAutoPlay || shouldReduceMotion) return;
     if (teachingTotalPages <= 1 && freeTotalPages <= 1) return;
@@ -184,7 +283,6 @@ export function StationBoardTvMode({
     return () => window.clearInterval(id);
   }, [isAutoPlay, teachingTotalPages, freeTotalPages, shouldReduceMotion]);
 
-  // Auto-cycle absent teachers alert slider
   useEffect(() => {
     if (!isAutoPlay || absentCount <= 1 || shouldReduceMotion) return;
     const ms = Math.max(2500, absentSlideIntervalSec * 1000);
@@ -195,7 +293,6 @@ export function StationBoardTvMode({
     return () => window.clearInterval(id);
   }, [isAutoPlay, absentCount, absentSlideIntervalSec, shouldReduceMotion]);
 
-  // Browser Fullscreen tracking
   useEffect(() => {
     const onFsChange = () => setIsFullscreen(!!document.fullscreenElement);
     document.addEventListener('fullscreenchange', onFsChange);
@@ -210,11 +307,10 @@ export function StationBoardTvMode({
         document.exitFullscreen?.().catch(() => {});
       }
     } catch {
-      // Ignore fullscreen denial in restricted iframes
+      // Ignore fullscreen denial
     }
   }, []);
 
-  // Keyboard shortcuts for TV kiosk control
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
@@ -247,7 +343,6 @@ export function StationBoardTvMode({
     return freeTeacherEntries.slice(start, start + FREE_ROWS_PER_PAGE);
   }, [freeTeacherEntries, freePage]);
 
-  // Period countdown & progress bar
   const { periodProgressPct, bellCountdownText, bellCountdownLabel } = useMemo(() => {
     const curSec = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
     const sample = teachingSlots[0];
@@ -263,11 +358,14 @@ export function StationBoardTvMode({
       const remainSec = Math.max(0, endSec - curSec);
       const mins = Math.floor(remainSec / 60);
       const secs = remainSec % 60;
-      const pct = endSec > startSec ? Math.min(100, Math.max(0, ((curSec - startSec) / (endSec - startSec)) * 100)) : 0;
+      const pct =
+        endSec > startSec
+          ? Math.min(100, Math.max(0, ((curSec - startSec) / (endSec - startSec)) * 100))
+          : 0;
       return {
         periodProgressPct: pct,
         bellCountdownText: `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`,
-        bellCountdownLabel: 'BELL IN',
+        bellCountdownLabel: 'Bell In',
       };
     }
 
@@ -283,18 +381,17 @@ export function StationBoardTvMode({
           hrs > 0
             ? `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`
             : `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`,
-        bellCountdownLabel: `${nextOpt.label.toUpperCase()} IN`,
+        bellCountdownLabel: `${nextOpt.label} In`,
       };
     }
 
     return {
       periodProgressPct: 0,
       bellCountdownText: '--:--',
-      bellCountdownLabel: 'CLOSED',
+      bellCountdownLabel: 'Closed',
     };
   }, [now, teachingSlots, analysis.liveMode, analysis.periodTimeOptions]);
 
-  // Airport/Railway Scrolling Notice Ticker items
   const tickerItems = useMemo(() => {
     const items: { id: string; tone: string; label: string; text: string }[] = [];
 
@@ -351,82 +448,121 @@ export function StationBoardTvMode({
 
   const currentAbsent =
     absentCount > 0 ? analysis.absentTeachers[absentIndex] || analysis.absentTeachers[0] : null;
+  const colonVisible = now.getSeconds() % 2 === 0;
+  const proxyCountNow = teachingSlots.filter((s) => s.isSubstitute).length;
 
   return (
-    <div className="min-h-screen bg-[#060A13] text-slate-100 flex flex-col justify-between overflow-x-hidden select-none">
-      {/* Top Signal Strip */}
-      <div className="h-1.5 w-full bg-gradient-to-r from-amber-400 via-emerald-400 to-cyan-400 shrink-0" />
+    <div className="relative min-h-screen bg-[#040710] text-slate-100 flex flex-col justify-between overflow-x-hidden select-none">
+      {/* Subtle Futuristic Precision Grid Backdrop & Ambient Glows */}
+      <div className="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
+        <div
+          className="absolute inset-0 opacity-[0.06]"
+          style={{
+            backgroundImage:
+              'linear-gradient(to right, #38BDF8 1px, transparent 1px), linear-gradient(to bottom, #38BDF8 1px, transparent 1px)',
+            backgroundSize: '44px 44px',
+          }}
+        />
+        <div className="absolute -top-32 -left-24 w-[480px] h-[480px] rounded-full bg-cyan-500/12 blur-[120px]" />
+        <div className="absolute top-1/3 right-[-120px] w-[420px] h-[420px] rounded-full bg-indigo-500/12 blur-[120px]" />
+        <div className="absolute -bottom-32 left-1/3 w-[520px] h-[360px] rounded-full bg-emerald-500/10 blur-[120px]" />
+      </div>
 
-      {/* 1. Economical High-Visibility Terminal Header */}
-      <header className="bg-[#0B1221] border-b-2 border-slate-800 px-3 sm:px-5 py-2 shrink-0">
+      {/* Luminous Top Spectrum Horizon Line */}
+      <div className="relative z-10 h-1 w-full bg-gradient-to-r from-cyan-400 via-indigo-400 to-amber-400 shrink-0 shadow-[0_0_16px_rgba(34,211,238,0.6)]" />
+
+      {/* 1. Futuristic Aerospace Command Header */}
+      <header className="relative z-10 bg-[#080F1E]/85 backdrop-blur-xl border-b border-cyan-400/20 px-3 sm:px-5 py-2 shrink-0">
         <div className="max-w-[1920px] mx-auto flex flex-wrap items-center justify-between gap-2.5">
-          {/* Left: Back + Crest + Title */}
-          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+          {/* Left: Back + Glowing Crest + Title */}
+          <div className="flex items-center gap-2.5 sm:gap-3.5 min-w-0">
             <button
               type="button"
               onClick={onBack}
-              className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white text-xs sm:text-sm font-black transition cursor-pointer shrink-0"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-900/90 hover:bg-cyan-500/20 border border-cyan-400/30 text-cyan-100 hover:text-white text-xs sm:text-sm font-black transition cursor-pointer shrink-0"
               title="Go Back"
             >
               <ArrowLeft className="w-4 h-4" />
               <span className="hidden sm:inline">Back</span>
             </button>
 
-            {logoUrl ? (
-              <img
-                src={logoUrl}
-                alt={schoolName}
-                className="w-10 h-10 sm:w-11 sm:h-11 rounded-lg object-contain bg-white p-0.5 shrink-0"
-              />
-            ) : (
-              <svg viewBox="0 0 36 36" className="w-10 h-10 sm:w-11 sm:h-11 shrink-0" aria-hidden="true">
-                <rect x="2" y="2" width="32" height="32" rx="6" fill="#1E293B" stroke="#FBBF24" strokeWidth="1.6" />
-                <path d="M10 24V13l8-4 8 4v11" fill="none" stroke="#FBBF24" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-                <path d="M18 9v15M13 18h10" stroke="#38BDF8" strokeWidth="2.2" strokeLinecap="round" />
-              </svg>
-            )}
+            <div className="relative shrink-0">
+              {logoUrl ? (
+                <img
+                  src={logoUrl}
+                  alt={schoolName}
+                  className="w-11 h-11 sm:w-12 sm:h-12 rounded-xl object-contain bg-white p-0.5 ring-2 ring-cyan-400/50 shadow-[0_0_18px_rgba(34,211,238,0.28)]"
+                />
+              ) : (
+                <svg
+                  viewBox="0 0 40 40"
+                  className="w-11 h-11 sm:w-12 sm:h-12 drop-shadow-[0_0_12px_rgba(34,211,238,0.35)]"
+                  aria-hidden="true"
+                >
+                  <polygon
+                    points="20,2 36,11 36,29 20,38 4,29 4,11"
+                    fill="#0A1428"
+                    stroke="#22D3EE"
+                    strokeWidth="2"
+                  />
+                  <path
+                    d="M12 26V16l8-4 8 4v10"
+                    fill="none"
+                    stroke="#FBBF24"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                  <circle cx="20" cy="20" r="2.2" fill="#34D399" />
+                </svg>
+              )}
+            </div>
 
             <div className="min-w-0">
-              <div className="flex items-center gap-2.5">
-                <h1 className="text-base sm:text-xl lg:text-2xl font-black tracking-wide uppercase text-white truncate leading-tight">
+              <div className="flex items-center gap-3">
+                <h1 className="text-base sm:text-xl lg:text-2xl font-black tracking-[0.06em] uppercase text-white truncate leading-tight drop-shadow-[0_0_12px_rgba(255,255,255,0.12)]">
                   {schoolName}
                 </h1>
-                <span className="hidden xl:inline-flex items-center gap-1.5 text-xs font-mono font-black tracking-widest text-emerald-400 uppercase shrink-0">
-                  <Radio className="w-3.5 h-3.5 animate-pulse" />
+                <span className="hidden xl:inline-flex items-center gap-2 text-xs font-mono font-black tracking-[0.18em] text-emerald-300 uppercase shrink-0 px-2.5 py-0.5 rounded-md bg-emerald-500/10 border border-emerald-400/30">
+                  <LiveSignalBars active={analysis.liveMode === 'live'} />
                   {statusHeadline}
                 </span>
               </div>
-              <p className="text-[11px] sm:text-xs lg:text-sm font-mono font-bold text-slate-300 tracking-wide truncate">
-                {analysis.dayName.toUpperCase()}, {format(now, 'dd MMM yyyy').toUpperCase()}
-                {analysis.activePeriodLabel ? ` · ${analysis.activePeriodLabel.toUpperCase()} (${analysis.activePeriodTime})` : ''}
+              <p className="text-[11px] sm:text-xs lg:text-sm font-mono font-bold text-cyan-200/80 tracking-[0.08em] truncate">
+                {analysis.dayName.toUpperCase()} · {format(now, 'dd MMM yyyy').toUpperCase()}
+                {analysis.activePeriodLabel
+                  ? ` · ${analysis.activePeriodLabel.toUpperCase()} PERIOD (${analysis.activePeriodTime})`
+                  : ''}
               </p>
             </div>
           </div>
 
-          {/* Right: Countdown + Giant Clock + TV Controls */}
+          {/* Right: Circular Bell Ring + LED Clock + Controls */}
           <div className="flex items-center gap-2 shrink-0">
-            {/* Next Bell Countdown Box */}
-            <div className="hidden md:flex flex-col items-center justify-center bg-[#04070D] border-2 border-cyan-500/40 rounded-lg px-3 py-1">
-              <span className="font-mono text-[9px] font-black tracking-widest text-cyan-300 flex items-center gap-1">
-                <Bell className="w-2.5 h-2.5" />
-                {bellCountdownLabel}
-              </span>
-              <span className="font-mono text-lg lg:text-2xl font-black text-cyan-300 tabular-nums leading-none mt-0.5">
-                {bellCountdownText}
-              </span>
-            </div>
+            <BellCountdownRing
+              progressPct={periodProgressPct}
+              countdownText={bellCountdownText}
+              label={bellCountdownLabel}
+            />
 
-            {/* Digital Clock */}
-            <div className="bg-[#04070D] border-2 border-slate-700 rounded-lg px-3 sm:px-4 py-1 text-right">
-              <div className="font-mono text-2xl sm:text-3xl lg:text-4xl font-black tracking-[0.04em] text-amber-400 leading-none tabular-nums">
-                {format(now, 'HH:mm')}
-                <span className="text-base sm:text-xl lg:text-2xl text-amber-300/80">
-                  :{format(now, 'ss')}
+            {/* Segmented Luminous Clock */}
+            <div className="relative bg-[#040914]/95 border border-amber-400/40 rounded-xl px-3.5 sm:px-4 py-1.5 shadow-[0_0_24px_rgba(251,191,36,0.1)]">
+              <div className="font-mono text-2xl sm:text-3xl lg:text-4xl font-black tracking-[0.05em] text-amber-300 leading-none tabular-nums drop-shadow-[0_0_14px_rgba(251,191,36,0.45)] flex items-baseline">
+                <span>{format(now, 'HH')}</span>
+                <span
+                  className={`mx-0.5 transition-opacity duration-200 ${
+                    colonVisible ? 'opacity-100' : 'opacity-30'
+                  }`}
+                >
+                  :
+                </span>
+                <span>{format(now, 'mm')}</span>
+                <span className="text-base sm:text-xl lg:text-2xl text-amber-200/80 ml-1">
+                  {format(now, 'ss')}
                 </span>
               </div>
             </div>
 
-            {/* Chime Sound Toggle */}
             <button
               type="button"
               onClick={() => {
@@ -437,21 +573,20 @@ export function StationBoardTvMode({
                 });
               }}
               title={chimeEnabled ? 'Mute Bell Chime' : 'Enable Period Bell Chime'}
-              className={`p-2 rounded-lg border transition cursor-pointer shrink-0 ${
+              className={`p-2.5 rounded-lg border transition cursor-pointer shrink-0 ${
                 chimeEnabled
-                  ? 'bg-emerald-500/20 border-emerald-400 text-emerald-300'
-                  : 'bg-slate-800 border-slate-700 text-slate-300 hover:bg-slate-700'
+                  ? 'bg-emerald-500/20 border-emerald-400/60 text-emerald-300 shadow-[0_0_12px_rgba(52,211,153,0.25)]'
+                  : 'bg-slate-900/90 border-slate-700 text-slate-300 hover:bg-slate-800'
               }`}
             >
               {chimeEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
             </button>
 
-            {/* Fullscreen Kiosk Toggle */}
             <button
               type="button"
               onClick={toggleFullscreen}
               title={isFullscreen ? 'Exit Fullscreen (F)' : 'Fullscreen TV (F)'}
-              className="hidden sm:inline-flex p-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-300 transition cursor-pointer shrink-0"
+              className="hidden sm:inline-flex p-2.5 rounded-lg bg-slate-900/90 hover:bg-cyan-500/20 border border-cyan-400/30 text-cyan-300 transition cursor-pointer shrink-0"
             >
               {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
             </button>
@@ -459,55 +594,64 @@ export function StationBoardTvMode({
             <button
               type="button"
               onClick={onExitTv}
-              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs sm:text-sm font-black transition cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-lg bg-gradient-to-r from-amber-400 to-orange-400 hover:from-amber-300 hover:to-orange-300 text-slate-950 text-xs sm:text-sm font-black transition cursor-pointer whitespace-nowrap shadow-[0_0_18px_rgba(251,191,36,0.3)]"
             >
               <Minimize2 className="w-4 h-4" />
               <span className="hidden sm:inline">Exit TV</span>
             </button>
           </div>
         </div>
-
-        {/* Live Period Progress Line */}
-        {analysis.liveMode === 'live' && (
-          <div className="max-w-[1920px] mx-auto mt-1.5">
-            <div className="h-1 w-full bg-slate-800 overflow-hidden rounded-full">
-              <motion.div
-                className="h-full bg-gradient-to-r from-emerald-400 via-cyan-400 to-amber-400"
-                initial={false}
-                animate={{ width: `${periodProgressPct}%` }}
-                transition={{ duration: 0.8, ease: 'linear' }}
-              />
-            </div>
-          </div>
-        )}
       </header>
 
-      {/* 2. Dual Rotating Airport Boards */}
-      <main className="flex-1 max-w-[1920px] w-full mx-auto px-3 sm:px-5 py-2.5 flex flex-col gap-2.5">
-        {/* Compact Control & Live Summary Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-2 bg-[#0B1221] border-2 border-slate-800 rounded-lg px-3.5 py-1.5">
+      {/* 2. Main Futuristic Dual-Board Deck */}
+      <main className="relative z-10 flex-1 max-w-[1920px] w-full mx-auto px-3 sm:px-5 py-2.5 flex flex-col gap-2.5">
+        {/* Holographic Telemetry & Period Jump Deck */}
+        <div className="relative flex flex-wrap items-center justify-between gap-2.5 bg-[#091122]/85 backdrop-blur-md border border-cyan-400/20 rounded-xl px-4 py-2">
           <div className="flex flex-wrap items-center gap-x-5 lg:gap-x-7 gap-y-1 font-mono tabular-nums">
-            <div className="flex items-baseline gap-1.5">
-              <span className="text-slate-300 uppercase text-[11px] sm:text-xs font-bold">Teaching</span>
-              <span className="font-black text-sky-400 text-lg sm:text-2xl leading-none">
+            <div className="flex items-center gap-2">
+              <span className="text-slate-400 uppercase text-[11px] sm:text-xs font-bold tracking-wider">
+                Teaching
+              </span>
+              <span className="font-black text-sky-300 text-xl sm:text-2xl leading-none drop-shadow-[0_0_10px_rgba(56,189,248,0.45)]">
                 {teachingSlots.length}
               </span>
             </div>
-            <div className="flex items-baseline gap-1.5">
-              <span className="text-slate-300 uppercase text-[11px] sm:text-xs font-bold">Proxy</span>
-              <span className="font-black text-amber-400 text-lg sm:text-2xl leading-none">
-                {teachingSlots.filter((s) => s.isSubstitute).length}
+
+            <span className="hidden sm:block w-px h-5 bg-slate-700/80" />
+
+            <div className="flex items-center gap-2">
+              <span className="text-slate-400 uppercase text-[11px] sm:text-xs font-bold tracking-wider">
+                Proxy
+              </span>
+              <span className="font-black text-amber-300 text-xl sm:text-2xl leading-none drop-shadow-[0_0_10px_rgba(251,191,36,0.45)]">
+                {proxyCountNow}
               </span>
             </div>
-            <div className="flex items-baseline gap-1.5">
-              <span className="text-slate-300 uppercase text-[11px] sm:text-xs font-bold">Free</span>
-              <span className="font-black text-emerald-400 text-lg sm:text-2xl leading-none">
+
+            <span className="hidden sm:block w-px h-5 bg-slate-700/80" />
+
+            <div className="flex items-center gap-2">
+              <span className="text-slate-400 uppercase text-[11px] sm:text-xs font-bold tracking-wider">
+                Free
+              </span>
+              <span className="font-black text-emerald-300 text-xl sm:text-2xl leading-none drop-shadow-[0_0_10px_rgba(52,211,153,0.45)]">
                 {freeTeacherEntries.length}
               </span>
             </div>
-            <div className="flex items-baseline gap-1.5">
-              <span className="text-slate-300 uppercase text-[11px] sm:text-xs font-bold">Absent</span>
-              <span className="font-black text-rose-400 text-lg sm:text-2xl leading-none">
+
+            <span className="hidden sm:block w-px h-5 bg-slate-700/80" />
+
+            <div className="flex items-center gap-2">
+              <span className="text-slate-400 uppercase text-[11px] sm:text-xs font-bold tracking-wider">
+                Absent
+              </span>
+              <span
+                className={`font-black text-xl sm:text-2xl leading-none ${
+                  absentCount > 0
+                    ? 'text-rose-400 drop-shadow-[0_0_10px_rgba(251,113,133,0.55)]'
+                    : 'text-slate-400'
+                }`}
+              >
                 {absentCount}
               </span>
             </div>
@@ -521,10 +665,10 @@ export function StationBoardTvMode({
                 setTeachingPage(0);
                 setFreePage(0);
               }}
-              className={`px-2.5 py-1 rounded text-xs font-mono font-black uppercase transition cursor-pointer whitespace-nowrap ${
+              className={`px-3 py-1 rounded-md text-xs font-mono font-black uppercase transition cursor-pointer whitespace-nowrap border ${
                 previewTimeMinutes === null
-                  ? 'bg-emerald-500 text-slate-950'
-                  : 'bg-slate-800 text-slate-200 hover:bg-slate-700'
+                  ? 'bg-emerald-400 text-slate-950 border-emerald-300 shadow-[0_0_12px_rgba(52,211,153,0.4)]'
+                  : 'bg-slate-900/80 text-slate-200 border-slate-700 hover:bg-slate-800'
               }`}
             >
               Live
@@ -538,10 +682,10 @@ export function StationBoardTvMode({
                   setTeachingPage(0);
                   setFreePage(0);
                 }}
-                className={`px-2.5 py-1 rounded text-xs font-mono font-black uppercase transition cursor-pointer whitespace-nowrap tabular-nums ${
+                className={`px-2.5 py-1 rounded-md text-xs font-mono font-black uppercase transition cursor-pointer whitespace-nowrap tabular-nums border ${
                   previewTimeMinutes === opt.startMinutes
-                    ? 'bg-amber-400 text-slate-950'
-                    : 'bg-slate-800 text-slate-200 hover:bg-slate-700'
+                    ? 'bg-amber-400 text-slate-950 border-amber-300 shadow-[0_0_12px_rgba(251,191,36,0.4)]'
+                    : 'bg-slate-900/80 text-slate-200 border-slate-700 hover:bg-slate-800'
                 }`}
               >
                 {opt.label}
@@ -552,38 +696,39 @@ export function StationBoardTvMode({
               type="button"
               onClick={() => setIsAutoPlay((p) => !p)}
               title={isAutoPlay ? 'Pause rotation (Space)' : 'Resume rotation (Space)'}
-              className="ml-1 p-1.5 rounded bg-slate-800 hover:bg-slate-700 text-amber-300 cursor-pointer shrink-0"
+              className="ml-1 p-1.5 rounded-md bg-slate-900/80 hover:bg-slate-800 border border-amber-400/30 text-amber-300 cursor-pointer shrink-0"
             >
               {isAutoPlay ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
             </button>
           </div>
         </div>
 
-        {/* Dual Grid: Main Teaching Board (Teacher FIRST!) + Free Teachers Board */}
-        <div
-          className={`flex-1 grid grid-cols-1 gap-3 ${
-            showFreeStrip ? 'xl:grid-cols-12' : ''
-          }`}
-        >
-          {/* LEFT BOARD: TEACHING NOW (Teacher Name FIRST · 4 per batch) */}
+        {/* Dual Rotating Holographic Boards */}
+        <div className={`flex-1 grid grid-cols-1 gap-3 ${showFreeStrip ? 'xl:grid-cols-12' : ''}`}>
+          {/* LEFT: TEACHING NOW (Teacher Name FIRST · 4 per batch) */}
           <section
-            className={`${
+            className={`relative ${
               showFreeStrip ? 'xl:col-span-7' : ''
-            } bg-[#0B1221] border-2 border-slate-700/90 rounded-lg overflow-hidden flex flex-col`}
+            } bg-[#081020]/85 backdrop-blur-md border border-cyan-400/25 rounded-xl overflow-hidden flex flex-col shadow-[0_12px_40px_rgba(0,0,0,0.45)]`}
           >
+            <CornerReticles colorClass="border-cyan-400/75" />
+
+            {/* Subtle top luminous horizon */}
+            <div className="h-[1px] w-full bg-gradient-to-r from-transparent via-cyan-400/70 to-transparent" />
+
             {/* Board Title Bar */}
-            <div className="bg-[#111E35] border-b border-slate-700 px-4 py-2 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 min-w-0">
-                <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse shrink-0" />
-                <h2 className="font-mono text-sm sm:text-base lg:text-lg font-black uppercase tracking-wider text-white truncate">
+            <div className="bg-gradient-to-r from-[#0E1E3B]/95 via-[#0B1730]/95 to-[#091529]/95 border-b border-cyan-400/20 px-4 py-2.5 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <LiveSignalBars active={analysis.liveMode === 'live'} />
+                <h2 className="font-mono text-sm sm:text-base lg:text-lg font-black uppercase tracking-[0.14em] text-white truncate">
                   Teaching Now
                 </h2>
-                <span className="text-xs font-mono font-bold text-slate-400 tabular-nums shrink-0">
-                  ({teachingSlots.length})
+                <span className="text-xs sm:text-sm font-mono font-bold text-cyan-300/90 tabular-nums shrink-0">
+                  [{teachingSlots.length}]
                 </span>
               </div>
 
-              <div className="flex items-center gap-1.5 font-mono text-xs sm:text-sm font-bold text-amber-300 tabular-nums shrink-0">
+              <div className="flex items-center gap-1.5 font-mono text-xs sm:text-sm font-black text-amber-300 tabular-nums shrink-0">
                 {teachingTotalPages > 1 && (
                   <>
                     <button
@@ -591,17 +736,17 @@ export function StationBoardTvMode({
                       onClick={() =>
                         setTeachingPage((p) => (p - 1 + teachingTotalPages) % teachingTotalPages)
                       }
-                      className="p-1 rounded bg-slate-800 hover:bg-slate-700 text-white cursor-pointer"
+                      className="p-1 rounded-md bg-slate-900/90 hover:bg-cyan-500/20 border border-slate-700 text-white cursor-pointer"
                     >
                       <ChevronLeft className="w-3.5 h-3.5" />
                     </button>
-                    <span className="px-1">
-                      {teachingPage + 1}/{teachingTotalPages}
+                    <span className="px-1.5">
+                      {teachingPage + 1} / {teachingTotalPages}
                     </span>
                     <button
                       type="button"
                       onClick={() => setTeachingPage((p) => (p + 1) % teachingTotalPages)}
-                      className="p-1 rounded bg-slate-800 hover:bg-slate-700 text-white cursor-pointer"
+                      className="p-1 rounded-md bg-slate-900/90 hover:bg-cyan-500/20 border border-slate-700 text-white cursor-pointer"
                     >
                       <ChevronRight className="w-3.5 h-3.5" />
                     </button>
@@ -610,67 +755,89 @@ export function StationBoardTvMode({
               </div>
             </div>
 
-            {/* Smooth Cycle Countdown Bar */}
+            {/* Smooth Cycle Progress Sweep */}
             {teachingTotalPages > 1 && isAutoPlay && !shouldReduceMotion && (
-              <div className="h-1 w-full bg-slate-800 overflow-hidden">
+              <div className="h-1 w-full bg-slate-900 overflow-hidden">
                 <motion.div
                   key={`teach-prog-${teachingPage}-${previewTimeMinutes ?? 'live'}`}
                   initial={{ scaleX: 0 }}
                   animate={{ scaleX: 1 }}
                   transition={{ duration: BOARD_CYCLE_SEC, ease: 'linear' }}
                   style={{ transformOrigin: 'left center' }}
-                  className="h-full bg-gradient-to-r from-sky-400 to-emerald-400"
+                  className="h-full bg-gradient-to-r from-cyan-400 via-sky-400 to-emerald-400 shadow-[0_0_10px_rgba(34,211,238,0.8)]"
                 />
               </div>
             )}
 
-            {/* Column Headers — TEACHER NAME FIRST */}
-            <div className="grid grid-cols-12 bg-[#0F1A2E] border-b border-slate-700 px-3 sm:px-4 py-2 font-mono text-[11px] sm:text-xs lg:text-sm font-black uppercase tracking-widest text-amber-300">
+            {/* Column Headers */}
+            <div className="grid grid-cols-12 bg-[#060E1D]/90 border-b border-slate-800/90 px-4 py-2 font-mono text-[11px] sm:text-xs font-black uppercase tracking-[0.14em] text-cyan-300/90">
               <div className="col-span-5">Teacher Name</div>
               <div className="col-span-3">Class & Room</div>
               <div className="col-span-2">Subject</div>
               <div className="col-span-2 text-right">Status</div>
             </div>
 
-            {/* 4 Large Animated Rows */}
+            {/* 4 Giant Animated Rows */}
             <div className="flex-1 flex flex-col justify-center">
               <AnimatePresence mode="wait">
                 <motion.div
                   key={`t-page-${teachingPage}-${previewTimeMinutes ?? 'live'}-${analysis.activePeriodLabel}`}
-                  initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 16 }}
+                  initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 18 }}
                   animate={{ opacity: 1, y: 0 }}
-                  exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -16 }}
+                  exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -18 }}
                   transition={{ duration: 0.3, ease: 'easeOut' }}
-                  className="divide-y-2 divide-slate-800/90 w-full"
+                  className="divide-y divide-slate-800/80 w-full"
                 >
                   {visibleTeachingRows.length === 0 ? (
                     <div className="py-16 text-center font-mono text-base sm:text-xl font-bold text-slate-400">
-                      NO ACTIVE CLASSES NOW
+                      NO ACTIVE CLASSES RIGHT NOW
                     </div>
                   ) : (
                     visibleTeachingRows.map((slot, idx) => {
                       const isSub = slot.isSubstitute;
                       const isOpen = slot.substituteStatus === 'unassigned';
-                      const rowTone = idx % 2 === 0 ? 'bg-[#0B1221]' : 'bg-[#0E182D]';
+                      const edgeColor = isSub
+                        ? 'bg-amber-400 shadow-[0_0_10px_rgba(251,191,36,0.9)]'
+                        : isOpen
+                          ? 'bg-rose-500 shadow-[0_0_10px_rgba(244,63,94,0.9)]'
+                          : 'bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.7)]';
+                      const rowBg = isSub
+                        ? 'bg-amber-500/[0.06]'
+                        : isOpen
+                          ? 'bg-rose-500/[0.07]'
+                          : idx % 2 === 0
+                            ? 'bg-transparent'
+                            : 'bg-cyan-400/[0.025]';
 
                       return (
                         <motion.div
                           key={`${slot.classId}-${slot.id}-${idx}`}
                           initial={
-                            shouldReduceMotion ? { opacity: 1 } : { opacity: 0, rotateX: -22 }
+                            shouldReduceMotion ? { opacity: 1 } : { opacity: 0, rotateX: -24 }
                           }
                           animate={{ opacity: 1, rotateX: 0 }}
                           transition={{
-                            duration: 0.3,
+                            duration: 0.32,
                             delay: shouldReduceMotion ? 0 : idx * 0.06,
                             ease: 'easeOut',
                           }}
-                          style={{ transformPerspective: 700 }}
-                          className={`grid grid-cols-12 items-center px-3 sm:px-4 py-4 sm:py-5 gap-2 ${rowTone}`}
+                          style={{ transformPerspective: 760 }}
+                          className={`relative grid grid-cols-12 items-center px-4 py-4 sm:py-5 gap-2 ${rowBg}`}
                         >
-                          {/* 1. TEACHER NAME FIRST (HUGE 12FT READABLE) */}
-                          <div className="col-span-5 flex items-center gap-2.5 sm:gap-3 min-w-0">
-                            <div className="hidden sm:block shrink-0">
+                          {/* Slim luminous status rail */}
+                          <span className={`absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full ${edgeColor}`} />
+
+                          {/* 1. TEACHER NAME FIRST */}
+                          <div className="col-span-5 flex items-center gap-3 min-w-0 pl-1">
+                            <div
+                              className={`hidden sm:block shrink-0 rounded-lg p-[2px] ${
+                                isSub
+                                  ? 'ring-2 ring-amber-400/70 shadow-[0_0_12px_rgba(251,191,36,0.28)]'
+                                  : isOpen
+                                    ? 'ring-2 ring-rose-500/70'
+                                    : 'ring-2 ring-cyan-400/40'
+                              }`}
+                            >
                               <TeacherAvatar
                                 name={slot.effectiveTeacherName}
                                 avatar={slot.effectiveTeacherAvatar}
@@ -680,7 +847,7 @@ export function StationBoardTvMode({
                                     ? 'bg-amber-400 text-slate-950'
                                     : isOpen
                                       ? 'bg-rose-600 text-white'
-                                      : 'bg-indigo-600 text-white'
+                                      : 'bg-gradient-to-br from-indigo-500 to-cyan-600 text-white'
                                 }
                               />
                             </div>
@@ -715,7 +882,7 @@ export function StationBoardTvMode({
                               {slot.classId}
                             </div>
                             <div className="flex items-center gap-1 font-mono text-[11px] sm:text-sm font-bold text-slate-300 truncate">
-                              <MapPin className="w-3.5 h-3.5 text-slate-500 shrink-0 hidden sm:block" />
+                              <MapPin className="w-3.5 h-3.5 text-cyan-400/70 shrink-0 hidden sm:block" />
                               {slot.room || 'Room'}
                             </div>
                           </div>
@@ -730,22 +897,22 @@ export function StationBoardTvMode({
                           {/* 4. STATUS */}
                           <div className="col-span-2 text-right font-mono text-xs sm:text-sm lg:text-lg font-black uppercase tracking-wider whitespace-nowrap">
                             {isSub ? (
-                              <span className="inline-flex items-center gap-1 text-amber-400">
+                              <span className="inline-flex items-center gap-1.5 text-amber-300 drop-shadow-[0_0_8px_rgba(251,191,36,0.5)]">
                                 <ArrowRightLeft className="w-4 h-4 shrink-0" />
                                 PROXY
                               </span>
                             ) : isOpen ? (
-                              <span className="inline-flex items-center gap-1 text-rose-400">
+                              <span className="inline-flex items-center gap-1.5 text-rose-400 drop-shadow-[0_0_8px_rgba(251,113,133,0.5)]">
                                 <AlertTriangle className="w-4 h-4 shrink-0" />
                                 OPEN
                               </span>
                             ) : analysis.liveMode === 'live' ? (
-                              <span className="inline-flex items-center gap-1 text-emerald-400">
+                              <span className="inline-flex items-center gap-1.5 text-emerald-300 drop-shadow-[0_0_8px_rgba(52,211,153,0.5)]">
                                 <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
                                 LIVE
                               </span>
                             ) : (
-                              <span className="text-sky-400">NEXT</span>
+                              <span className="text-cyan-300">NEXT</span>
                             )}
                           </div>
                         </motion.div>
@@ -757,22 +924,25 @@ export function StationBoardTvMode({
             </div>
           </section>
 
-          {/* RIGHT BOARD: FREE TEACHERS & ALLOTTED CLASS (Same Smooth Animation · 4 per batch) */}
+          {/* RIGHT: FREE TEACHERS & ALLOTTED CLASS */}
           {showFreeStrip && (
-            <section className="xl:col-span-5 bg-[#0A1320] border-2 border-teal-900/80 rounded-lg overflow-hidden flex flex-col">
+            <section className="relative xl:col-span-5 bg-[#07131E]/85 backdrop-blur-md border border-emerald-400/25 rounded-xl overflow-hidden flex flex-col shadow-[0_12px_40px_rgba(0,0,0,0.45)]">
+              <CornerReticles colorClass="border-emerald-400/75" />
+              <div className="h-[1px] w-full bg-gradient-to-r from-transparent via-emerald-400/70 to-transparent" />
+
               {/* Board Title Bar */}
-              <div className="bg-[#0E242E] border-b border-teal-800/80 px-4 py-2 flex items-center justify-between gap-2">
+              <div className="bg-gradient-to-r from-[#0A262D]/95 via-[#091F29]/95 to-[#081A24]/95 border-b border-emerald-400/20 px-4 py-2.5 flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 min-w-0">
-                  <UserCheck className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-400 shrink-0" />
-                  <h2 className="font-mono text-sm sm:text-base lg:text-lg font-black uppercase tracking-wider text-emerald-300 truncate">
+                  <UserCheck className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-300 shrink-0" />
+                  <h2 className="font-mono text-sm sm:text-base lg:text-lg font-black uppercase tracking-[0.14em] text-emerald-200 truncate">
                     Free & Allotted
                   </h2>
-                  <span className="text-xs font-mono font-bold text-teal-200 tabular-nums shrink-0">
-                    ({freeTeacherEntries.length})
+                  <span className="text-xs sm:text-sm font-mono font-bold text-emerald-300/90 tabular-nums shrink-0">
+                    [{freeTeacherEntries.length}]
                   </span>
                 </div>
 
-                <div className="flex items-center gap-1.5 font-mono text-xs sm:text-sm font-bold text-cyan-300 tabular-nums shrink-0">
+                <div className="flex items-center gap-1.5 font-mono text-xs sm:text-sm font-black text-cyan-300 tabular-nums shrink-0">
                   {freeTotalPages > 1 && (
                     <>
                       <button
@@ -780,17 +950,17 @@ export function StationBoardTvMode({
                         onClick={() =>
                           setFreePage((p) => (p - 1 + freeTotalPages) % freeTotalPages)
                         }
-                        className="p-1 rounded bg-slate-800/80 hover:bg-slate-700 text-white cursor-pointer"
+                        className="p-1 rounded-md bg-slate-900/90 hover:bg-emerald-500/20 border border-slate-700 text-white cursor-pointer"
                       >
                         <ChevronLeft className="w-3.5 h-3.5" />
                       </button>
-                      <span className="px-1">
-                        {freePage + 1}/{freeTotalPages}
+                      <span className="px-1.5">
+                        {freePage + 1} / {freeTotalPages}
                       </span>
                       <button
                         type="button"
                         onClick={() => setFreePage((p) => (p + 1) % freeTotalPages)}
-                        className="p-1 rounded bg-slate-800/80 hover:bg-slate-700 text-white cursor-pointer"
+                        className="p-1 rounded-md bg-slate-900/90 hover:bg-emerald-500/20 border border-slate-700 text-white cursor-pointer"
                       >
                         <ChevronRight className="w-3.5 h-3.5" />
                       </button>
@@ -799,97 +969,97 @@ export function StationBoardTvMode({
                 </div>
               </div>
 
-              {/* Synchronized Cycle Countdown Bar */}
+              {/* Synchronized Cycle Progress Sweep */}
               {freeTotalPages > 1 && isAutoPlay && !shouldReduceMotion && (
-                <div className="h-1 w-full bg-slate-800 overflow-hidden">
+                <div className="h-1 w-full bg-slate-900 overflow-hidden">
                   <motion.div
                     key={`free-prog-${freePage}-${previewTimeMinutes ?? 'live'}`}
                     initial={{ scaleX: 0 }}
                     animate={{ scaleX: 1 }}
                     transition={{ duration: BOARD_CYCLE_SEC, ease: 'linear' }}
                     style={{ transformOrigin: 'left center' }}
-                    className="h-full bg-gradient-to-r from-emerald-400 to-cyan-400"
+                    className="h-full bg-gradient-to-r from-emerald-400 to-cyan-400 shadow-[0_0_10px_rgba(52,211,153,0.8)]"
                   />
                 </div>
               )}
 
-              {/* Column Headers — FREE TEACHER FIRST */}
-              <div className="grid grid-cols-12 bg-[#0C1D26] border-b border-teal-900 px-3 sm:px-4 py-2 font-mono text-[11px] sm:text-xs lg:text-sm font-black uppercase tracking-widest text-cyan-300">
+              {/* Column Headers */}
+              <div className="grid grid-cols-12 bg-[#06141C]/90 border-b border-slate-800/90 px-4 py-2 font-mono text-[11px] sm:text-xs font-black uppercase tracking-[0.14em] text-emerald-300/90">
                 <div className="col-span-6">Free Teacher</div>
                 <div className="col-span-6 text-right">Allotted / Next Class</div>
               </div>
 
-              {/* 4 Large Animated Free Teacher Rows */}
+              {/* 4 Giant Animated Free Teacher Rows */}
               <div className="flex-1 flex flex-col justify-center">
                 <AnimatePresence mode="wait">
                   <motion.div
                     key={`f-page-${freePage}-${previewTimeMinutes ?? 'live'}-${analysis.activePeriodLabel}`}
-                    initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 16 }}
+                    initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 18 }}
                     animate={{ opacity: 1, y: 0 }}
-                    exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -16 }}
+                    exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -18 }}
                     transition={{ duration: 0.3, ease: 'easeOut' }}
-                    className="divide-y-2 divide-slate-800/90 w-full"
+                    className="divide-y divide-slate-800/80 w-full"
                   >
                     {visibleFreeRows.length === 0 ? (
                       <div className="py-16 text-center font-mono text-base sm:text-lg font-bold text-slate-400">
-                        ALL FACULTY BUSY RIGHT NOW
+                        ALL FACULTY BUSY NOW
                       </div>
                     ) : (
-                      visibleFreeRows.map((entry, idx) => {
-                        const rowTone = idx % 2 === 0 ? 'bg-[#0A1320]' : 'bg-[#0D1A29]';
+                      visibleFreeRows.map((entry, idx) => (
+                        <motion.div
+                          key={entry.teacher.id}
+                          initial={
+                            shouldReduceMotion ? { opacity: 1 } : { opacity: 0, rotateX: -24 }
+                          }
+                          animate={{ opacity: 1, rotateX: 0 }}
+                          transition={{
+                            duration: 0.32,
+                            delay: shouldReduceMotion ? 0 : idx * 0.06,
+                            ease: 'easeOut',
+                          }}
+                          style={{ transformPerspective: 760 }}
+                          className={`relative grid grid-cols-12 items-center px-4 py-4 sm:py-5 gap-2 ${
+                            idx % 2 === 0 ? 'bg-transparent' : 'bg-emerald-400/[0.025]'
+                          }`}
+                        >
+                          <span className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.7)]" />
 
-                        return (
-                          <motion.div
-                            key={entry.teacher.id}
-                            initial={
-                              shouldReduceMotion ? { opacity: 1 } : { opacity: 0, rotateX: -22 }
-                            }
-                            animate={{ opacity: 1, rotateX: 0 }}
-                            transition={{
-                              duration: 0.3,
-                              delay: shouldReduceMotion ? 0 : idx * 0.06,
-                              ease: 'easeOut',
-                            }}
-                            style={{ transformPerspective: 700 }}
-                            className={`grid grid-cols-12 items-center px-3 sm:px-4 py-4 sm:py-5 gap-2 ${rowTone}`}
-                          >
-                            {/* Free Teacher Name First */}
-                            <div className="col-span-6 flex items-center gap-2.5 min-w-0">
-                              <div className="hidden sm:block shrink-0">
-                                <TeacherAvatar
-                                  name={entry.teacher.name}
-                                  avatar={entry.teacher.avatar}
-                                  size="md"
-                                  toneOverride="bg-emerald-600 text-white"
-                                />
+                          {/* Free Teacher Name First */}
+                          <div className="col-span-6 flex items-center gap-2.5 min-w-0 pl-1">
+                            <div className="hidden sm:block shrink-0 rounded-lg p-[2px] ring-2 ring-emerald-400/50">
+                              <TeacherAvatar
+                                name={entry.teacher.name}
+                                avatar={entry.teacher.avatar}
+                                size="md"
+                                toneOverride="bg-gradient-to-br from-emerald-500 to-teal-600 text-white"
+                              />
+                            </div>
+                            <div className="min-w-0 leading-tight">
+                              <div className="text-base sm:text-xl lg:text-2xl font-black text-emerald-200 truncate">
+                                {entry.teacher.name}
                               </div>
-                              <div className="min-w-0 leading-tight">
-                                <div className="text-base sm:text-xl lg:text-2xl font-black text-emerald-300 truncate">
-                                  {entry.teacher.name}
-                                </div>
-                                <div className="text-[11px] sm:text-xs font-mono font-bold text-slate-300 truncate">
-                                  {entry.teacher.subject}
-                                  {entry.allottedCount > 0 ? ` · ${entry.allottedCount}p today` : ''}
-                                </div>
+                              <div className="text-[11px] sm:text-xs font-mono font-bold text-slate-300 truncate">
+                                {entry.teacher.subject}
+                                {entry.allottedCount > 0 ? ` · ${entry.allottedCount}p today` : ''}
                               </div>
                             </div>
+                          </div>
 
-                            {/* Allotted / Next Class */}
-                            <div className="col-span-6 text-right leading-tight min-w-0">
-                              <div className="font-mono text-sm sm:text-lg lg:text-xl font-black text-white truncate">
-                                {entry.nextSlot
-                                  ? `${entry.nextSlot.classId} · ${entry.nextSlot.periodLabel}`
-                                  : 'STANDBY'}
-                              </div>
-                              <div className="font-mono text-[11px] sm:text-xs font-bold text-cyan-300 truncate">
-                                {entry.nextSlot
-                                  ? `${entry.nextSlot.subject}${entry.nextSlot.isSubstitute ? ' (PROXY)' : ''}`
-                                  : entry.allottedSummary}
-                              </div>
+                          {/* Allotted / Next Class */}
+                          <div className="col-span-6 text-right leading-tight min-w-0">
+                            <div className="font-mono text-sm sm:text-lg lg:text-xl font-black text-white truncate">
+                              {entry.nextSlot
+                                ? `${entry.nextSlot.classId} · ${entry.nextSlot.periodLabel}`
+                                : 'STANDBY'}
                             </div>
-                          </motion.div>
-                        );
-                      })
+                            <div className="font-mono text-[11px] sm:text-xs font-bold text-cyan-300 truncate">
+                              {entry.nextSlot
+                                ? `${entry.nextSlot.subject}${entry.nextSlot.isSubstitute ? ' (PROXY)' : ''}`
+                                : entry.allottedSummary}
+                            </div>
+                          </div>
+                        </motion.div>
+                      ))
                     )}
                   </motion.div>
                 </AnimatePresence>
@@ -898,28 +1068,34 @@ export function StationBoardTvMode({
           )}
         </div>
 
-        {/* 3. Absent Teachers Alert Slide Bar (12ft Readable) */}
+        {/* 3. Holographic Absent Alert Slide Banner */}
         {showAbsentSlider && (
-          <div className="bg-[#0B1221] border-2 border-slate-800 rounded-lg overflow-hidden shrink-0">
+          <div
+            className={`relative rounded-xl overflow-hidden shrink-0 backdrop-blur-md border ${
+              currentAbsent
+                ? 'bg-rose-950/35 border-rose-500/45 shadow-[0_0_24px_rgba(244,63,94,0.14)]'
+                : 'bg-emerald-950/25 border-emerald-500/35'
+            }`}
+          >
             {currentAbsent ? (
               <div className="relative">
                 {absentCount > 1 && isAutoPlay && !shouldReduceMotion && (
-                  <div className="h-1 w-full bg-slate-800 overflow-hidden">
+                  <div className="h-1 w-full bg-rose-950 overflow-hidden">
                     <motion.div
                       key={`abs-bar-${currentAbsent.key}-${absentIndex}-${absentSlideIntervalSec}`}
                       initial={{ scaleX: 0 }}
                       animate={{ scaleX: 1 }}
                       transition={{ duration: absentSlideIntervalSec, ease: 'linear' }}
                       style={{ transformOrigin: 'left center' }}
-                      className="h-full bg-gradient-to-r from-rose-500 to-amber-400"
+                      className="h-full bg-gradient-to-r from-rose-500 via-orange-400 to-amber-400"
                     />
                   </div>
                 )}
 
                 <div className="px-4 py-2.5 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
-                  <span className="inline-flex items-center gap-2 font-mono text-xs sm:text-sm font-black uppercase tracking-widest text-rose-400 shrink-0">
-                    <UserX className="w-4 h-4 sm:w-5 sm:h-5" />
-                    Absent ({absentIndex + 1}/{absentCount})
+                  <span className="inline-flex items-center gap-2 font-mono text-xs sm:text-sm font-black uppercase tracking-[0.16em] text-rose-300 shrink-0">
+                    <UserX className="w-4 h-4 sm:w-5 sm:h-5 text-rose-400" />
+                    Absent Alert ({absentIndex + 1}/{absentCount})
                   </span>
 
                   <div className="flex-1 overflow-hidden">
@@ -959,7 +1135,7 @@ export function StationBoardTvMode({
                           ) : (
                             currentAbsent.classes.slice(0, 4).map((c) => (
                               <span key={c.overrideKey} className="inline-flex items-center gap-1.5">
-                                <span className="text-sky-300 font-black">{c.classId}</span>
+                                <span className="text-cyan-300 font-black">{c.classId}</span>
                                 <span className="text-slate-400 font-bold">({c.periodLabel})</span>
                                 <span className="text-slate-500">→</span>
                                 <span
@@ -985,7 +1161,7 @@ export function StationBoardTvMode({
                           setAbsentDirection(-1);
                           setAbsentIndex((p) => (p - 1 + absentCount) % absentCount);
                         }}
-                        className="p-1.5 rounded bg-slate-800 hover:bg-slate-700 text-white cursor-pointer"
+                        className="p-1.5 rounded-md bg-rose-950/80 hover:bg-rose-900 border border-rose-500/40 text-white cursor-pointer"
                       >
                         <ChevronLeft className="w-4 h-4" />
                       </button>
@@ -995,7 +1171,7 @@ export function StationBoardTvMode({
                           setAbsentDirection(1);
                           setAbsentIndex((p) => (p + 1) % absentCount);
                         }}
-                        className="p-1.5 rounded bg-slate-800 hover:bg-slate-700 text-white cursor-pointer"
+                        className="p-1.5 rounded-md bg-rose-950/80 hover:bg-rose-900 border border-rose-500/40 text-white cursor-pointer"
                       >
                         <ChevronRight className="w-4 h-4" />
                       </button>
@@ -1005,11 +1181,11 @@ export function StationBoardTvMode({
               </div>
             ) : (
               <div className="px-4 py-2.5 flex items-center justify-between gap-3">
-                <span className="inline-flex items-center gap-2 font-mono text-sm sm:text-base lg:text-lg font-black text-emerald-400">
-                  <CheckCircle2 className="w-5 h-5 shrink-0" />
+                <span className="inline-flex items-center gap-2 font-mono text-sm sm:text-base lg:text-lg font-black text-emerald-300 tracking-wide">
+                  <CheckCircle2 className="w-5 h-5 shrink-0 text-emerald-400" />
                   ALL FACULTY PRESENT TODAY · ZERO ABSENT
                 </span>
-                <span className="hidden sm:inline font-mono text-xs sm:text-sm font-bold text-slate-400">
+                <span className="hidden sm:inline font-mono text-xs font-bold text-slate-300/80 tracking-wider">
                   SPACE: Pause · ←/→: Next · F: Fullscreen · ESC: Exit
                 </span>
               </div>
@@ -1018,10 +1194,10 @@ export function StationBoardTvMode({
         )}
       </main>
 
-      {/* 4. Scrolling Railway / Airport Ticker */}
-      <footer className="bg-[#04070D] border-t-2 border-slate-800 py-2 overflow-hidden shrink-0">
+      {/* 4. Broadcast Horizon Scrolling Ticker */}
+      <footer className="relative z-10 bg-[#040914]/95 border-t border-cyan-400/25 py-2 overflow-hidden shrink-0">
         <div className="flex items-center">
-          <div className="bg-amber-400 text-slate-950 font-mono text-xs sm:text-sm font-black uppercase tracking-widest px-3.5 py-1.5 shrink-0 z-10 flex items-center gap-1.5">
+          <div className="bg-gradient-to-r from-amber-400 to-orange-400 text-slate-950 font-mono text-xs sm:text-sm font-black uppercase tracking-[0.16em] px-4 py-1.5 shrink-0 z-10 flex items-center gap-1.5 shadow-[4px_0_16px_rgba(251,191,36,0.35)]">
             <Radio className="w-3.5 h-3.5" />
             NOTICE
           </div>
@@ -1045,13 +1221,13 @@ export function StationBoardTvMode({
                 {[...tickerItems, ...tickerItems].map((item, idx) => (
                   <span
                     key={`${item.id}-${idx}`}
-                    className="inline-flex items-center gap-2 font-mono text-sm sm:text-base lg:text-lg"
+                    className="inline-flex items-center gap-2.5 font-mono text-sm sm:text-base lg:text-lg"
                   >
                     <span className={`font-black tracking-wider ${item.tone}`}>
                       [{item.label}]
                     </span>
-                    <span className="text-white font-bold">{item.text}</span>
-                    <span className="text-slate-600 ml-4">◆</span>
+                    <span className="text-slate-100 font-bold">{item.text}</span>
+                    <span className="text-cyan-400/50 ml-4">◆</span>
                   </span>
                 ))}
               </motion.div>
