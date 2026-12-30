@@ -11,7 +11,6 @@ import {
   ChevronRight,
   UserX,
   ArrowRightLeft,
-  Radio,
   CheckCircle2,
   AlertTriangle,
   Volume2,
@@ -453,51 +452,6 @@ export function StationBoardTvMode({
     };
   }, [now, teachingSlots, analysis.liveMode, analysis.periodTimeOptions]);
 
-  const tickerItems = useMemo(() => {
-    const items: { id: string; tone: string; label: string; text: string }[] = [];
-
-    if (analysis.absentTeachers.length > 0) {
-      analysis.absentTeachers.forEach((abs) => {
-        const coveredText =
-          abs.classes.length > 0
-            ? abs.classes
-                .slice(0, 3)
-                .map(
-                  (c) =>
-                    `${c.classId} (${c.periodLabel}) → ${c.isSubstitute ? getFirstName(c.effectiveTeacherName) : 'OPEN'}`
-                )
-                .join('  ·  ')
-            : 'No classes scheduled today';
-        items.push({
-          id: `abs-${abs.key}`,
-          tone: 'text-rose-400',
-          label: 'ABSENT',
-          text: `${getFirstName(abs.name)}  ·  ${coveredText}`,
-        });
-      });
-    } else {
-      items.push({
-        id: 'all-present',
-        tone: 'text-emerald-400',
-        label: 'FACULTY',
-        text: 'All teachers present today · Normal schedule running on time',
-      });
-    }
-
-    if (showFreeStrip && freeTeacherEntries.length > 0) {
-      items.push({
-        id: 'free-now',
-        tone: 'text-cyan-300',
-        label: 'FREE NOW',
-        text: freeTeacherEntries
-          .map((e) => `${getFirstName(e.teacher.name)} (${e.allottedSummary})`)
-          .join('  ·  '),
-      });
-    }
-
-    return items;
-  }, [analysis.absentTeachers, showFreeStrip, freeTeacherEntries]);
-
   const statusHeadline =
     analysis.liveMode === 'live'
       ? 'LIVE ON AIR'
@@ -513,7 +467,7 @@ export function StationBoardTvMode({
   const proxyCountNow = teachingSlots.filter((s) => s.isSubstitute).length;
 
   return (
-    <div className="relative min-h-screen bg-[#040710] text-slate-100 flex flex-col justify-between overflow-x-hidden select-none">
+    <div className="relative min-h-screen bg-[#040710] text-slate-100 flex flex-col justify-between overflow-x-hidden select-text">
       {/* Subtle Futuristic Precision Grid Backdrop & Ambient Glows */}
       <div className="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
         <div
@@ -1285,48 +1239,6 @@ export function StationBoardTvMode({
           </div>
         )}
       </main>
-
-      {/* 4. Broadcast Horizon Scrolling Ticker */}
-      <footer className="relative z-10 bg-[#040914]/95 border-t border-cyan-400/25 py-2 overflow-hidden shrink-0">
-        <div className="flex items-center">
-          <div className="bg-gradient-to-r from-amber-400 to-orange-400 text-slate-950 font-mono text-xs sm:text-sm font-black uppercase tracking-[0.16em] px-4 py-1.5 shrink-0 z-10 flex items-center gap-1.5 shadow-[4px_0_16px_rgba(251,191,36,0.35)]">
-            <Radio className="w-3.5 h-3.5" />
-            NOTICE
-          </div>
-
-          <div className="flex-1 overflow-hidden relative">
-            {shouldReduceMotion ? (
-              <div className="px-4 font-mono text-sm sm:text-base font-bold text-white truncate">
-                {tickerItems.map((item) => `${item.label}: ${item.text}`).join('   |   ')}
-              </div>
-            ) : (
-              <motion.div
-                className="flex items-center whitespace-nowrap gap-12 pl-6 will-change-transform"
-                animate={{ x: ['0%', '-50%'] }}
-                transition={{
-                  repeat: Infinity,
-                  repeatType: 'loop',
-                  duration: Math.max(20, tickerItems.length * 11),
-                  ease: 'linear',
-                }}
-              >
-                {[...tickerItems, ...tickerItems].map((item, idx) => (
-                  <span
-                    key={`${item.id}-${idx}`}
-                    className="inline-flex items-center gap-2.5 font-mono text-sm sm:text-base lg:text-lg"
-                  >
-                    <span className={`font-black tracking-wider ${item.tone}`}>
-                      [{item.label}]
-                    </span>
-                    <span className="text-slate-100 font-bold">{item.text}</span>
-                    <span className="text-cyan-400/50 ml-4">◆</span>
-                  </span>
-                ))}
-              </motion.div>
-            )}
-          </div>
-        </div>
-      </footer>
     </div>
   );
 }
