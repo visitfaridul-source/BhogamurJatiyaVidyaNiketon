@@ -57,6 +57,38 @@ function getFirstName(name?: string): string {
   return cleaned;
 }
 
+function formatNameToken(word: string): string {
+  const bare = word.trim().replace(/\.+$/g, '');
+  if (bare.length === 1) return `${bare.toUpperCase()}.`;
+  if (bare.length > 2 && bare === bare.toUpperCase()) {
+    return bare.charAt(0).toUpperCase() + bare.slice(1).toLowerCase();
+  }
+  return bare;
+}
+
+function getTwoWordName(name?: string): string {
+  if (!name) return '';
+  const stripped = name
+    .replace(/\b(mr|mrs|ms|miss|dr|prof|md|smt|sri|shri)\.?\s+/gi, '')
+    .trim();
+  if (!stripped) return name.trim();
+  const tokens = stripped.split(/\s+/).filter(Boolean);
+  if (tokens.length === 0) return name.trim();
+
+  const meaningful = tokens.filter((tok) => tok.replace(/\./g, '').length > 1);
+  const chosen = (meaningful.length >= 2 ? meaningful : tokens).slice(0, 2);
+  return chosen.map(formatNameToken).join(' ');
+}
+
+function getClassShort(classId?: string): string {
+  if (!classId) return '';
+  return classId
+    .trim()
+    .replace(/^(class|cls|std|grade)\.?\s*/i, '')
+    .replace(/\s*-\s*/g, '-')
+    .trim();
+}
+
 function getShortSubject(subject?: string): string {
   if (!subject) return '';
   const raw = subject.trim();
@@ -784,12 +816,14 @@ export function StationBoardTvMode({
               </div>
             )}
 
-            {/* Column Headers */}
-            <div className="grid grid-cols-12 bg-[#060E1D]/90 border-b border-slate-800/90 px-4 py-2 font-mono text-[11px] sm:text-xs font-black uppercase tracking-[0.14em] text-cyan-300/90">
-              <div className="col-span-5">Teacher Name</div>
-              <div className="col-span-3">Class</div>
-              <div className="col-span-2">Subject</div>
-              <div className="col-span-2 text-right">Status</div>
+            {/* Column Headers — Tight right cluster for maximum Teacher Name space */}
+            <div className="flex items-center justify-between gap-2 bg-[#060E1D]/90 border-b border-slate-800/90 px-3.5 sm:px-4 py-2 font-mono text-[10px] sm:text-xs font-black uppercase tracking-[0.08em] text-cyan-300/90">
+              <div className="flex-1 min-w-0">Teacher</div>
+              <div className="shrink-0 flex items-center gap-1.5 sm:gap-2.5">
+                <div className="w-10 sm:w-12 lg:w-14 text-center">Class</div>
+                <div className="w-14 sm:w-[72px] lg:w-[86px] text-center">Subject</div>
+                <div className="w-16 sm:w-20 lg:w-24 text-right">Status</div>
+              </div>
             </div>
 
             {/* 4 Giant Animated Rows */}
@@ -837,13 +871,13 @@ export function StationBoardTvMode({
                             ease: 'easeOut',
                           }}
                           style={{ transformPerspective: 760 }}
-                          className={`relative grid grid-cols-12 items-center px-4 py-4 sm:py-5 gap-2 ${rowBg}`}
+                          className={`relative flex items-center justify-between gap-2 px-3.5 sm:px-4 py-4 sm:py-5 ${rowBg}`}
                         >
                           {/* Slim luminous status rail */}
                           <span className={`absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full ${edgeColor}`} />
 
-                          {/* 1. TEACHER NAME FIRST */}
-                          <div className="col-span-5 flex items-center gap-3 min-w-0 pl-1">
+                          {/* 1. TEACHER NAME (First + 2nd Name, max space) */}
+                          <div className="flex-1 flex items-center gap-2.5 min-w-0 pl-1">
                             <div
                               className={`hidden sm:block shrink-0 rounded-lg p-[2px] ${
                                 isSub
@@ -876,7 +910,7 @@ export function StationBoardTvMode({
                                       : 'text-white'
                                 }`}
                               >
-                                {isOpen ? slot.effectiveTeacherName : getFirstName(slot.effectiveTeacherName)}
+                                {isOpen ? slot.effectiveTeacherName : getTwoWordName(slot.effectiveTeacherName)}
                               </div>
                               {isSub && (
                                 <div className="text-[11px] sm:text-sm font-mono font-bold text-rose-300 truncate">
@@ -891,40 +925,36 @@ export function StationBoardTvMode({
                             </div>
                           </div>
 
-                          {/* 2. CLASS ONLY */}
-                          <div className="col-span-3 min-w-0">
-                            <div className="font-mono text-base sm:text-xl lg:text-[26px] font-black text-amber-200 truncate leading-tight">
-                              {slot.classId}
+                          {/* Tight right-side cluster: Class (digits) · Subject · Status */}
+                          <div className="shrink-0 flex items-center gap-1.5 sm:gap-2.5">
+                            <div className="w-10 sm:w-12 lg:w-14 text-center font-mono text-base sm:text-xl lg:text-[26px] font-black text-amber-200 leading-tight tabular-nums whitespace-nowrap">
+                              {getClassShort(slot.classId)}
                             </div>
-                          </div>
 
-                          {/* 3. SUBJECT SHORT FORM */}
-                          <div className="col-span-2 min-w-0">
-                            <div className="font-mono text-sm sm:text-lg lg:text-2xl font-black text-sky-300 tracking-wide truncate">
+                            <div className="w-14 sm:w-[72px] lg:w-[86px] text-center font-mono text-sm sm:text-lg lg:text-[22px] font-black text-sky-300 tracking-tight whitespace-nowrap truncate">
                               {getShortSubject(slot.subject)}
                             </div>
-                          </div>
 
-                          {/* 4. STATUS */}
-                          <div className="col-span-2 text-right font-mono text-xs sm:text-sm lg:text-lg font-black uppercase tracking-wider whitespace-nowrap">
-                            {isSub ? (
-                              <span className="inline-flex items-center gap-1.5 text-amber-300 drop-shadow-[0_0_8px_rgba(251,191,36,0.5)]">
-                                <ArrowRightLeft className="w-4 h-4 shrink-0" />
-                                PROXY
-                              </span>
-                            ) : isOpen ? (
-                              <span className="inline-flex items-center gap-1.5 text-rose-400 drop-shadow-[0_0_8px_rgba(251,113,133,0.5)]">
-                                <AlertTriangle className="w-4 h-4 shrink-0" />
-                                OPEN
-                              </span>
-                            ) : analysis.liveMode === 'live' ? (
-                              <span className="inline-flex items-center gap-1.5 text-emerald-300 drop-shadow-[0_0_8px_rgba(52,211,153,0.5)]">
-                                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
-                                LIVE
-                              </span>
-                            ) : (
-                              <span className="text-cyan-300">NEXT</span>
-                            )}
+                            <div className="w-16 sm:w-20 lg:w-24 text-right font-mono text-xs sm:text-sm lg:text-lg font-black uppercase tracking-wider whitespace-nowrap">
+                              {isSub ? (
+                                <span className="inline-flex items-center justify-end gap-1 text-amber-300 drop-shadow-[0_0_8px_rgba(251,191,36,0.5)]">
+                                  <ArrowRightLeft className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+                                  PROXY
+                                </span>
+                              ) : isOpen ? (
+                                <span className="inline-flex items-center justify-end gap-1 text-rose-400 drop-shadow-[0_0_8px_rgba(251,113,133,0.5)]">
+                                  <AlertTriangle className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+                                  OPEN
+                                </span>
+                              ) : analysis.liveMode === 'live' ? (
+                                <span className="inline-flex items-center justify-end gap-1.5 text-emerald-300 drop-shadow-[0_0_8px_rgba(52,211,153,0.5)]">
+                                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
+                                  LIVE
+                                </span>
+                              ) : (
+                                <span className="text-cyan-300">NEXT</span>
+                              )}
+                            </div>
                           </div>
                         </motion.div>
                       );
@@ -994,12 +1024,14 @@ export function StationBoardTvMode({
                 </div>
               )}
 
-              {/* Column Headers — Separate Subject & Standby / Proxy headers */}
-              <div className="grid grid-cols-12 bg-[#06141C]/90 border-b border-slate-800/90 px-4 py-2 font-mono text-[11px] sm:text-xs font-black uppercase tracking-[0.12em] text-emerald-300/90">
-                <div className="col-span-4">Free Teacher</div>
-                <div className="col-span-3">Allotted</div>
-                <div className="col-span-2">Subject</div>
-                <div className="col-span-3 text-right">Standby / Proxy</div>
+              {/* Column Headers — Tight right cluster for maximum Free Teacher Name space */}
+              <div className="flex items-center justify-between gap-2 bg-[#06141C]/90 border-b border-slate-800/90 px-3.5 sm:px-4 py-2 font-mono text-[10px] sm:text-xs font-black uppercase tracking-[0.06em] text-emerald-300/90">
+                <div className="flex-1 min-w-0">Free Teacher</div>
+                <div className="shrink-0 flex items-center gap-1.5 sm:gap-2.5">
+                  <div className="w-[74px] sm:w-[92px] lg:w-[112px] text-center">Allotted</div>
+                  <div className="w-14 sm:w-[70px] lg:w-[84px] text-center">Subject</div>
+                  <div className="w-[100px] sm:w-[114px] lg:w-[126px] text-right whitespace-nowrap">Standby / Proxy</div>
+                </div>
               </div>
 
               {/* 4 Giant Animated Free Teacher Rows */}
@@ -1042,12 +1074,12 @@ export function StationBoardTvMode({
                               ease: 'easeOut',
                             }}
                             style={{ transformPerspective: 760 }}
-                            className={`relative grid grid-cols-12 items-center px-4 py-4 sm:py-5 gap-2 ${rowBg}`}
+                            className={`relative flex items-center justify-between gap-2 px-3.5 sm:px-4 py-4 sm:py-5 ${rowBg}`}
                           >
                             <span className={`absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full ${railClass}`} />
 
-                            {/* 1. Free Teacher Name */}
-                            <div className="col-span-4 flex items-center gap-2.5 min-w-0 pl-1">
+                            {/* 1. Free Teacher Name (First + 2nd Name, max space) */}
+                            <div className="flex-1 flex items-center gap-2.5 min-w-0 pl-1">
                               <div
                                 className={`hidden sm:block shrink-0 rounded-lg p-[2px] ring-2 ${
                                   isProxy ? 'ring-amber-400/70' : 'ring-emerald-400/50'
@@ -1066,42 +1098,38 @@ export function StationBoardTvMode({
                               </div>
                               <div className="min-w-0">
                                 <div className="text-base sm:text-xl lg:text-[24px] font-black text-emerald-200 truncate leading-tight">
-                                  {getFirstName(entry.teacher.name)}
+                                  {getTwoWordName(entry.teacher.name)}
                                 </div>
                               </div>
                             </div>
 
-                            {/* 2. Allotted Class (Single Line) */}
-                            <div className="col-span-3 min-w-0">
-                              <div className="font-mono text-sm sm:text-lg lg:text-[22px] font-black text-amber-200 truncate leading-tight">
+                            {/* Tight right-side cluster: Allotted (digits) · Subject · Standby/Proxy */}
+                            <div className="shrink-0 flex items-center gap-1.5 sm:gap-2.5">
+                              <div className="w-[74px] sm:w-[92px] lg:w-[112px] text-center font-mono text-sm sm:text-lg lg:text-[21px] font-black text-amber-200 leading-tight tabular-nums whitespace-nowrap">
                                 {entry.nextSlot
-                                  ? `${entry.nextSlot.classId} (${entry.nextSlot.periodLabel})`
+                                  ? `${getClassShort(entry.nextSlot.classId)} (${entry.nextSlot.periodLabel})`
                                   : '—'}
                               </div>
-                            </div>
 
-                            {/* 3. Subject (Short Form) */}
-                            <div className="col-span-2 min-w-0">
-                              <div className="font-mono text-sm sm:text-lg lg:text-2xl font-black text-sky-300 tracking-wide truncate">
+                              <div className="w-14 sm:w-[70px] lg:w-[84px] text-center font-mono text-sm sm:text-lg lg:text-[21px] font-black text-sky-300 tracking-tight whitespace-nowrap truncate">
                                 {entry.nextSlot
                                   ? getShortSubject(entry.nextSlot.subject)
                                   : getShortSubject(entry.teacher.subject)}
                               </div>
-                            </div>
 
-                            {/* 4. Standby / Proxy */}
-                            <div className="col-span-3 text-right font-mono text-xs sm:text-sm lg:text-lg font-black uppercase tracking-wider whitespace-nowrap">
-                              {isProxy ? (
-                                <span className="inline-flex items-center gap-1.5 text-amber-300 drop-shadow-[0_0_8px_rgba(251,191,36,0.5)]">
-                                  <ArrowRightLeft className="w-4 h-4 shrink-0" />
-                                  PROXY
-                                </span>
-                              ) : (
-                                <span className="inline-flex items-center gap-1.5 text-emerald-300 drop-shadow-[0_0_8px_rgba(52,211,153,0.45)]">
-                                  <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
-                                  STANDBY
-                                </span>
-                              )}
+                              <div className="w-[100px] sm:w-[114px] lg:w-[126px] text-right font-mono text-xs sm:text-sm lg:text-lg font-black uppercase tracking-wider whitespace-nowrap">
+                                {isProxy ? (
+                                  <span className="inline-flex items-center justify-end gap-1 text-amber-300 drop-shadow-[0_0_8px_rgba(251,191,36,0.5)]">
+                                    <ArrowRightLeft className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+                                    PROXY
+                                  </span>
+                                ) : (
+                                  <span className="inline-flex items-center justify-end gap-1.5 text-emerald-300 drop-shadow-[0_0_8px_rgba(52,211,153,0.45)]">
+                                    <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
+                                    STANDBY
+                                  </span>
+                                )}
+                              </div>
                             </div>
                           </motion.div>
                         );
@@ -1181,7 +1209,7 @@ export function StationBoardTvMode({
                           ) : (
                             currentAbsent.classes.slice(0, 4).map((c) => (
                               <span key={c.overrideKey} className="inline-flex items-center gap-1.5">
-                                <span className="text-cyan-300 font-black">{c.classId}</span>
+                                <span className="text-cyan-300 font-black">{getClassShort(c.classId)}</span>
                                 <span className="text-slate-400 font-bold">({c.periodLabel})</span>
                                 <span className="text-slate-500">→</span>
                                 <span
