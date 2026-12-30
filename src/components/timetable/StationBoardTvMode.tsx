@@ -30,6 +30,7 @@ import { TeacherAvatar } from '@/components/timetable/LiveScheduleWidgets';
 import {
   isAssameseScript,
   isAudioUnlocked,
+  playBrowserSpeechFallback,
   playCachedTts,
   playTvChime,
   prefetchAnnouncementTts,
@@ -297,6 +298,7 @@ export function StationBoardTvMode({
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [chimeEnabled, setChimeEnabled] = useState(principalAnnouncementAutoSound);
   const [isSpeaking, setIsSpeaking] = useState(false);
+  const [isLoadingSpeech, setIsLoadingSpeech] = useState(false);
   const [audioBlocked, setAudioBlocked] = useState(false);
   const [ttsError, setTtsError] = useState<string | null>(null);
   const [speechTrigger, setSpeechTrigger] = useState(0);
@@ -310,6 +312,7 @@ export function StationBoardTvMode({
       speechTokenRef.current += 1;
       stopTvAudio();
       setIsSpeaking(false);
+      setIsLoadingSpeech(false);
       setAudioBlocked(false);
     }
   }, [principalAnnouncementAutoSound]);
@@ -504,24 +507,17 @@ export function StationBoardTvMode({
     speechTokenRef.current += 1;
     stopTvAudio();
     setIsSpeaking(false);
+    setIsLoadingSpeech(false);
   }, []);
 
-  // Attempt unlocking AudioContext immediately on mount (works automatically on kiosk TVs & after button clicks)
+  // Attempt unlocking AudioContext & HTMLAudioElement immediately on mount
   useEffect(() => {
     if (chimeEnabled) {
       unlockTvAudio().catch(() => {});
     }
   }, [chimeEnabled]);
 
-  // Pre-fetch Gemini TTS WAV audio for all announcement messages so playback starts immediately
-  useEffect(() => {
-    if (!principalAnnouncementEnabled || !chimeEnabled || cleanAnnouncements.length === 0) return;
-    cleanAnnouncements.forEach((msg) => {
-      prefetchAnnouncementTts(msg, isAssameseScript(msg) ? 'as' : 'en').catch(() => {});
-    });
-  }, [principalAnnouncementEnabled, chimeEnabled, cleanAnnouncements]);
-
-  // Play chime sound + auto Gemini speech through persistent AudioContext whenever announcement slide appears
+  // Play chime sound + auto Gemini speech whenever announcement slide appears
   useEffect(() => {
     stopCurrentAudio();
     if (!showAnnouncementPanel || !currentSlide || !chimeEnabled) return;
@@ -531,12 +527,17 @@ export function StationBoardTvMode({
     let cancelled = false;
     const isCancelled = () => cancelled || speechTokenRef.current !== myToken;
 
+    // Safety cap so a stalled network call never holds the slide forever
+    const loadCapTimer = window.setTimeout(() => {
+      if (!isCancelled()) setIsLoadingSpeech(false);
+    }, 18000);
+
     const run = async () => {
-      // Kick off fetch immediately in parallel with the chime so speech starts right after the ding-dong!
-      const ttsPromise = prefetchAnnouncementTts(
-        currentSlide.text,
-        currentSlide.isAssamese ? 'as' : 'en'
-      );
+      setIsLoadingSpeech(true);
+      const resolvedLang: 'en' | 'as' = currentSlide.isAssamese ? 'as' : 'en';
+
+      // Kick off binary WAV fetch immediately in parallel with the chime
+      const ttsPromise = prefetchAnnouncementTts(currentSlide.text, resolvedLang);
 
       const chimePlayed = await playTvChime('announcement');
       if (isCancelled()) return;
@@ -548,18 +549,44 @@ export function StationBoardTvMode({
       const { entry, error } = await ttsPromise;
       if (isCancelled()) return;
 
-      if (!entry) {
-        setTtsError(error || 'Speech unavailable');
-        return;
-      }
-      setTtsError(null);
+      window.clearTimeout(loadCapTimer);
+      setIsLoadingSpeech(false);
 
-      const status = await playCachedTts(entry, {
+      if (entry) {
+        setTtsError(null);
+        const status = await playCachedTts(entry, {
+          isCancelled,
+          onStart: () => {
+            if (!isCancelled()) {
+              setIsSpeaking(true);
+              setAudioBlocked(false);
+            }
+          },
+          onEnd: () => {
+            if (!isCancelled()) {
+              setIsSpeaking(false);
+            }
+          },
+        });
+
+        if (!isCancelled() && status === 'blocked') {
+          setAudioBlocked(true);
+          setIsSpeaking(false);
+          return;
+        }
+        if (!isCancelled() && status === 'played') {
+          return;
+        }
+      }
+
+      // If /api/tts failed or audio element couldn't play, use natural browser speech fallback
+      const fallbackStatus = await playBrowserSpeechFallback(currentSlide.text, resolvedLang, {
         isCancelled,
         onStart: () => {
           if (!isCancelled()) {
             setIsSpeaking(true);
             setAudioBlocked(false);
+            setTtsError(null);
           }
         },
         onEnd: () => {
@@ -569,12 +596,14 @@ export function StationBoardTvMode({
         },
       });
 
-      if (!isCancelled() && status === 'blocked') {
-        setAudioBlocked(true);
-        setIsSpeaking(false);
-      } else if (!isCancelled() && status === 'error') {
-        setTtsError('Audio playback failed — tap to retry');
-        setIsSpeaking(false);
+      if (!isCancelled()) {
+        if (fallbackStatus === 'blocked') {
+          setAudioBlocked(true);
+          setIsSpeaking(false);
+        } else if (fallbackStatus === 'error') {
+          setTtsError(error || 'Audio playback failed — tap to retry');
+          setIsSpeaking(false);
+        }
       }
     };
 
@@ -582,6 +611,7 @@ export function StationBoardTvMode({
 
     return () => {
       cancelled = true;
+      window.clearTimeout(loadCapTimer);
       stopCurrentAudio();
     };
   }, [
@@ -625,12 +655,12 @@ export function StationBoardTvMode({
     return () => stopCurrentAudio();
   }, [stopCurrentAudio]);
 
-  // Keep slide on screen until timer finishes AND speech ends (never cut off mid-sentence)
+  // Keep slide on screen until timer finishes AND speech loading/playback ends (never cut off mid-sentence)
   useEffect(() => {
     if (!isAutoPlay || !showAnnouncementPanel || announcementCount <= 1 || shouldReduceMotion) {
       return;
     }
-    if (isSpeaking) return;
+    if (isSpeaking || isLoadingSpeech) return;
     const id = window.setTimeout(() => {
       setAnnouncementIndex((prev) => (prev + 1) % announcementCount);
     }, currentSlideDurationSec * 1000);
@@ -642,6 +672,7 @@ export function StationBoardTvMode({
     announcementIndex,
     currentSlideDurationSec,
     isSpeaking,
+    isLoadingSpeech,
     shouldReduceMotion,
   ]);
 
@@ -1598,10 +1629,13 @@ export function StationBoardTvMode({
                         {announcementIndex + 1} / {announcementCount}
                       </span>
                     )}
+                    {currentSlide.kind === 'announcement' && isLoadingSpeech && !audioBlocked && (
+                      <span className="text-sky-300 animate-pulse">· LOADING VOICE</span>
+                    )}
                     {currentSlide.kind === 'announcement' && audioBlocked && (
                       <span className="text-amber-300 animate-pulse">· TAP TO ENABLE SOUND</span>
                     )}
-                    {currentSlide.kind === 'announcement' && !audioBlocked && ttsError && (
+                    {currentSlide.kind === 'announcement' && !audioBlocked && !isLoadingSpeech && ttsError && (
                       <span className="text-rose-300">· TAP TO RETRY</span>
                     )}
                     {currentSlide.kind === 'announcement' && isSpeaking && (

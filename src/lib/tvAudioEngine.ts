@@ -1,17 +1,25 @@
-// Shared Web Audio + HTMLAudio fallback engine for TV Mode chimes and Gemini TTS WAV playback.
-// Keeps one persistent AudioContext, never deadlocks on Chrome's pending ctx.resume(),
-// and unlocks cleanly on the very first user gesture.
+// Bulletproof multi-tier audio engine for TV Mode chimes and human-like Gemini TTS speech.
+// Tier 1: Persistent Web Audio API (AudioBufferSourceNode)
+// Tier 2: Persistent HTMLAudioElement (Blob URL -> direct /api/tts/audio WAV stream)
+// Tier 3: Natural browser speechSynthesis fallback only if the /api/tts endpoint is unreachable
 
 const ASSAMESE_SCRIPT_RE = /[\u0980-\u09FF]/;
 
+// Tiny valid 1-sample silent PCM WAV used to unlock HTMLAudioElement inside user gestures
+const SILENT_WAV_DATA_URI =
+  'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=';
+
 let sharedCtx: AudioContext | null = null;
+let sharedAudioEl: HTMLAudioElement | null = null;
+let sharedAudioUnlocked = false;
 let activeSource: AudioBufferSourceNode | null = null;
-let activeFallbackAudio: HTMLAudioElement | null = null;
 let activeEndTimer: number | null = null;
+let speechSynthActive = false;
 
 export interface CachedAudioEntry {
   wavBytes: ArrayBuffer;
   blobUrl: string;
+  streamUrl: string;
   decoded: AudioBuffer | null;
   estimatedDurationMs: number;
   voice?: string;
@@ -40,6 +48,20 @@ export function getSharedAudioContext(): AudioContext | null {
   }
 }
 
+function getSharedAudioElement(): HTMLAudioElement | null {
+  if (typeof window === 'undefined') return null;
+  if (sharedAudioEl) return sharedAudioEl;
+  try {
+    const el = new Audio();
+    el.preload = 'auto';
+    el.volume = 1.0;
+    sharedAudioEl = el;
+    return el;
+  } catch {
+    return null;
+  }
+}
+
 function resumeCtxWithTimeout(ctx: AudioContext, timeoutMs = 250): Promise<boolean> {
   if (ctx.state === 'running') return Promise.resolve(true);
   if (ctx.state === 'closed') return Promise.resolve(false);
@@ -53,12 +75,9 @@ function resumeCtxWithTimeout(ctx: AudioContext, timeoutMs = 250): Promise<boole
       resolve(ok);
     };
 
-    const timer = window.setTimeout(() => {
-      done(ctx.state === 'running');
-    }, timeoutMs);
+    const timer = window.setTimeout(() => done(ctx.state === 'running'), timeoutMs);
 
     try {
-      // Invoke resume() synchronously before awaiting so Chrome keeps user-gesture activation
       ctx
         .resume()
         .then(() => done(ctx.state === 'running'))
@@ -83,9 +102,31 @@ function playSilentTick(ctx: AudioContext): void {
 
 export function unlockTvAudio(): Promise<boolean> {
   const ctx = getSharedAudioContext();
-  if (!ctx) return Promise.resolve(false);
+  const el = getSharedAudioElement();
 
-  // Trigger resume() and silent tick synchronously inside user gesture call stack
+  // Synchronously unlock HTMLAudioElement inside user gesture stack (crucial for Chrome/iOS/iframes)
+  if (el && !sharedAudioUnlocked) {
+    try {
+      el.src = SILENT_WAV_DATA_URI;
+      el.muted = true;
+      const p = el.play();
+      if (p && typeof p.then === 'function') {
+        p.then(() => {
+          el.pause();
+          el.currentTime = 0;
+          el.muted = false;
+          sharedAudioUnlocked = true;
+        }).catch(() => {
+          el.muted = false;
+        });
+      }
+    } catch {
+      el.muted = false;
+    }
+  }
+
+  if (!ctx) return Promise.resolve(sharedAudioUnlocked);
+
   if (ctx.state === 'running') {
     playSilentTick(ctx);
     return Promise.resolve(true);
@@ -94,13 +135,14 @@ export function unlockTvAudio(): Promise<boolean> {
   return resumeCtxWithTimeout(ctx, 400).then((ok) => {
     if (ok) {
       playSilentTick(ctx);
+      return true;
     }
-    return ok;
+    return sharedAudioUnlocked;
   });
 }
 
 export function isAudioUnlocked(): boolean {
-  return !!sharedCtx && sharedCtx.state === 'running';
+  return (!!sharedCtx && sharedCtx.state === 'running') || sharedAudioUnlocked;
 }
 
 function clearEndTimer(): void {
@@ -122,16 +164,24 @@ export function stopTvAudio(): void {
     }
     activeSource = null;
   }
-  if (activeFallbackAudio) {
+  if (sharedAudioEl) {
     try {
-      activeFallbackAudio.onended = null;
-      activeFallbackAudio.onerror = null;
-      activeFallbackAudio.pause();
-      activeFallbackAudio.currentTime = 0;
+      sharedAudioEl.onended = null;
+      sharedAudioEl.onerror = null;
+      sharedAudioEl.onplay = null;
+      sharedAudioEl.pause();
+      sharedAudioEl.currentTime = 0;
     } catch {
       // Ignore cleanup errors
     }
-    activeFallbackAudio = null;
+  }
+  if (speechSynthActive && typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    try {
+      window.speechSynthesis.cancel();
+    } catch {
+      // Ignore
+    }
+    speechSynthActive = false;
   }
 }
 
@@ -162,13 +212,13 @@ export async function playTvChime(tone: 'announcement' | 'bell' = 'announcement'
       };
 
       if (tone === 'bell') {
-        playTone(659.25, 0, 0.42, 0.14);
-        playTone(523.25, 0.34, 0.58, 0.12);
+        playTone(659.25, 0, 0.45, 0.16);
+        playTone(523.25, 0.34, 0.6, 0.14);
         window.setTimeout(() => resolve(true), 920);
       } else {
-        playTone(880, 0, 0.22, 0.11);
-        playTone(1174.66, 0.14, 0.32, 0.1);
-        window.setTimeout(() => resolve(true), 440);
+        playTone(880, 0, 0.24, 0.15);
+        playTone(1174.66, 0.14, 0.34, 0.14);
+        window.setTimeout(() => resolve(true), 460);
       }
     } catch {
       resolve(false);
@@ -176,29 +226,28 @@ export async function playTvChime(tone: 'announcement' | 'bell' = 'announcement'
   });
 }
 
-function base64ToArrayBuffer(base64: string): ArrayBuffer {
-  const binaryString = window.atob(base64);
-  const len = binaryString.length;
-  const bytes = new Uint8Array(len);
-  for (let i = 0; i < len; i++) {
-    bytes[i] = binaryString.charCodeAt(i);
-  }
-  return bytes.buffer;
-}
-
-function estimateWavDurationMs(wavBytes: ArrayBuffer): number {
+function estimateAudioDurationMs(bytes: ArrayBuffer, contentType: string): number {
   try {
-    if (wavBytes.byteLength > 44) {
-      const view = new DataView(wavBytes);
+    if (contentType.includes('wav') && bytes.byteLength > 44) {
+      const view = new DataView(bytes);
       const byteRate = view.getUint32(28, true);
       if (byteRate > 0) {
-        return Math.max(1000, Math.round(((wavBytes.byteLength - 44) / byteRate) * 1000));
+        return Math.max(1000, Math.round(((bytes.byteLength - 44) / byteRate) * 1000));
       }
+    }
+    if (contentType.includes('mpeg') || contentType.includes('mp3')) {
+      // ~32–48 kbps mono MP3 fallback stream
+      return Math.min(30000, Math.max(1500, Math.round((bytes.byteLength / 4000) * 1000)));
     }
   } catch {
     // Fallback below
   }
   return 6000;
+}
+
+export function buildTtsStreamUrl(text: string, lang: 'en' | 'as'): string {
+  const params = new URLSearchParams({ text: text.trim(), lang });
+  return `/api/tts/audio?${params.toString()}`;
 }
 
 export async function prefetchAnnouncementTts(
@@ -217,32 +266,39 @@ export async function prefetchAnnouncementTts(
   const inflight = inFlightRequests.get(cacheKey);
   if (inflight) return inflight;
 
+  const streamUrl = buildTtsStreamUrl(clean, resolvedLang);
+
   const promise = (async (): Promise<{ entry: CachedAudioEntry | null; error: string | null }> => {
     try {
-      const res = await fetch('/api/tts', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: clean, lang: resolvedLang }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data?.audioBase64) {
+      const res = await fetch(streamUrl, { method: 'GET' });
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}));
         return {
           entry: null,
-          error: typeof data?.error === 'string' ? data.error : 'Speech unavailable',
+          error: typeof errJson?.error === 'string' ? errJson.error : 'Speech unavailable',
         };
       }
 
-      const mime = data.mimeType || 'audio/wav';
-      const wavBytes = base64ToArrayBuffer(data.audioBase64);
-      const blob = new Blob([wavBytes], { type: mime });
+      const contentType = res.headers.get('content-type') || 'audio/wav';
+      if (!contentType.includes('audio')) {
+        return { entry: null, error: 'Speech service returned unexpected format' };
+      }
+
+      const wavBytes = await res.arrayBuffer();
+      if (!wavBytes || wavBytes.byteLength < 100) {
+        return { entry: null, error: 'Empty audio returned' };
+      }
+
+      const blob = new Blob([wavBytes], { type: contentType });
       const blobUrl = URL.createObjectURL(blob);
 
       const entry: CachedAudioEntry = {
         wavBytes,
         blobUrl,
+        streamUrl,
         decoded: null,
-        estimatedDurationMs: estimateWavDurationMs(wavBytes),
-        voice: data.voice,
+        estimatedDurationMs: estimateAudioDurationMs(wavBytes, contentType),
+        voice: res.headers.get('x-tts-voice') || undefined,
         lang: resolvedLang,
       };
       audioCache.set(cacheKey, entry);
@@ -256,6 +312,130 @@ export async function prefetchAnnouncementTts(
 
   inFlightRequests.set(cacheKey, promise);
   return promise;
+}
+
+async function tryHtmlAudioPlay(
+  url: string,
+  estimatedDurationMs: number,
+  callbacks: {
+    onStart?: () => void;
+    onEnd?: () => void;
+    isCancelled?: () => boolean;
+  },
+  finish: () => void
+): Promise<'played' | 'blocked' | 'error'> {
+  const el = getSharedAudioElement();
+  if (!el) return 'error';
+  try {
+    if (callbacks.isCancelled?.()) return 'error';
+    el.muted = false;
+    el.volume = 1.0;
+    el.src = url;
+    el.currentTime = 0;
+
+    el.onplay = () => {
+      sharedAudioUnlocked = true;
+      callbacks.onStart?.();
+      clearEndTimer();
+      const realDurationMs =
+        Number.isFinite(el.duration) && el.duration > 0
+          ? Math.round(el.duration * 1000)
+          : estimatedDurationMs;
+      activeEndTimer = window.setTimeout(() => {
+        finish();
+      }, realDurationMs + 1400);
+    };
+    el.onended = () => finish();
+    el.onerror = () => finish();
+
+    await el.play();
+    sharedAudioUnlocked = true;
+    return 'played';
+  } catch (err) {
+    clearEndTimer();
+    const name = (err as { name?: string })?.name;
+    if (name === 'NotAllowedError') return 'blocked';
+    return 'error';
+  }
+}
+
+export function playBrowserSpeechFallback(
+  text: string,
+  lang: 'en' | 'as',
+  callbacks: {
+    onStart?: () => void;
+    onEnd?: () => void;
+    isCancelled?: () => boolean;
+  }
+): Promise<'played' | 'blocked' | 'error'> {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+    return Promise.resolve('error');
+  }
+  if (callbacks.isCancelled?.()) return Promise.resolve('error');
+
+  return new Promise((resolve) => {
+    try {
+      const synth = window.speechSynthesis;
+      synth.cancel();
+      const utter = new SpeechSynthesisUtterance(text.trim());
+      const voices = synth.getVoices();
+
+      if (lang === 'as') {
+        utter.lang = 'as-IN';
+        const match =
+          voices.find((v) => /as[-_]?in|assamese/i.test(`${v.lang} ${v.name}`)) ||
+          voices.find((v) => /bn[-_]?in|bengali/i.test(`${v.lang} ${v.name}`) && /female|google|tanishaa|bashkar/i.test(v.name)) ||
+          voices.find((v) => /bn/i.test(v.lang)) ||
+          voices.find((v) => /hi[-_]?in/i.test(v.lang));
+        if (match) {
+          utter.voice = match;
+          utter.lang = match.lang;
+        }
+        utter.rate = 0.94;
+        utter.pitch = 1.05;
+      } else {
+        utter.lang = 'en-IN';
+        const match =
+          voices.find((v) => /en[-_]?in/i.test(v.lang) && /male|prabhat|rishi|google/i.test(v.name)) ||
+          voices.find((v) => /en[-_]?in/i.test(v.lang)) ||
+          voices.find((v) => /en[-_]?(us|gb)/i.test(v.lang) && /male|daniel|david|alex|google/i.test(v.name)) ||
+          voices.find((v) => /en/i.test(v.lang));
+        if (match) {
+          utter.voice = match;
+          utter.lang = match.lang;
+        }
+        utter.rate = 0.96;
+        utter.pitch = 0.96;
+      }
+
+      let started = false;
+      utter.onstart = () => {
+        started = true;
+        speechSynthActive = true;
+        callbacks.onStart?.();
+        resolve('played');
+      };
+      utter.onend = () => {
+        speechSynthActive = false;
+        callbacks.onEnd?.();
+      };
+      utter.onerror = (ev) => {
+        speechSynthActive = false;
+        callbacks.onEnd?.();
+        if (!started) {
+          resolve(ev.error === 'not-allowed' ? 'blocked' : 'error');
+        }
+      };
+
+      synth.speak(utter);
+
+      window.setTimeout(() => {
+        if (!started) resolve('blocked');
+      }, 600);
+    } catch {
+      resolve('error');
+    }
+  });
 }
 
 export async function playCachedTts(
@@ -276,7 +456,7 @@ export async function playCachedTts(
     callbacks.onEnd?.();
   };
 
-  // Primary path: persistent Web Audio API (no CORS/Blob autoplay quirks once unlocked)
+  // Tier 1: persistent Web Audio API (AudioBufferSourceNode)
   const ctx = getSharedAudioContext();
   if (ctx) {
     const ready = ctx.state === 'running' ? true : await resumeCtxWithTimeout(ctx, 250);
@@ -311,60 +491,47 @@ export async function playCachedTts(
         source.start(0);
         return 'played';
       } catch {
-        // Fall through to HTMLAudioElement fallback
+        // Fall through to Tier 2 HTMLAudioElement
       }
     }
   }
 
-  // Fallback path: HTMLAudioElement with Blob URL
-  try {
-    if (callbacks.isCancelled?.()) return 'error';
-    stopTvAudio();
-    const audio = new Audio(entry.blobUrl);
-    audio.preload = 'auto';
-    audio.volume = 1.0;
-    activeFallbackAudio = audio;
+  // Tier 2A: persistent HTMLAudioElement via Blob URL
+  stopTvAudio();
+  const blobResult = await tryHtmlAudioPlay(entry.blobUrl, entry.estimatedDurationMs, callbacks, finish);
+  if (blobResult === 'played' || blobResult === 'blocked') return blobResult;
 
-    audio.onplay = () => {
-      callbacks.onStart?.();
-      activeEndTimer = window.setTimeout(() => {
-        if (activeFallbackAudio === audio) activeFallbackAudio = null;
-        finish();
-      }, entry.estimatedDurationMs + 1200);
-    };
-    audio.onended = () => {
-      if (activeFallbackAudio === audio) activeFallbackAudio = null;
-      finish();
-    };
-    audio.onerror = () => {
-      if (activeFallbackAudio === audio) activeFallbackAudio = null;
-      finish();
-    };
-
-    await audio.play();
-    return 'played';
-  } catch (err) {
-    clearEndTimer();
-    const name = (err as { name?: string })?.name;
-    if (name === 'NotAllowedError') return 'blocked';
-    return 'error';
-  }
+  // Tier 2B: persistent HTMLAudioElement via direct binary WAV endpoint URL
+  if (callbacks.isCancelled?.()) return 'error';
+  return tryHtmlAudioPlay(entry.streamUrl, entry.estimatedDurationMs, callbacks, finish);
 }
 
 export async function previewAnnouncementVoice(
   text: string,
   lang?: 'en' | 'as'
-): Promise<{ status: 'played' | 'blocked' | 'error'; error: string | null }> {
+): Promise<{ status: 'played' | 'blocked' | 'error'; error: string | null; usedFallback?: boolean }> {
   const clean = text.trim();
   if (!clean) return { status: 'error', error: 'Text is empty' };
 
-  // Synchronously kick off unlock inside the click handler before awaiting /api/tts
+  const resolvedLang: 'en' | 'as' = lang || (isAssameseScript(clean) ? 'as' : 'en');
+
+  // Synchronously unlock both Web Audio & HTMLAudio inside the click handler
   const unlockPromise = unlockTvAudio();
-  const { entry, error } = await prefetchAnnouncementTts(clean, lang);
+  const { entry, error } = await prefetchAnnouncementTts(clean, resolvedLang);
   await unlockPromise;
 
-  if (!entry) return { status: 'error', error: error || 'Speech unavailable' };
-  await playTvChime('announcement');
-  const status = await playCachedTts(entry, {});
-  return { status, error: status === 'error' ? 'Unable to play audio' : null };
+  if (entry) {
+    await playTvChime('announcement');
+    const status = await playCachedTts(entry, {});
+    if (status === 'played' || status === 'blocked') {
+      return { status, error: status === 'blocked' ? 'Browser blocked audio — click again.' : null };
+    }
+  }
+
+  // Fallback directly to browser speechSynthesis so admin still gets voice if /api/tts fails
+  const fallbackStatus = await playBrowserSpeechFallback(clean, resolvedLang, {});
+  if (fallbackStatus === 'played') {
+    return { status: 'played', error: null, usedFallback: true };
+  }
+  return { status: fallbackStatus, error: error || 'Unable to play voice' };
 }
