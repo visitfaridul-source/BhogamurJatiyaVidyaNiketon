@@ -122,6 +122,23 @@ export function getEffectiveSubstituteConfig(
       cfg?.teacherExcludedClasses && typeof cfg.teacherExcludedClasses === 'object'
         ? cfg.teacherExcludedClasses
         : {},
+    principalAnnouncementEnabled:
+      typeof cfg?.principalAnnouncementEnabled === 'boolean'
+        ? cfg.principalAnnouncementEnabled
+        : DEFAULT_SUBSTITUTE_DISPLAY_CONFIG.principalAnnouncementEnabled,
+    principalAnnouncementTitle:
+      typeof cfg?.principalAnnouncementTitle === 'string' && cfg.principalAnnouncementTitle.trim()
+        ? cfg.principalAnnouncementTitle
+        : DEFAULT_SUBSTITUTE_DISPLAY_CONFIG.principalAnnouncementTitle,
+    principalAnnouncements: Array.isArray(cfg?.principalAnnouncements)
+      ? cfg.principalAnnouncements.filter((x) => typeof x === 'string')
+      : DEFAULT_SUBSTITUTE_DISPLAY_CONFIG.principalAnnouncements,
+    principalAnnouncementIntervalSec:
+      typeof cfg?.principalAnnouncementIntervalSec === 'number' &&
+      Number.isFinite(cfg.principalAnnouncementIntervalSec) &&
+      cfg.principalAnnouncementIntervalSec >= 3
+        ? Math.min(20, Math.max(3, Math.round(cfg.principalAnnouncementIntervalSec)))
+        : DEFAULT_SUBSTITUTE_DISPLAY_CONFIG.principalAnnouncementIntervalSec,
   };
 }
 

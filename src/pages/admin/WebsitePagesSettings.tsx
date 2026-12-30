@@ -22,6 +22,7 @@ import {
   AlertTriangle,
   ShieldBan,
   Wand2,
+  Megaphone,
 } from 'lucide-react';
 import {
   useWebsite,
@@ -503,6 +504,7 @@ function SubstituteAndDisplayPanel({
   const [exclSearch, setExclSearch] = useState('');
   const [expandedExclTeacherKey, setExpandedExclTeacherKey] = useState<string | null>(null);
   const [autoDetectMsg, setAutoDetectMsg] = useState('');
+  const [newAnnouncementText, setNewAnnouncementText] = useState('');
 
   const manualToday = config.manualAbsentByDate[todayDateStr] || [];
   const manualSet = useMemo(() => new Set(manualToday), [manualToday]);
@@ -849,6 +851,164 @@ function SubstituteAndDisplayPanel({
               })
             )}
           </div>
+        </div>
+      </div>
+
+      {/* Row 1.25: Principal's Announcement (TV Mode 3D Dissolve) */}
+      <div className="rounded-xl border border-cyan-300 bg-gradient-to-br from-sky-50/70 via-indigo-50/40 to-amber-50/40 overflow-hidden">
+        <div className="bg-gradient-to-r from-indigo-700 via-blue-700 to-cyan-600 text-white px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <Megaphone className="w-4 h-4 shrink-0 text-amber-300" />
+            <h3 className="text-xs sm:text-sm font-extrabold truncate">
+              Principal&apos;s Announcement (TV Mode)
+            </h3>
+            <span className="hidden sm:inline-block text-[10px] font-bold bg-white/15 px-2 py-0.5 rounded">
+              3D Dissolve
+            </span>
+          </div>
+          <label className="inline-flex items-center gap-2 text-xs font-bold cursor-pointer select-none">
+            <span>{config.principalAnnouncementEnabled ? 'Enabled' : 'Disabled'}</span>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={config.principalAnnouncementEnabled}
+              onClick={() =>
+                updateConfig({
+                  principalAnnouncementEnabled: !config.principalAnnouncementEnabled,
+                })
+              }
+              className={`relative w-9 h-5 rounded-full transition-colors cursor-pointer ${
+                config.principalAnnouncementEnabled ? 'bg-emerald-400' : 'bg-white/30'
+              }`}
+            >
+              <span
+                className={`block w-3.5 h-3.5 rounded-full bg-white shadow transition-transform mt-[3px] ${
+                  config.principalAnnouncementEnabled ? 'translate-x-[19px]' : 'translate-x-[3px]'
+                }`}
+              />
+            </button>
+          </label>
+        </div>
+
+        <div className="p-3.5 space-y-3">
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+            <div className="md:col-span-6">
+              <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                Announcement Title
+              </label>
+              <input
+                type="text"
+                value={config.principalAnnouncementTitle || ''}
+                onChange={(e) => updateConfig({ principalAnnouncementTitle: e.target.value })}
+                placeholder="Principal's Announcement"
+                className="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs sm:text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              />
+            </div>
+
+            <div className="md:col-span-6 flex flex-wrap items-center justify-between gap-2 pb-1">
+              <div className="flex items-center gap-2 text-xs font-semibold text-indigo-950">
+                <span>Dissolve Timer:</span>
+                <input
+                  type="range"
+                  min={3}
+                  max={20}
+                  step={1}
+                  value={config.principalAnnouncementIntervalSec}
+                  onChange={(e) =>
+                    updateConfig({
+                      principalAnnouncementIntervalSec: Number(e.target.value) || 10,
+                    })
+                  }
+                  className="w-28 accent-indigo-600 cursor-pointer"
+                />
+                <span className="font-extrabold text-indigo-700 tabular-nums w-8">
+                  {config.principalAnnouncementIntervalSec}s
+                </span>
+              </div>
+              <span className="text-[11px] text-slate-600">
+                Message stays {config.principalAnnouncementIntervalSec}s; school name, date &amp; period stay 5s each
+              </span>
+            </div>
+          </div>
+
+          {/* Add new announcement line */}
+          <div className="flex flex-col sm:flex-row gap-2">
+            <input
+              type="text"
+              value={newAnnouncementText}
+              onChange={(e) => setNewAnnouncementText(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && newAnnouncementText.trim()) {
+                  e.preventDefault();
+                  updateConfig({
+                    principalAnnouncements: [
+                      ...(config.principalAnnouncements || []),
+                      newAnnouncementText.trim(),
+                    ],
+                  });
+                  setNewAnnouncementText('');
+                }
+              }}
+              placeholder="Write a Principal announcement to rotate in TV Mode..."
+              className="flex-1 px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-cyan-500"
+            />
+            <button
+              type="button"
+              onClick={() => {
+                const text = newAnnouncementText.trim();
+                if (!text) return;
+                updateConfig({
+                  principalAnnouncements: [...(config.principalAnnouncements || []), text],
+                });
+                setNewAnnouncementText('');
+              }}
+              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold whitespace-nowrap cursor-pointer transition"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              Add Message
+            </button>
+          </div>
+
+          {/* Saved announcements list */}
+          {(config.principalAnnouncements || []).length === 0 ? (
+            <div className="text-center py-3 text-xs font-medium text-slate-500 bg-white/70 rounded-lg border border-dashed border-slate-300">
+              No announcement messages added yet. Add one above to display in TV Mode.
+            </div>
+          ) : (
+            <div className="space-y-1.5">
+              {(config.principalAnnouncements || []).map((msg, idx) => (
+                <div
+                  key={`pa-${idx}`}
+                  className="flex items-center gap-2 bg-white border border-slate-200 rounded-lg px-2.5 py-1.5"
+                >
+                  <span className="text-[10px] font-black text-indigo-600 bg-indigo-50 px-1.5 py-0.5 rounded shrink-0 tabular-nums">
+                    #{idx + 1}
+                  </span>
+                  <input
+                    type="text"
+                    value={msg || ''}
+                    onChange={(e) => {
+                      const next = [...(config.principalAnnouncements || [])];
+                      next[idx] = e.target.value;
+                      updateConfig({ principalAnnouncements: next });
+                    }}
+                    className="flex-1 min-w-0 text-xs sm:text-sm text-slate-800 bg-transparent focus:outline-none focus:ring-1 focus:ring-indigo-400 rounded px-1 py-0.5"
+                  />
+                  <button
+                    type="button"
+                    title="Delete announcement"
+                    onClick={() => {
+                      const next = (config.principalAnnouncements || []).filter((_, i) => i !== idx);
+                      updateConfig({ principalAnnouncements: next });
+                    }}
+                    className="p-1 text-slate-400 hover:text-rose-600 rounded cursor-pointer shrink-0 transition"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
 

@@ -190,6 +190,10 @@ export default function TimetablePage() {
         absentSlideIntervalSec={subConfig.absentSlideIntervalSec}
         showAbsentSlider={subConfig.showAbsentTeacherSlider}
         showFreeStrip={subConfig.showFreeTeachersStrip}
+        principalAnnouncementEnabled={subConfig.principalAnnouncementEnabled}
+        principalAnnouncementTitle={subConfig.principalAnnouncementTitle}
+        principalAnnouncements={subConfig.principalAnnouncements}
+        principalAnnouncementIntervalSec={subConfig.principalAnnouncementIntervalSec}
         onExitTv={() => setSearchParams({})}
         onBack={handleBack}
       />

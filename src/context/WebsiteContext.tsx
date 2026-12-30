@@ -68,6 +68,10 @@ export interface SubstituteDisplayConfig {
   primaryMaxTeacherNames: string[];
   upperBlockedClasses: string[];
   teacherExcludedClasses: Record<string, string[]>;
+  principalAnnouncementEnabled: boolean;
+  principalAnnouncementTitle: string;
+  principalAnnouncements: string[];
+  principalAnnouncementIntervalSec: number;
 }
 
 export const DEFAULT_UPPER_BLOCKED_CLASSES = [
@@ -94,6 +98,12 @@ export const DEFAULT_SUBSTITUTE_DISPLAY_CONFIG: SubstituteDisplayConfig = {
   primaryMaxTeacherNames: [],
   upperBlockedClasses: DEFAULT_UPPER_BLOCKED_CLASSES,
   teacherExcludedClasses: {},
+  principalAnnouncementEnabled: true,
+  principalAnnouncementTitle: "Principal's Announcement",
+  principalAnnouncements: [
+    'Welcome — Wishing all students and teachers a disciplined and productive day.',
+  ],
+  principalAnnouncementIntervalSec: 10,
 };
 
 export interface OnlineClassEvent {

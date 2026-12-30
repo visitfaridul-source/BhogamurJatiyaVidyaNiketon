@@ -11,11 +11,14 @@ import {
   ChevronRight,
   UserX,
   ArrowRightLeft,
-  CheckCircle2,
+  Megaphone,
   AlertTriangle,
   Volume2,
   VolumeX,
   UserCheck,
+  Building2,
+  Calendar,
+  Clock,
 } from 'lucide-react';
 import {
   normalizeTeacherKey,
@@ -273,6 +276,10 @@ export function StationBoardTvMode({
   absentSlideIntervalSec = 5,
   showAbsentSlider = true,
   showFreeStrip = true,
+  principalAnnouncementEnabled = true,
+  principalAnnouncementTitle = "Principal's Announcement",
+  principalAnnouncements = [],
+  principalAnnouncementIntervalSec = 10,
   onExitTv,
   onBack,
 }: {
@@ -285,6 +292,10 @@ export function StationBoardTvMode({
   absentSlideIntervalSec?: number;
   showAbsentSlider?: boolean;
   showFreeStrip?: boolean;
+  principalAnnouncementEnabled?: boolean;
+  principalAnnouncementTitle?: string;
+  principalAnnouncements?: string[];
+  principalAnnouncementIntervalSec?: number;
   onExitTv: () => void;
   onBack: () => void;
 }) {
@@ -294,6 +305,7 @@ export function StationBoardTvMode({
   const [isAutoPlay, setIsAutoPlay] = useState(true);
   const [absentIndex, setAbsentIndex] = useState(0);
   const [absentDirection, setAbsentDirection] = useState(1);
+  const [announcementIndex, setAnnouncementIndex] = useState(0);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [chimeEnabled, setChimeEnabled] = useState(false);
   const lastPeriodKeyRef = useRef<string>('');
@@ -334,6 +346,92 @@ export function StationBoardTvMode({
   const freeTotalPages = Math.max(1, Math.ceil(freeTeacherEntries.length / FREE_ROWS_PER_PAGE));
   const absentCount = analysis.absentTeachers.length;
 
+  const cleanAnnouncements = useMemo(
+    () =>
+      (principalAnnouncements || [])
+        .map((m) => (typeof m === 'string' ? m.trim() : ''))
+        .filter(Boolean),
+    [principalAnnouncements]
+  );
+
+  const announcementSlides = useMemo(() => {
+    const slides: {
+      id: string;
+      kind: 'announcement' | 'school' | 'date' | 'period';
+      label: string;
+      text: string;
+    }[] = [];
+
+    cleanAnnouncements.forEach((msg, idx) => {
+      slides.push({
+        id: `msg-${idx}`,
+        kind: 'announcement',
+        label: principalAnnouncementTitle || "Principal's Announcement",
+        text: msg,
+      });
+    });
+
+    if (schoolName?.trim()) {
+      slides.push({
+        id: 'school-name',
+        kind: 'school',
+        label: 'School',
+        text: schoolName.trim(),
+      });
+    }
+
+    const dateLine = `${analysis.dayName.toUpperCase()} · ${format(now, 'dd MMM yyyy').toUpperCase()}${
+      analysis.activePeriodLabel
+        ? ` · ${analysis.activePeriodLabel.toUpperCase()} PERIOD (${analysis.activePeriodTime})`
+        : ''
+    }`;
+    slides.push({
+      id: 'date-schedule',
+      kind: 'date',
+      label: 'Schedule',
+      text: dateLine,
+    });
+
+    const periodText = analysis.activePeriodLabel
+      ? analysis.liveMode === 'live'
+        ? `CURRENT PERIOD: ${analysis.activePeriodLabel.toUpperCase()} (${analysis.activePeriodTime})`
+        : analysis.liveMode === 'upcoming'
+          ? `NEXT PERIOD: ${analysis.activePeriodLabel.toUpperCase()} (${analysis.activePeriodTime})`
+          : `PERIOD: ${analysis.activePeriodLabel.toUpperCase()} (${analysis.activePeriodTime})`
+      : 'SCHOOL HOURS CLOSED';
+    slides.push({
+      id: 'current-period',
+      kind: 'period',
+      label:
+        analysis.liveMode === 'live'
+          ? 'Current Period'
+          : analysis.liveMode === 'upcoming'
+            ? 'Next Period'
+            : 'Period Status',
+      text: periodText,
+    });
+
+    return slides;
+  }, [
+    cleanAnnouncements,
+    principalAnnouncementTitle,
+    schoolName,
+    analysis.dayName,
+    analysis.activePeriodLabel,
+    analysis.activePeriodTime,
+    analysis.liveMode,
+    now,
+  ]);
+
+  const announcementCount = announcementSlides.length;
+  const currentSlide =
+    announcementCount > 0 ? announcementSlides[announcementIndex % announcementCount] : null;
+  const showAnnouncementPanel = principalAnnouncementEnabled && !!currentSlide;
+  const currentSlideDurationSec =
+    currentSlide?.kind === 'announcement'
+      ? Math.max(3, principalAnnouncementIntervalSec || 10)
+      : 5;
+
   useEffect(() => {
     if (teachingPage >= teachingTotalPages) setTeachingPage(0);
   }, [teachingTotalPages, teachingPage]);
@@ -345,6 +443,10 @@ export function StationBoardTvMode({
   useEffect(() => {
     if (absentIndex >= absentCount) setAbsentIndex(0);
   }, [absentCount, absentIndex]);
+
+  useEffect(() => {
+    if (announcementIndex >= announcementCount) setAnnouncementIndex(0);
+  }, [announcementCount, announcementIndex]);
 
   useEffect(() => {
     const key = `${analysis.liveMode}:${analysis.activePeriodLabel}:${analysis.activePeriodTime}`;
@@ -384,6 +486,23 @@ export function StationBoardTvMode({
     }, ms);
     return () => window.clearInterval(id);
   }, [isAutoPlay, absentCount, absentSlideIntervalSec, shouldReduceMotion]);
+
+  useEffect(() => {
+    if (!isAutoPlay || !showAnnouncementPanel || announcementCount <= 1 || shouldReduceMotion) {
+      return;
+    }
+    const id = window.setTimeout(() => {
+      setAnnouncementIndex((prev) => (prev + 1) % announcementCount);
+    }, currentSlideDurationSec * 1000);
+    return () => window.clearTimeout(id);
+  }, [
+    isAutoPlay,
+    showAnnouncementPanel,
+    announcementCount,
+    announcementIndex,
+    currentSlideDurationSec,
+    shouldReduceMotion,
+  ]);
 
   useEffect(() => {
     const onFsChange = () => setIsFullscreen(!!document.fullscreenElement);
@@ -484,15 +603,6 @@ export function StationBoardTvMode({
     };
   }, [now, teachingSlots, analysis.liveMode, analysis.periodTimeOptions]);
 
-  const statusHeadline =
-    analysis.liveMode === 'live'
-      ? 'LIVE ON AIR'
-      : analysis.liveMode === 'upcoming'
-        ? 'NEXT PERIOD'
-        : analysis.liveMode === 'manual_preview'
-          ? 'PREVIEW'
-          : 'SCHEDULE';
-
   const currentAbsent =
     absentCount > 0 ? analysis.absentTeachers[absentIndex] || analysis.absentTeachers[0] : null;
   const colonVisible = now.getSeconds() % 2 === 0;
@@ -563,24 +673,6 @@ export function StationBoardTvMode({
                   <circle cx="20" cy="20" r="2.2" fill="#34D399" />
                 </svg>
               )}
-            </div>
-
-            <div className="min-w-0">
-              <div className="flex items-center gap-3">
-                <h1 className="text-base sm:text-xl lg:text-2xl font-black tracking-[0.06em] uppercase text-white truncate leading-tight drop-shadow-[0_0_12px_rgba(255,255,255,0.12)]">
-                  {schoolName}
-                </h1>
-                <span className="hidden xl:inline-flex items-center gap-2 text-xs font-mono font-black tracking-[0.18em] text-emerald-300 uppercase shrink-0 px-2.5 py-0.5 rounded-md bg-emerald-500/10 border border-emerald-400/30">
-                  <LiveSignalBars active={analysis.liveMode === 'live'} />
-                  {statusHeadline}
-                </span>
-              </div>
-              <p className="text-[11px] sm:text-xs lg:text-sm font-mono font-bold text-cyan-200/80 tracking-[0.08em] truncate">
-                {analysis.dayName.toUpperCase()} · {format(now, 'dd MMM yyyy').toUpperCase()}
-                {analysis.activePeriodLabel
-                  ? ` · ${analysis.activePeriodLabel.toUpperCase()} PERIOD (${analysis.activePeriodTime})`
-                  : ''}
-              </p>
             </div>
           </div>
 
@@ -1142,128 +1234,257 @@ export function StationBoardTvMode({
           )}
         </div>
 
-        {/* 3. Holographic Absent Alert Slide Banner */}
-        {showAbsentSlider && (
-          <div
-            className={`relative rounded-xl overflow-hidden shrink-0 backdrop-blur-md border ${
-              currentAbsent
-                ? 'bg-rose-950/35 border-rose-500/45 shadow-[0_0_24px_rgba(244,63,94,0.14)]'
-                : 'bg-emerald-950/25 border-emerald-500/35'
-            }`}
-          >
-            {currentAbsent ? (
-              <div className="relative">
-                {absentCount > 1 && isAutoPlay && !shouldReduceMotion && (
-                  <div className="h-1 w-full bg-rose-950 overflow-hidden">
+        {/* 3. Holographic Absent Alert Slide Banner (only when teachers are absent) */}
+        {showAbsentSlider && currentAbsent && (
+          <div className="relative rounded-xl overflow-hidden shrink-0 backdrop-blur-md border bg-rose-950/35 border-rose-500/45 shadow-[0_0_24px_rgba(244,63,94,0.14)]">
+            <div className="relative">
+              {absentCount > 1 && isAutoPlay && !shouldReduceMotion && (
+                <div className="h-1 w-full bg-rose-950 overflow-hidden">
+                  <motion.div
+                    key={`abs-bar-${currentAbsent.key}-${absentIndex}-${absentSlideIntervalSec}`}
+                    initial={{ scaleX: 0 }}
+                    animate={{ scaleX: 1 }}
+                    transition={{ duration: absentSlideIntervalSec, ease: 'linear' }}
+                    style={{ transformOrigin: 'left center' }}
+                    className="h-full bg-gradient-to-r from-rose-500 via-orange-400 to-amber-400"
+                  />
+                </div>
+              )}
+
+              <div className="px-4 py-2.5 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+                <span className="inline-flex items-center gap-2 font-mono text-xs sm:text-sm font-black uppercase tracking-[0.16em] text-rose-300 shrink-0">
+                  <UserX className="w-4 h-4 sm:w-5 sm:h-5 text-rose-400" />
+                  Absent Alert ({absentIndex + 1}/{absentCount})
+                </span>
+
+                <div className="flex-1 overflow-hidden">
+                  <AnimatePresence mode="wait" custom={absentDirection}>
                     <motion.div
-                      key={`abs-bar-${currentAbsent.key}-${absentIndex}-${absentSlideIntervalSec}`}
-                      initial={{ scaleX: 0 }}
-                      animate={{ scaleX: 1 }}
-                      transition={{ duration: absentSlideIntervalSec, ease: 'linear' }}
-                      style={{ transformOrigin: 'left center' }}
-                      className="h-full bg-gradient-to-r from-rose-500 via-orange-400 to-amber-400"
-                    />
+                      key={currentAbsent.key}
+                      custom={absentDirection}
+                      initial={
+                        shouldReduceMotion
+                          ? { opacity: 0 }
+                          : { x: absentDirection >= 0 ? 52 : -52, opacity: 0 }
+                      }
+                      animate={{ x: 0, opacity: 1 }}
+                      exit={
+                        shouldReduceMotion
+                          ? { opacity: 0 }
+                          : { x: absentDirection >= 0 ? -52 : 52, opacity: 0 }
+                      }
+                      transition={{ duration: 0.3, ease: 'easeOut' }}
+                      className="flex flex-wrap items-center gap-x-5 gap-y-1.5"
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <TeacherAvatar
+                          name={currentAbsent.name}
+                          avatar={currentAbsent.avatar}
+                          size="sm"
+                          toneOverride="bg-rose-600 text-white"
+                        />
+                        <span className="text-base sm:text-xl font-black text-white">
+                          {getFirstName(currentAbsent.name)}
+                        </span>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-xs sm:text-base lg:text-lg">
+                        {currentAbsent.classes.length === 0 ? (
+                          <span className="text-slate-300 font-bold">No classes scheduled today</span>
+                        ) : (
+                          currentAbsent.classes.slice(0, 4).map((c) => (
+                            <span key={c.overrideKey} className="inline-flex items-center gap-1.5">
+                              <span className="text-cyan-300 font-black">{getClassShort(c.classId)}</span>
+                              <span className="text-slate-400 font-bold">({c.periodLabel})</span>
+                              <span className="text-slate-500">→</span>
+                              <span
+                                className={`font-black ${
+                                  c.isSubstitute ? 'text-amber-300' : 'text-rose-400'
+                                }`}
+                              >
+                                {c.isSubstitute ? getFirstName(c.effectiveTeacherName) : 'OPEN'}
+                              </span>
+                            </span>
+                          ))
+                        )}
+                      </div>
+                    </motion.div>
+                  </AnimatePresence>
+                </div>
+
+                {absentCount > 1 && (
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAbsentDirection(-1);
+                        setAbsentIndex((p) => (p - 1 + absentCount) % absentCount);
+                      }}
+                      className="p-1.5 rounded-md bg-rose-950/80 hover:bg-rose-900 border border-rose-500/40 text-white cursor-pointer"
+                    >
+                      <ChevronLeft className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAbsentDirection(1);
+                        setAbsentIndex((p) => (p + 1) % absentCount);
+                      }}
+                      className="p-1.5 rounded-md bg-rose-950/80 hover:bg-rose-900 border border-rose-500/40 text-white cursor-pointer"
+                    >
+                      <ChevronRight className="w-4 h-4" />
+                    </button>
                   </div>
                 )}
+              </div>
+            </div>
+          </div>
+        )}
 
-                <div className="px-4 py-2.5 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
-                  <span className="inline-flex items-center gap-2 font-mono text-xs sm:text-sm font-black uppercase tracking-[0.16em] text-rose-300 shrink-0">
-                    <UserX className="w-4 h-4 sm:w-5 sm:h-5 text-rose-400" />
-                    Absent Alert ({absentIndex + 1}/{absentCount})
-                  </span>
+        {/* 4. Principal's Announcement — Fast 60fps 3D Dissolve Showcase */}
+        {showAnnouncementPanel && currentSlide && (
+          <div className="relative rounded-xl overflow-hidden shrink-0 border border-cyan-400/35 bg-gradient-to-r from-[#0B1733] via-[#0F1F42] to-[#0A1835] shadow-[0_0_24px_rgba(56,189,248,0.14)]">
+            <CornerReticles
+              colorClass={
+                currentSlide.kind === 'school'
+                  ? 'border-cyan-400/80'
+                  : currentSlide.kind === 'period'
+                    ? 'border-emerald-400/80'
+                    : currentSlide.kind === 'date'
+                      ? 'border-sky-400/80'
+                      : 'border-amber-400/80'
+              }
+            />
 
-                  <div className="flex-1 overflow-hidden">
-                    <AnimatePresence mode="wait" custom={absentDirection}>
-                      <motion.div
-                        key={currentAbsent.key}
-                        custom={absentDirection}
-                        initial={
-                          shouldReduceMotion
-                            ? { opacity: 0 }
-                            : { x: absentDirection >= 0 ? 52 : -52, opacity: 0 }
-                        }
-                        animate={{ x: 0, opacity: 1 }}
-                        exit={
-                          shouldReduceMotion
-                            ? { opacity: 0 }
-                            : { x: absentDirection >= 0 ? -52 : 52, opacity: 0 }
-                        }
-                        transition={{ duration: 0.3, ease: 'easeOut' }}
-                        className="flex flex-wrap items-center gap-x-5 gap-y-1.5"
-                      >
-                        <div className="flex items-center gap-2.5">
-                          <TeacherAvatar
-                            name={currentAbsent.name}
-                            avatar={currentAbsent.avatar}
-                            size="sm"
-                            toneOverride="bg-rose-600 text-white"
-                          />
-                          <span className="text-base sm:text-xl font-black text-white">
-                            {getFirstName(currentAbsent.name)}
-                          </span>
-                        </div>
+            {announcementCount > 1 && isAutoPlay && !shouldReduceMotion && (
+              <div className="h-1 w-full bg-slate-900/90 overflow-hidden">
+                <motion.div
+                  key={`pa-bar-${announcementIndex}-${currentSlideDurationSec}`}
+                  initial={{ scaleX: 0 }}
+                  animate={{ scaleX: 1 }}
+                  transition={{ duration: currentSlideDurationSec, ease: 'linear' }}
+                  style={{ transformOrigin: 'left center' }}
+                  className="h-full will-change-transform bg-gradient-to-r from-amber-400 via-cyan-400 to-emerald-400"
+                />
+              </div>
+            )}
 
-                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-xs sm:text-base lg:text-lg">
-                          {currentAbsent.classes.length === 0 ? (
-                            <span className="text-slate-300 font-bold">No classes scheduled today</span>
-                          ) : (
-                            currentAbsent.classes.slice(0, 4).map((c) => (
-                              <span key={c.overrideKey} className="inline-flex items-center gap-1.5">
-                                <span className="text-cyan-300 font-black">{getClassShort(c.classId)}</span>
-                                <span className="text-slate-400 font-bold">({c.periodLabel})</span>
-                                <span className="text-slate-500">→</span>
-                                <span
-                                  className={`font-black ${
-                                    c.isSubstitute ? 'text-amber-300' : 'text-rose-400'
-                                  }`}
-                                >
-                                  {c.isSubstitute ? getFirstName(c.effectiveTeacherName) : 'OPEN'}
-                                </span>
-                              </span>
-                            ))
-                          )}
-                        </div>
-                      </motion.div>
-                    </AnimatePresence>
+            <div className="px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4 min-h-[68px]">
+              <div className="inline-flex items-center gap-2.5 shrink-0">
+                <span
+                  className={`inline-flex items-center justify-center w-9 h-9 rounded-lg text-slate-950 shrink-0 shadow-[0_0_14px_rgba(251,191,36,0.4)] transition-colors ${
+                    currentSlide.kind === 'school'
+                      ? 'bg-gradient-to-br from-cyan-300 to-sky-500'
+                      : currentSlide.kind === 'date'
+                        ? 'bg-gradient-to-br from-indigo-300 to-cyan-400'
+                        : currentSlide.kind === 'period'
+                          ? 'bg-gradient-to-br from-emerald-300 to-teal-500'
+                          : 'bg-gradient-to-br from-amber-400 to-orange-500'
+                  }`}
+                >
+                  {currentSlide.kind === 'school' ? (
+                    <Building2 className="w-4 h-4" />
+                  ) : currentSlide.kind === 'date' ? (
+                    <Calendar className="w-4 h-4" />
+                  ) : currentSlide.kind === 'period' ? (
+                    <Clock className="w-4 h-4" />
+                  ) : (
+                    <Megaphone className="w-4 h-4" />
+                  )}
+                </span>
+                <div className="leading-tight">
+                  <div
+                    className={`font-mono text-[11px] sm:text-xs font-black uppercase tracking-[0.14em] whitespace-nowrap ${
+                      currentSlide.kind === 'school'
+                        ? 'text-cyan-300'
+                        : currentSlide.kind === 'date'
+                          ? 'text-sky-300'
+                          : currentSlide.kind === 'period'
+                            ? 'text-emerald-300'
+                            : 'text-amber-300'
+                    }`}
+                  >
+                    {currentSlide.label}
                   </div>
-
-                  {absentCount > 1 && (
-                    <div className="flex items-center gap-1 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setAbsentDirection(-1);
-                          setAbsentIndex((p) => (p - 1 + absentCount) % absentCount);
-                        }}
-                        className="p-1.5 rounded-md bg-rose-950/80 hover:bg-rose-900 border border-rose-500/40 text-white cursor-pointer"
-                      >
-                        <ChevronLeft className="w-4 h-4" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setAbsentDirection(1);
-                          setAbsentIndex((p) => (p + 1) % absentCount);
-                        }}
-                        className="p-1.5 rounded-md bg-rose-950/80 hover:bg-rose-900 border border-rose-500/40 text-white cursor-pointer"
-                      >
-                        <ChevronRight className="w-4 h-4" />
-                      </button>
+                  {announcementCount > 1 && (
+                    <div className="font-mono text-[10px] font-bold text-slate-300/80 tabular-nums">
+                      {announcementIndex + 1} / {announcementCount}
                     </div>
                   )}
                 </div>
               </div>
-            ) : (
-              <div className="px-4 py-2.5 flex items-center justify-between gap-3">
-                <span className="inline-flex items-center gap-2 font-mono text-sm sm:text-base lg:text-lg font-black text-emerald-300 tracking-wide">
-                  <CheckCircle2 className="w-5 h-5 shrink-0 text-emerald-400" />
-                  ALL FACULTY PRESENT TODAY · ZERO ABSENT
-                </span>
-                <span className="hidden sm:inline font-mono text-xs font-bold text-slate-300/80 tracking-wider">
-                  SPACE: Pause · ←/→: Next · F: Fullscreen · ESC: Exit
-                </span>
+
+              <div className="flex-1 min-w-0 overflow-hidden text-center px-2" style={{ perspective: '900px' }}>
+                <AnimatePresence mode="wait">
+                  <motion.div
+                    key={`pa-slide-${currentSlide.id}`}
+                    initial={
+                      shouldReduceMotion
+                        ? { opacity: 0 }
+                        : {
+                            opacity: 0,
+                            rotateX: -60,
+                            y: 12,
+                            scale: 0.96,
+                          }
+                    }
+                    animate={{
+                      opacity: 1,
+                      rotateX: 0,
+                      y: 0,
+                      scale: 1,
+                    }}
+                    exit={
+                      shouldReduceMotion
+                        ? { opacity: 0 }
+                        : {
+                            opacity: 0,
+                            rotateX: 60,
+                            y: -12,
+                            scale: 0.96,
+                          }
+                    }
+                    transition={{ duration: 0.32, ease: [0.2, 0.85, 0.25, 1] }}
+                    style={{
+                      transformOrigin: 'center center',
+                      backfaceVisibility: 'hidden',
+                    }}
+                    className={`will-change-transform text-center ${
+                      currentSlide.kind === 'school'
+                        ? 'text-lg sm:text-2xl lg:text-[28px] font-black uppercase tracking-[0.06em] bg-gradient-to-r from-cyan-200 via-white to-amber-200 bg-clip-text text-transparent leading-tight'
+                        : currentSlide.kind === 'date'
+                          ? 'font-mono text-sm sm:text-lg lg:text-[22px] font-black text-sky-200 tracking-[0.06em] leading-snug'
+                          : currentSlide.kind === 'period'
+                            ? 'font-mono text-base sm:text-xl lg:text-[25px] font-black text-emerald-300 tracking-[0.05em] leading-snug'
+                            : 'text-base sm:text-xl lg:text-[23px] font-black text-amber-100 leading-snug tracking-wide'
+                    }`}
+                  >
+                    {currentSlide.text}
+                  </motion.div>
+                </AnimatePresence>
               </div>
-            )}
+
+              {announcementCount > 1 && (
+                <div className="flex items-center gap-1 shrink-0 self-end sm:self-center">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setAnnouncementIndex((p) => (p - 1 + announcementCount) % announcementCount)
+                    }
+                    className="p-1.5 rounded-md bg-slate-900/80 hover:bg-cyan-500/20 border border-cyan-400/30 text-white cursor-pointer"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAnnouncementIndex((p) => (p + 1) % announcementCount)}
+                    className="p-1.5 rounded-md bg-slate-900/80 hover:bg-cyan-500/20 border border-cyan-400/30 text-white cursor-pointer"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         )}
       </main>
