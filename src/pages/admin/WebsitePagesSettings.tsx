@@ -854,16 +854,16 @@ function SubstituteAndDisplayPanel({
         </div>
       </div>
 
-      {/* Row 1.25: Principal's Announcement (TV Mode 3D Dissolve) */}
+      {/* Row 1.25: Live Announcement (TV Mode 3D Dissolve + Auto Voice) */}
       <div className="rounded-xl border border-cyan-300 bg-gradient-to-br from-sky-50/70 via-indigo-50/40 to-amber-50/40 overflow-hidden">
         <div className="bg-gradient-to-r from-indigo-700 via-blue-700 to-cyan-600 text-white px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <Megaphone className="w-4 h-4 shrink-0 text-amber-300" />
             <h3 className="text-xs sm:text-sm font-extrabold truncate">
-              Principal&apos;s Announcement (TV Mode)
+              Announcement &amp; Auto Voice (TV Mode)
             </h3>
             <span className="hidden sm:inline-block text-[10px] font-bold bg-white/15 px-2 py-0.5 rounded">
-              3D Dissolve
+              EN Male · AS Female
             </span>
           </div>
           <label className="inline-flex items-center gap-2 text-xs font-bold cursor-pointer select-none">
@@ -894,20 +894,20 @@ function SubstituteAndDisplayPanel({
           <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
             <div className="md:col-span-6">
               <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                Announcement Title
+                Announcement Label
               </label>
               <input
                 type="text"
                 value={config.principalAnnouncementTitle || ''}
                 onChange={(e) => updateConfig({ principalAnnouncementTitle: e.target.value })}
-                placeholder="Principal's Announcement"
+                placeholder="Announcement"
                 className="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs sm:text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
               />
             </div>
 
             <div className="md:col-span-6 flex flex-wrap items-center justify-between gap-2 pb-1">
               <div className="flex items-center gap-2 text-xs font-semibold text-indigo-950">
-                <span>Dissolve Timer:</span>
+                <span>Message Timer:</span>
                 <input
                   type="range"
                   min={3}
@@ -949,8 +949,10 @@ function SubstituteAndDisplayPanel({
                   setNewAnnouncementText('');
                 }
               }}
-              placeholder="Write a Principal announcement to rotate in TV Mode..."
-              className="flex-1 px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-cyan-500"
+              placeholder="Write English or Assamese (অসমীয়া) announcement..."
+              className={`flex-1 px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-cyan-500 ${
+                /[\u0980-\u09FF]/.test(newAnnouncementText) ? 'font-tiro text-base' : ''
+              }`}
             />
             <button
               type="button"
@@ -967,46 +969,76 @@ function SubstituteAndDisplayPanel({
               <Plus className="w-3.5 h-3.5" />
               Add Message
             </button>
+            <button
+              type="button"
+              onClick={() => {
+                const sample =
+                  'স্বাগতম — সকলো ছাত্ৰ-ছাত্ৰী আৰু শিক্ষক-শিক্ষয়িত্ৰীলৈ এটি শৃংখলাবদ্ধ আৰু ফলপ্ৰসূ দিনৰ শুভেচ্ছা জনালোঁ।';
+                const current = config.principalAnnouncements || [];
+                if (current.some((x) => x.trim() === sample)) return;
+                updateConfig({
+                  principalAnnouncements: [...current, sample],
+                });
+              }}
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold whitespace-nowrap cursor-pointer transition font-tiro"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              অসমীয়া Sample
+            </button>
           </div>
 
           {/* Saved announcements list */}
           {(config.principalAnnouncements || []).length === 0 ? (
             <div className="text-center py-3 text-xs font-medium text-slate-500 bg-white/70 rounded-lg border border-dashed border-slate-300">
-              No announcement messages added yet. Add one above to display in TV Mode.
+              No announcement messages added yet. Add English or Assamese messages above.
             </div>
           ) : (
             <div className="space-y-1.5">
-              {(config.principalAnnouncements || []).map((msg, idx) => (
-                <div
-                  key={`pa-${idx}`}
-                  className="flex items-center gap-2 bg-white border border-slate-200 rounded-lg px-2.5 py-1.5"
-                >
-                  <span className="text-[10px] font-black text-indigo-600 bg-indigo-50 px-1.5 py-0.5 rounded shrink-0 tabular-nums">
-                    #{idx + 1}
-                  </span>
-                  <input
-                    type="text"
-                    value={msg || ''}
-                    onChange={(e) => {
-                      const next = [...(config.principalAnnouncements || [])];
-                      next[idx] = e.target.value;
-                      updateConfig({ principalAnnouncements: next });
-                    }}
-                    className="flex-1 min-w-0 text-xs sm:text-sm text-slate-800 bg-transparent focus:outline-none focus:ring-1 focus:ring-indigo-400 rounded px-1 py-0.5"
-                  />
-                  <button
-                    type="button"
-                    title="Delete announcement"
-                    onClick={() => {
-                      const next = (config.principalAnnouncements || []).filter((_, i) => i !== idx);
-                      updateConfig({ principalAnnouncements: next });
-                    }}
-                    className="p-1 text-slate-400 hover:text-rose-600 rounded cursor-pointer shrink-0 transition"
+              {(config.principalAnnouncements || []).map((msg, idx) => {
+                const isAssamese = /[\u0980-\u09FF]/.test(msg || '');
+                return (
+                  <div
+                    key={`pa-${idx}`}
+                    className="flex items-center gap-2 bg-white border border-slate-200 rounded-lg px-2.5 py-1.5"
                   >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              ))}
+                    <span className="text-[10px] font-black text-indigo-600 bg-indigo-50 px-1.5 py-0.5 rounded shrink-0 tabular-nums">
+                      #{idx + 1}
+                    </span>
+                    <span
+                      className={`text-[10px] font-bold px-1.5 py-0.5 rounded shrink-0 ${
+                        isAssamese
+                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                          : 'bg-sky-50 text-sky-700 border border-sky-200'
+                      }`}
+                    >
+                      {isAssamese ? 'AS · Female' : 'EN · Male'}
+                    </span>
+                    <input
+                      type="text"
+                      value={msg || ''}
+                      onChange={(e) => {
+                        const next = [...(config.principalAnnouncements || [])];
+                        next[idx] = e.target.value;
+                        updateConfig({ principalAnnouncements: next });
+                      }}
+                      className={`flex-1 min-w-0 text-slate-800 bg-transparent focus:outline-none focus:ring-1 focus:ring-indigo-400 rounded px-1 py-0.5 ${
+                        isAssamese ? 'font-tiro text-sm sm:text-base' : 'text-xs sm:text-sm'
+                      }`}
+                    />
+                    <button
+                      type="button"
+                      title="Delete announcement"
+                      onClick={() => {
+                        const next = (config.principalAnnouncements || []).filter((_, i) => i !== idx);
+                        updateConfig({ principalAnnouncements: next });
+                      }}
+                      className="p-1 text-slate-400 hover:text-rose-600 rounded cursor-pointer shrink-0 transition"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                );
+              })}
             </div>
           )}
         </div>

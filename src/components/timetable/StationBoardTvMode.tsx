@@ -166,6 +166,58 @@ function playStationChime() {
   }
 }
 
+const ASSAMESE_SCRIPT_RE = /[\u0980-\u09FF]/;
+
+function isAssameseText(text?: string): boolean {
+  return !!text && ASSAMESE_SCRIPT_RE.test(text);
+}
+
+function formatAnnouncementLabel(title?: string): string {
+  const cleaned = (title || '')
+    .trim()
+    .replace(/^principal['’]?s?\s+/i, '')
+    .trim();
+  return cleaned || 'Announcement';
+}
+
+function playAnnouncementChime(): Promise<void> {
+  return new Promise((resolve) => {
+    try {
+      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+      if (!AudioCtx) {
+        resolve();
+        return;
+      }
+      const ctx = new AudioCtx();
+      const now = ctx.currentTime;
+
+      const playTone = (freq: number, start: number, dur: number, vol: number) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, start);
+        gain.setValueAtTime(0.001, start);
+        gain.gain.exponentialRampToValueAtTime(vol, start + 0.025);
+        gain.gain.exponentialRampToValueAtTime(0.001, start + dur);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(start);
+        osc.stop(start + dur + 0.02);
+      };
+
+      playTone(880, now, 0.24, 0.09);
+      playTone(1174.66, now + 0.14, 0.34, 0.08);
+
+      window.setTimeout(() => {
+        ctx.close().catch(() => {});
+        resolve();
+      }, 460);
+    } catch {
+      resolve();
+    }
+  });
+}
+
 function CornerReticles({ colorClass = 'border-cyan-400/70' }: { colorClass?: string }) {
   return (
     <>
@@ -277,7 +329,7 @@ export function StationBoardTvMode({
   showAbsentSlider = true,
   showFreeStrip = true,
   principalAnnouncementEnabled = true,
-  principalAnnouncementTitle = "Principal's Announcement",
+  principalAnnouncementTitle = 'Announcement',
   principalAnnouncements = [],
   principalAnnouncementIntervalSec = 10,
   onExitTv,
@@ -307,8 +359,16 @@ export function StationBoardTvMode({
   const [absentDirection, setAbsentDirection] = useState(1);
   const [announcementIndex, setAnnouncementIndex] = useState(0);
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const [chimeEnabled, setChimeEnabled] = useState(false);
+  const [chimeEnabled, setChimeEnabled] = useState(true);
+  const [isSpeaking, setIsSpeaking] = useState(false);
+  const [audioBlocked, setAudioBlocked] = useState(false);
+  const [ttsError, setTtsError] = useState<string | null>(null);
+  const [speechTrigger, setSpeechTrigger] = useState(0);
   const lastPeriodKeyRef = useRef<string>('');
+  const ttsCacheRef = useRef<Map<string, string>>(new Map());
+  const inFlightTtsRef = useRef<Map<string, Promise<string | null>>>(new Map());
+  const activeAudioRef = useRef<HTMLAudioElement | null>(null);
+  const speechTokenRef = useRef(0);
 
   const teachingSlots = analysis.activePeriodSlots;
   const teachingTotalPages = Math.max(1, Math.ceil(teachingSlots.length / TEACHING_ROWS_PER_PAGE));
@@ -354,20 +414,27 @@ export function StationBoardTvMode({
     [principalAnnouncements]
   );
 
+  const cleanAnnouncementLabel = useMemo(
+    () => formatAnnouncementLabel(principalAnnouncementTitle),
+    [principalAnnouncementTitle]
+  );
+
   const announcementSlides = useMemo(() => {
     const slides: {
       id: string;
       kind: 'announcement' | 'school' | 'date' | 'period';
       label: string;
       text: string;
+      isAssamese?: boolean;
     }[] = [];
 
     cleanAnnouncements.forEach((msg, idx) => {
       slides.push({
         id: `msg-${idx}`,
         kind: 'announcement',
-        label: principalAnnouncementTitle || "Principal's Announcement",
+        label: cleanAnnouncementLabel,
         text: msg,
+        isAssamese: isAssameseText(msg),
       });
     });
 
@@ -414,7 +481,7 @@ export function StationBoardTvMode({
     return slides;
   }, [
     cleanAnnouncements,
-    principalAnnouncementTitle,
+    cleanAnnouncementLabel,
     schoolName,
     analysis.dayName,
     analysis.activePeriodLabel,
@@ -486,6 +553,149 @@ export function StationBoardTvMode({
     }, ms);
     return () => window.clearInterval(id);
   }, [isAutoPlay, absentCount, absentSlideIntervalSec, shouldReduceMotion]);
+
+  const stopCurrentAudio = useCallback(() => {
+    speechTokenRef.current += 1;
+    if (activeAudioRef.current) {
+      try {
+        activeAudioRef.current.pause();
+        activeAudioRef.current.src = '';
+      } catch {
+        // Ignore cleanup errors
+      }
+      activeAudioRef.current = null;
+    }
+    setIsSpeaking(false);
+  }, []);
+
+  const fetchTtsDataUrl = useCallback(async (text: string, isAssamese: boolean): Promise<string | null> => {
+    const lang = isAssamese ? 'as' : 'en';
+    const key = `${lang}:${text}`;
+    const cached = ttsCacheRef.current.get(key);
+    if (cached) return cached;
+
+    const existingPromise = inFlightTtsRef.current.get(key);
+    if (existingPromise) return existingPromise;
+
+    const reqPromise = (async () => {
+      try {
+        const res = await fetch('/api/tts', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text, lang }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data?.audioBase64) {
+          setTtsError(typeof data?.error === 'string' ? data.error : 'Speech unavailable');
+          return null;
+        }
+        const mime = data.mimeType || 'audio/wav';
+        const dataUrl = `data:${mime};base64,${data.audioBase64}`;
+        ttsCacheRef.current.set(key, dataUrl);
+        setTtsError(null);
+        return dataUrl;
+      } catch {
+        setTtsError('Unable to reach speech service');
+        return null;
+      } finally {
+        inFlightTtsRef.current.delete(key);
+      }
+    })();
+
+    inFlightTtsRef.current.set(key, reqPromise);
+    return reqPromise;
+  }, []);
+
+  // Pre-fetch Gemini TTS WAV audio for all announcement messages so playback starts immediately
+  useEffect(() => {
+    if (!principalAnnouncementEnabled || !chimeEnabled || cleanAnnouncements.length === 0) return;
+    cleanAnnouncements.forEach((msg) => {
+      fetchTtsDataUrl(msg, isAssameseText(msg)).catch(() => {});
+    });
+  }, [principalAnnouncementEnabled, chimeEnabled, cleanAnnouncements, fetchTtsDataUrl]);
+
+  // Play chime sound + auto Gemini speech whenever an announcement slide appears
+  useEffect(() => {
+    stopCurrentAudio();
+    if (!showAnnouncementPanel || !currentSlide || !chimeEnabled) return;
+    if (currentSlide.kind !== 'announcement') return;
+
+    const myToken = speechTokenRef.current;
+    let cancelled = false;
+
+    const run = async () => {
+      await playAnnouncementChime();
+      if (cancelled || speechTokenRef.current !== myToken) return;
+
+      const dataUrl = await fetchTtsDataUrl(currentSlide.text, !!currentSlide.isAssamese);
+      if (cancelled || speechTokenRef.current !== myToken || !dataUrl) return;
+
+      try {
+        const audio = new Audio(dataUrl);
+        activeAudioRef.current = audio;
+        audio.onplay = () => {
+          if (speechTokenRef.current === myToken) {
+            setIsSpeaking(true);
+            setAudioBlocked(false);
+          }
+        };
+        audio.onended = () => {
+          if (speechTokenRef.current === myToken) {
+            setIsSpeaking(false);
+            activeAudioRef.current = null;
+          }
+        };
+        audio.onerror = () => {
+          if (speechTokenRef.current === myToken) {
+            setIsSpeaking(false);
+            activeAudioRef.current = null;
+          }
+        };
+        await audio.play();
+      } catch (err: any) {
+        if (err?.name === 'NotAllowedError') {
+          setAudioBlocked(true);
+        }
+        setIsSpeaking(false);
+      }
+    };
+
+    run();
+
+    return () => {
+      cancelled = true;
+      stopCurrentAudio();
+    };
+  }, [
+    showAnnouncementPanel,
+    currentSlide?.id,
+    currentSlide?.text,
+    currentSlide?.kind,
+    currentSlide?.isAssamese,
+    chimeEnabled,
+    speechTrigger,
+    fetchTtsDataUrl,
+    stopCurrentAudio,
+  ]);
+
+  // Unlock browser autoplay automatically on first interaction if blocked
+  useEffect(() => {
+    if (!audioBlocked || !chimeEnabled) return;
+    const unlock = () => {
+      setAudioBlocked(false);
+      setSpeechTrigger((n) => n + 1);
+    };
+    window.addEventListener('pointerdown', unlock, { once: true });
+    window.addEventListener('keydown', unlock, { once: true });
+    return () => {
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+    };
+  }, [audioBlocked, chimeEnabled]);
+
+  useEffect(() => {
+    return () => stopCurrentAudio();
+  }, [stopCurrentAudio]);
 
   useEffect(() => {
     if (!isAutoPlay || !showAnnouncementPanel || announcementCount <= 1 || shouldReduceMotion) {
@@ -674,6 +884,13 @@ export function StationBoardTvMode({
                 </svg>
               )}
             </div>
+
+            <div className="flex items-center gap-2 pl-0.5 shrink-0">
+              <span className="font-mono text-base sm:text-xl lg:text-2xl font-black uppercase tracking-[0.2em] bg-gradient-to-r from-cyan-200 via-white to-sky-300 bg-clip-text text-transparent leading-none">
+                SCHEDULE
+              </span>
+              <LiveSignalBars active={analysis.liveMode === 'live'} />
+            </div>
           </div>
 
           {/* Right: Circular Bell Ring + LED Clock + Controls */}
@@ -707,11 +924,22 @@ export function StationBoardTvMode({
               onClick={() => {
                 setChimeEnabled((prev) => {
                   const next = !prev;
-                  if (next) playStationChime();
+                  if (next) {
+                    setAudioBlocked(false);
+                    setSpeechTrigger((n) => n + 1);
+                  } else {
+                    stopCurrentAudio();
+                  }
                   return next;
                 });
               }}
-              title={chimeEnabled ? 'Mute Bell Chime' : 'Enable Period Bell Chime'}
+              title={
+                chimeEnabled
+                  ? ttsError
+                    ? `Sound On (${ttsError})`
+                    : 'Mute Sound & Auto Voice'
+                  : 'Enable Sound & Auto Voice'
+              }
               className={`p-2.5 rounded-lg border transition cursor-pointer shrink-0 ${
                 chimeEnabled
                   ? 'bg-emerald-500/20 border-emerald-400/60 text-emerald-300 shadow-[0_0_12px_rgba(52,211,153,0.25)]'
@@ -1374,9 +1602,36 @@ export function StationBoardTvMode({
             )}
 
             <div className="px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4 min-h-[68px]">
-              <div className="inline-flex items-center gap-2.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  if (!chimeEnabled) setChimeEnabled(true);
+                  setAudioBlocked(false);
+                  if (currentSlide.kind === 'announcement') {
+                    setSpeechTrigger((n) => n + 1);
+                  } else if (announcementCount > 1) {
+                    setAnnouncementIndex((p) => (p + 1) % announcementCount);
+                  }
+                }}
+                title={
+                  ttsError
+                    ? ttsError
+                    : audioBlocked
+                      ? 'Click to enable announcement sound & voice'
+                      : 'Click to replay announcement with sound & voice'
+                }
+                className={`group inline-flex items-center gap-2.5 px-3 py-1.5 rounded-xl border text-left transition cursor-pointer shrink-0 shadow-sm ${
+                  currentSlide.kind === 'school'
+                    ? 'bg-cyan-500/15 hover:bg-cyan-500/25 border-cyan-400/50 text-cyan-200'
+                    : currentSlide.kind === 'date'
+                      ? 'bg-sky-500/15 hover:bg-sky-500/25 border-sky-400/50 text-sky-200'
+                      : currentSlide.kind === 'period'
+                        ? 'bg-emerald-500/15 hover:bg-emerald-500/25 border-emerald-400/50 text-emerald-200'
+                        : 'bg-gradient-to-r from-amber-500/20 to-orange-500/20 hover:from-amber-500/30 hover:to-orange-500/30 border-amber-400/60 text-amber-200 shadow-[0_0_16px_rgba(251,191,36,0.18)]'
+                }`}
+              >
                 <span
-                  className={`inline-flex items-center justify-center w-9 h-9 rounded-lg text-slate-950 shrink-0 shadow-[0_0_14px_rgba(251,191,36,0.4)] transition-colors ${
+                  className={`inline-flex items-center justify-center w-8 h-8 rounded-lg text-slate-950 shrink-0 transition-transform group-hover:scale-105 ${
                     currentSlide.kind === 'school'
                       ? 'bg-gradient-to-br from-cyan-300 to-sky-500'
                       : currentSlide.kind === 'date'
@@ -1392,31 +1647,31 @@ export function StationBoardTvMode({
                     <Calendar className="w-4 h-4" />
                   ) : currentSlide.kind === 'period' ? (
                     <Clock className="w-4 h-4" />
+                  ) : isSpeaking ? (
+                    <Volume2 className="w-4 h-4 animate-pulse" />
                   ) : (
                     <Megaphone className="w-4 h-4" />
                   )}
                 </span>
                 <div className="leading-tight">
-                  <div
-                    className={`font-mono text-[11px] sm:text-xs font-black uppercase tracking-[0.14em] whitespace-nowrap ${
-                      currentSlide.kind === 'school'
-                        ? 'text-cyan-300'
-                        : currentSlide.kind === 'date'
-                          ? 'text-sky-300'
-                          : currentSlide.kind === 'period'
-                            ? 'text-emerald-300'
-                            : 'text-amber-300'
-                    }`}
-                  >
+                  <div className="font-mono text-[11px] sm:text-xs font-black uppercase tracking-[0.14em] whitespace-nowrap">
                     {currentSlide.label}
                   </div>
-                  {announcementCount > 1 && (
-                    <div className="font-mono text-[10px] font-bold text-slate-300/80 tabular-nums">
-                      {announcementIndex + 1} / {announcementCount}
-                    </div>
-                  )}
+                  <div className="flex items-center gap-1.5 mt-0.5 font-mono text-[10px] font-bold text-slate-200/85 tabular-nums">
+                    {announcementCount > 1 && (
+                      <span>
+                        {announcementIndex + 1} / {announcementCount}
+                      </span>
+                    )}
+                    {currentSlide.kind === 'announcement' && audioBlocked && (
+                      <span className="text-amber-300">· TAP SOUND</span>
+                    )}
+                    {currentSlide.kind === 'announcement' && isSpeaking && (
+                      <span className="text-emerald-300">· ON AIR</span>
+                    )}
+                  </div>
                 </div>
-              </div>
+              </button>
 
               <div className="flex-1 min-w-0 overflow-hidden text-center px-2" style={{ perspective: '900px' }}>
                 <AnimatePresence mode="wait">
@@ -1460,7 +1715,9 @@ export function StationBoardTvMode({
                           ? 'font-mono text-sm sm:text-lg lg:text-[22px] font-black text-sky-200 tracking-[0.06em] leading-snug'
                           : currentSlide.kind === 'period'
                             ? 'font-mono text-base sm:text-xl lg:text-[25px] font-black text-emerald-300 tracking-[0.05em] leading-snug'
-                            : 'text-base sm:text-xl lg:text-[23px] font-black text-amber-100 leading-snug tracking-wide'
+                            : currentSlide.isAssamese
+                              ? 'font-tiro text-lg sm:text-2xl lg:text-[26px] font-bold text-amber-100 leading-relaxed tracking-normal'
+                              : 'text-base sm:text-xl lg:text-[23px] font-black text-amber-100 leading-snug tracking-wide'
                     }`}
                   >
                     {currentSlide.text}

@@ -99,9 +99,10 @@ export const DEFAULT_SUBSTITUTE_DISPLAY_CONFIG: SubstituteDisplayConfig = {
   upperBlockedClasses: DEFAULT_UPPER_BLOCKED_CLASSES,
   teacherExcludedClasses: {},
   principalAnnouncementEnabled: true,
-  principalAnnouncementTitle: "Principal's Announcement",
+  principalAnnouncementTitle: 'Announcement',
   principalAnnouncements: [
     'Welcome — Wishing all students and teachers a disciplined and productive day.',
+    'স্বাগতম — সকলো ছাত্ৰ-ছাত্ৰী আৰু শিক্ষক-শিক্ষয়িত্ৰীলৈ এটি শৃংখলাবদ্ধ আৰু ফলপ্ৰসূ দিনৰ শুভেচ্ছা জনালোঁ।',
   ],
   principalAnnouncementIntervalSec: 10,
 };
