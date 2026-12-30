@@ -25,6 +25,8 @@ import {
   Megaphone,
   Volume2,
   VolumeX,
+  Play,
+  Loader2,
 } from 'lucide-react';
 import {
   useWebsite,
@@ -52,6 +54,7 @@ import {
   CurrentlyTeachingBoard,
   TeacherAvatar,
 } from '@/components/timetable/LiveScheduleWidgets';
+import { previewAnnouncementVoice, stopTvAudio } from '@/lib/tvAudioEngine';
 
 type TabKey = 'substitute' | 'timetable' | 'onlineClasses' | 'fees';
 
@@ -507,6 +510,8 @@ function SubstituteAndDisplayPanel({
   const [expandedExclTeacherKey, setExpandedExclTeacherKey] = useState<string | null>(null);
   const [autoDetectMsg, setAutoDetectMsg] = useState('');
   const [newAnnouncementText, setNewAnnouncementText] = useState('');
+  const [testingVoiceIdx, setTestingVoiceIdx] = useState<number | null>(null);
+  const [voicePreviewMsg, setVoicePreviewMsg] = useState<string>('');
 
   const manualToday = config.manualAbsentByDate[todayDateStr] || [];
   const manualSet = useMemo(() => new Set(manualToday), [manualToday]);
@@ -1059,6 +1064,35 @@ function SubstituteAndDisplayPanel({
                     />
                     <button
                       type="button"
+                      title={isAssamese ? 'Test Assamese female voice' : 'Test English male voice'}
+                      onClick={async () => {
+                        if (testingVoiceIdx === idx) {
+                          stopTvAudio();
+                          setTestingVoiceIdx(null);
+                          return;
+                        }
+                        setVoicePreviewMsg('');
+                        setTestingVoiceIdx(idx);
+                        const result = await previewAnnouncementVoice(
+                          msg || '',
+                          isAssamese ? 'as' : 'en'
+                        );
+                        setTestingVoiceIdx(null);
+                        if (result.status !== 'played') {
+                          setVoicePreviewMsg(result.error || 'Click again to enable audio.');
+                        }
+                      }}
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded text-[10px] font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 cursor-pointer shrink-0 transition"
+                    >
+                      {testingVoiceIdx === idx ? (
+                        <Loader2 className="w-3 h-3 animate-spin" />
+                      ) : (
+                        <Play className="w-3 h-3" />
+                      )}
+                      <span className="hidden sm:inline">Test</span>
+                    </button>
+                    <button
+                      type="button"
                       title="Delete announcement"
                       onClick={() => {
                         const next = (config.principalAnnouncements || []).filter((_, i) => i !== idx);
@@ -1071,6 +1105,11 @@ function SubstituteAndDisplayPanel({
                   </div>
                 );
               })}
+              {voicePreviewMsg && (
+                <div className="text-[11px] font-semibold text-rose-700 px-1">
+                  {voicePreviewMsg}
+                </div>
+              )}
             </div>
           )}
         </div>

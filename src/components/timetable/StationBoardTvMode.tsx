@@ -538,10 +538,10 @@ export function StationBoardTvMode({
         currentSlide.isAssamese ? 'as' : 'en'
       );
 
-      await playTvChime('announcement');
+      const chimePlayed = await playTvChime('announcement');
       if (isCancelled()) return;
 
-      if (!isAudioUnlocked()) {
+      if (!chimePlayed && !isAudioUnlocked()) {
         setAudioBlocked(true);
       }
 
@@ -572,6 +572,9 @@ export function StationBoardTvMode({
       if (!isCancelled() && status === 'blocked') {
         setAudioBlocked(true);
         setIsSpeaking(false);
+      } else if (!isCancelled() && status === 'error') {
+        setTtsError('Audio playback failed — tap to retry');
+        setIsSpeaking(false);
       }
     };
 
@@ -592,19 +595,29 @@ export function StationBoardTvMode({
     stopCurrentAudio,
   ]);
 
-  // Automatically unlock & play on the very first user gesture if browser autoplay was blocked
+  // Automatically unlock & replay on the very first user gesture whenever audio is still locked
   useEffect(() => {
-    if (!audioBlocked || !chimeEnabled) return;
-    const unlock = async () => {
-      await unlockTvAudio();
-      setAudioBlocked(false);
-      setSpeechTrigger((n) => n + 1);
+    if (!chimeEnabled) return;
+    if (isAudioUnlocked() && !audioBlocked) return;
+
+    const unlockOnGesture = (ev: Event) => {
+      const target = ev.target instanceof Element ? ev.target : null;
+      const handledByAudioBtn = !!target?.closest('[data-tv-audio-control="true"]');
+      unlockTvAudio().then((ok) => {
+        if (ok) {
+          setAudioBlocked(false);
+          if (!handledByAudioBtn) {
+            setSpeechTrigger((n) => n + 1);
+          }
+        }
+      });
     };
-    window.addEventListener('pointerdown', unlock, { once: true });
-    window.addEventListener('keydown', unlock, { once: true });
+
+    window.addEventListener('pointerdown', unlockOnGesture, { once: true });
+    window.addEventListener('keydown', unlockOnGesture, { once: true });
     return () => {
-      window.removeEventListener('pointerdown', unlock);
-      window.removeEventListener('keydown', unlock);
+      window.removeEventListener('pointerdown', unlockOnGesture);
+      window.removeEventListener('keydown', unlockOnGesture);
     };
   }, [audioBlocked, chimeEnabled]);
 
@@ -839,12 +852,14 @@ export function StationBoardTvMode({
 
             <button
               type="button"
+              data-tv-audio-control="true"
               onClick={() => {
                 const next = !chimeEnabled;
                 setChimeEnabled(next);
                 if (next) {
                   unlockTvAudio().catch(() => {});
                   setAudioBlocked(false);
+                  setTtsError(null);
                   setSpeechTrigger((n) => n + 1);
                 } else {
                   stopCurrentAudio();
@@ -1521,10 +1536,12 @@ export function StationBoardTvMode({
             <div className="px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4 min-h-[68px]">
               <button
                 type="button"
+                data-tv-audio-control="true"
                 onClick={() => {
                   unlockTvAudio().catch(() => {});
                   if (!chimeEnabled) setChimeEnabled(true);
                   setAudioBlocked(false);
+                  setTtsError(null);
                   if (currentSlide.kind === 'announcement') {
                     setSpeechTrigger((n) => n + 1);
                   } else if (announcementCount > 1) {
@@ -1582,7 +1599,10 @@ export function StationBoardTvMode({
                       </span>
                     )}
                     {currentSlide.kind === 'announcement' && audioBlocked && (
-                      <span className="text-amber-300">· TAP SOUND</span>
+                      <span className="text-amber-300 animate-pulse">· TAP TO ENABLE SOUND</span>
+                    )}
+                    {currentSlide.kind === 'announcement' && !audioBlocked && ttsError && (
+                      <span className="text-rose-300">· TAP TO RETRY</span>
                     )}
                     {currentSlide.kind === 'announcement' && isSpeaking && (
                       <span className="text-emerald-300">· ON AIR</span>
