@@ -28,8 +28,8 @@ import {
 } from '@/lib/substituteEngine';
 import { TeacherAvatar } from '@/components/timetable/LiveScheduleWidgets';
 
-const TEACHING_ROWS_PER_PAGE = 4;
-const FREE_ROWS_PER_PAGE = 4;
+const TEACHING_ROWS_PER_PAGE = 6;
+const FREE_ROWS_PER_PAGE = 6;
 const BOARD_CYCLE_SEC = 6;
 
 interface FreeTeacherBoardEntry {
@@ -918,19 +918,19 @@ export function StationBoardTvMode({
               </div>
             </div>
 
-            {/* 4 Giant Animated Rows */}
-            <div className="flex-1 flex flex-col justify-center">
+            {/* 6 Tight Fast-Animated Rows (anchored from top) */}
+            <div className="flex-1 flex flex-col justify-start">
               <AnimatePresence mode="wait">
                 <motion.div
                   key={`t-page-${teachingPage}-${previewTimeMinutes ?? 'live'}-${analysis.activePeriodLabel}`}
-                  initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 18 }}
+                  initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -8 }}
                   animate={{ opacity: 1, y: 0 }}
-                  exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -18 }}
-                  transition={{ duration: 0.3, ease: 'easeOut' }}
-                  className="divide-y divide-slate-800/80 w-full"
+                  exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 8 }}
+                  transition={{ duration: 0.16, ease: 'easeOut' }}
+                  className="divide-y divide-slate-800/80 w-full will-change-transform"
                 >
                   {visibleTeachingRows.length === 0 ? (
-                    <div className="py-16 text-center font-mono text-base sm:text-xl font-bold text-slate-400">
+                    <div className="py-12 text-center font-mono text-base sm:text-xl font-bold text-slate-400">
                       NO ACTIVE CLASSES RIGHT NOW
                     </div>
                   ) : (
@@ -954,35 +954,37 @@ export function StationBoardTvMode({
                         <motion.div
                           key={`${slot.classId}-${slot.id}-${idx}`}
                           initial={
-                            shouldReduceMotion ? { opacity: 1 } : { opacity: 0, rotateX: -24 }
+                            shouldReduceMotion
+                              ? { opacity: 1 }
+                              : { opacity: 0, y: -6, rotateX: -14 }
                           }
-                          animate={{ opacity: 1, rotateX: 0 }}
+                          animate={{ opacity: 1, y: 0, rotateX: 0 }}
                           transition={{
-                            duration: 0.32,
-                            delay: shouldReduceMotion ? 0 : idx * 0.06,
-                            ease: 'easeOut',
+                            duration: 0.18,
+                            delay: shouldReduceMotion ? 0 : idx * 0.025,
+                            ease: [0.2, 0.85, 0.25, 1],
                           }}
-                          style={{ transformPerspective: 760 }}
-                          className={`relative flex items-center justify-between gap-2 px-3.5 sm:px-4 py-4 sm:py-5 ${rowBg}`}
+                          style={{ transformPerspective: 760, backfaceVisibility: 'hidden' }}
+                          className={`relative flex items-center justify-between gap-2 px-3.5 sm:px-4 py-2 sm:py-2.5 will-change-transform ${rowBg}`}
                         >
                           {/* Slim luminous status rail */}
-                          <span className={`absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full ${edgeColor}`} />
+                          <span className={`absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full ${edgeColor}`} />
 
                           {/* 1. TEACHER NAME (First + 2nd Name, max space) */}
-                          <div className="flex-1 flex items-center gap-2.5 min-w-0 pl-1">
+                          <div className="flex-1 flex items-center gap-2 min-w-0 pl-1">
                             <div
-                              className={`hidden sm:block shrink-0 rounded-lg p-[2px] ${
+                              className={`hidden sm:block shrink-0 rounded-lg p-[1.5px] ${
                                 isSub
-                                  ? 'ring-2 ring-amber-400/70 shadow-[0_0_12px_rgba(251,191,36,0.28)]'
+                                  ? 'ring-2 ring-amber-400/70'
                                   : isOpen
                                     ? 'ring-2 ring-rose-500/70'
-                                    : 'ring-2 ring-cyan-400/40'
+                                    : 'ring-1 ring-cyan-400/40'
                               }`}
                             >
                               <TeacherAvatar
                                 name={slot.effectiveTeacherName}
                                 avatar={slot.effectiveTeacherAvatar}
-                                size="md"
+                                size="sm"
                                 toneOverride={
                                   isSub
                                     ? 'bg-amber-400 text-slate-950'
@@ -1126,19 +1128,19 @@ export function StationBoardTvMode({
                 </div>
               </div>
 
-              {/* 4 Giant Animated Free Teacher Rows */}
-              <div className="flex-1 flex flex-col justify-center">
+              {/* 6 Tight Fast-Animated Free Teacher Rows (anchored from top) */}
+              <div className="flex-1 flex flex-col justify-start">
                 <AnimatePresence mode="wait">
                   <motion.div
                     key={`f-page-${freePage}-${previewTimeMinutes ?? 'live'}-${analysis.activePeriodLabel}`}
-                    initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 18 }}
+                    initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -8 }}
                     animate={{ opacity: 1, y: 0 }}
-                    exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -18 }}
-                    transition={{ duration: 0.3, ease: 'easeOut' }}
-                    className="divide-y divide-slate-800/80 w-full"
+                    exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 8 }}
+                    transition={{ duration: 0.16, ease: 'easeOut' }}
+                    className="divide-y divide-slate-800/80 w-full will-change-transform"
                   >
                     {visibleFreeRows.length === 0 ? (
-                      <div className="py-16 text-center font-mono text-base sm:text-lg font-bold text-slate-400">
+                      <div className="py-12 text-center font-mono text-base sm:text-lg font-bold text-slate-400">
                         ALL FACULTY BUSY NOW
                       </div>
                     ) : (
@@ -1157,30 +1159,32 @@ export function StationBoardTvMode({
                           <motion.div
                             key={entry.teacher.id}
                             initial={
-                              shouldReduceMotion ? { opacity: 1 } : { opacity: 0, rotateX: -24 }
+                              shouldReduceMotion
+                                ? { opacity: 1 }
+                                : { opacity: 0, y: -6, rotateX: -14 }
                             }
-                            animate={{ opacity: 1, rotateX: 0 }}
+                            animate={{ opacity: 1, y: 0, rotateX: 0 }}
                             transition={{
-                              duration: 0.32,
-                              delay: shouldReduceMotion ? 0 : idx * 0.06,
-                              ease: 'easeOut',
+                              duration: 0.18,
+                              delay: shouldReduceMotion ? 0 : idx * 0.025,
+                              ease: [0.2, 0.85, 0.25, 1],
                             }}
-                            style={{ transformPerspective: 760 }}
-                            className={`relative flex items-center justify-between gap-2 px-3.5 sm:px-4 py-4 sm:py-5 ${rowBg}`}
+                            style={{ transformPerspective: 760, backfaceVisibility: 'hidden' }}
+                            className={`relative flex items-center justify-between gap-2 px-3.5 sm:px-4 py-2 sm:py-2.5 will-change-transform ${rowBg}`}
                           >
-                            <span className={`absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full ${railClass}`} />
+                            <span className={`absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full ${railClass}`} />
 
                             {/* 1. Free Teacher Name (First + 2nd Name, max space) */}
-                            <div className="flex-1 flex items-center gap-2.5 min-w-0 pl-1">
+                            <div className="flex-1 flex items-center gap-2 min-w-0 pl-1">
                               <div
-                                className={`hidden sm:block shrink-0 rounded-lg p-[2px] ring-2 ${
-                                  isProxy ? 'ring-amber-400/70' : 'ring-emerald-400/50'
+                                className={`hidden sm:block shrink-0 rounded-lg p-[1.5px] ${
+                                  isProxy ? 'ring-2 ring-amber-400/70' : 'ring-1 ring-emerald-400/50'
                                 }`}
                               >
                                 <TeacherAvatar
                                   name={entry.teacher.name}
                                   avatar={entry.teacher.avatar}
-                                  size="md"
+                                  size="sm"
                                   toneOverride={
                                     isProxy
                                       ? 'bg-amber-400 text-slate-950'
