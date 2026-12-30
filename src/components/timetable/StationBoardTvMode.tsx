@@ -17,7 +17,6 @@ import {
   Volume2,
   VolumeX,
   UserCheck,
-  MapPin,
 } from 'lucide-react';
 import {
   normalizeTeacherKey,
@@ -37,6 +36,68 @@ interface FreeTeacherBoardEntry {
   allottedCount: number;
   allottedSummary: string;
   hasProxyDuty: boolean;
+}
+
+function getFirstName(name?: string): string {
+  if (!name) return '';
+  const stripped = name
+    .replace(/\b(mr|mrs|ms|miss|dr|prof|md|smt|sri|shri)\.?\s+/gi, '')
+    .trim();
+  if (!stripped) return name.trim();
+  const tokens = stripped.split(/\s+/).filter(Boolean);
+  if (tokens.length === 0) return name.trim();
+
+  // Skip leading single-letter initials (e.g. "S. K. Baruah" -> "Baruah", "J. Dutta" -> "Dutta")
+  const firstWord = tokens.find((tok) => tok.replace(/\./g, '').length > 1) || tokens[0];
+  const cleaned = firstWord.replace(/\.+$/g, '');
+
+  // Keep clean title case if stored in ALL CAPS (e.g. "SARAH" -> "Sarah")
+  if (cleaned.length > 2 && cleaned === cleaned.toUpperCase()) {
+    return cleaned.charAt(0).toUpperCase() + cleaned.slice(1).toLowerCase();
+  }
+  return cleaned;
+}
+
+function getShortSubject(subject?: string): string {
+  if (!subject) return '';
+  const raw = subject.trim();
+  const lower = raw.toLowerCase();
+
+  if (lower.includes('adv') && lower.includes('math')) return 'A.MATH';
+  if (lower.includes('alt') && lower.includes('eng')) return 'ALT.ENG';
+  if (lower.includes('math') || lower.includes('arith')) return 'MATH';
+  if (lower.includes('social')) return 'SST';
+  if (lower.includes('computer') || lower.includes('ict')) return 'COMP';
+  if (lower.includes('physics')) return 'PHY';
+  if (lower.includes('chem')) return 'CHEM';
+  if (lower.includes('bio')) return 'BIO';
+  if (lower.includes('science') || lower.includes('nature')) return lower.includes('evs') ? 'EVS' : 'SCI';
+  if (lower.includes('assamese') || lower.includes('akhar')) return 'ASM';
+  if (lower.includes('english')) return 'ENG';
+  if (lower.includes('hindi')) return 'HIN';
+  if (lower.includes('history')) return 'HIST';
+  if (lower.includes('geo')) return 'GEO';
+  if (lower.includes('econ')) return 'ECON';
+  if (lower.includes('pol')) return 'POL';
+  if (lower.includes('evs')) return 'EVS';
+  if (lower.includes('physical')) return 'P.E.';
+  if (lower.includes('gk') || lower.includes('general knowledge')) return 'GK';
+  if (lower.includes('draw') || lower.includes('color') || lower.includes('sketch') || lower.includes('art')) return 'ART';
+  if (lower.includes('clay') || lower.includes('craft')) return 'CRAFT';
+  if (lower.includes('rhyme') || lower.includes('shora') || lower.includes('song') || lower.includes('music')) return 'RHYME';
+  if (lower.includes('story')) return 'STORY';
+  if (lower.includes('phon')) return 'PHON';
+  if (lower.includes('alphabet') || lower.includes('trace')) return 'ALPHA';
+  if (lower.includes('number') || lower.includes('count')) return 'NUM';
+  if (lower.includes('picture') || lower.includes('read')) return 'READ';
+  if (lower.includes('play') || lower.includes('toy')) return 'PLAY';
+
+  if (raw.length <= 5) return raw.toUpperCase();
+  const words = raw.replace(/[^a-zA-Z0-9\s]/g, ' ').split(/\s+/).filter(Boolean);
+  if (words.length >= 2) {
+    return words.map((w) => w[0]).join('').toUpperCase().slice(0, 5);
+  }
+  return raw.slice(0, 4).toUpperCase();
 }
 
 function playStationChime() {
@@ -403,7 +464,7 @@ export function StationBoardTvMode({
                 .slice(0, 3)
                 .map(
                   (c) =>
-                    `${c.classId} (${c.periodLabel}) → ${c.isSubstitute ? c.effectiveTeacherName : 'OPEN'}`
+                    `${c.classId} (${c.periodLabel}) → ${c.isSubstitute ? getFirstName(c.effectiveTeacherName) : 'OPEN'}`
                 )
                 .join('  ·  ')
             : 'No classes scheduled today';
@@ -411,7 +472,7 @@ export function StationBoardTvMode({
           id: `abs-${abs.key}`,
           tone: 'text-rose-400',
           label: 'ABSENT',
-          text: `${abs.name}  ·  ${coveredText}`,
+          text: `${getFirstName(abs.name)}  ·  ${coveredText}`,
         });
       });
     } else {
@@ -429,7 +490,7 @@ export function StationBoardTvMode({
         tone: 'text-cyan-300',
         label: 'FREE NOW',
         text: freeTeacherEntries
-          .map((e) => `${e.teacher.name} (${e.allottedSummary})`)
+          .map((e) => `${getFirstName(e.teacher.name)} (${e.allottedSummary})`)
           .join('  ·  '),
       });
     }
@@ -708,7 +769,7 @@ export function StationBoardTvMode({
           {/* LEFT: TEACHING NOW (Teacher Name FIRST · 4 per batch) */}
           <section
             className={`relative ${
-              showFreeStrip ? 'xl:col-span-7' : ''
+              showFreeStrip ? 'xl:col-span-6' : ''
             } bg-[#081020]/85 backdrop-blur-md border border-cyan-400/25 rounded-xl overflow-hidden flex flex-col shadow-[0_12px_40px_rgba(0,0,0,0.45)]`}
           >
             <CornerReticles colorClass="border-cyan-400/75" />
@@ -772,7 +833,7 @@ export function StationBoardTvMode({
             {/* Column Headers */}
             <div className="grid grid-cols-12 bg-[#060E1D]/90 border-b border-slate-800/90 px-4 py-2 font-mono text-[11px] sm:text-xs font-black uppercase tracking-[0.14em] text-cyan-300/90">
               <div className="col-span-5">Teacher Name</div>
-              <div className="col-span-3">Class & Room</div>
+              <div className="col-span-3">Class</div>
               <div className="col-span-2">Subject</div>
               <div className="col-span-2 text-right">Status</div>
             </div>
@@ -861,36 +922,32 @@ export function StationBoardTvMode({
                                       : 'text-white'
                                 }`}
                               >
-                                {slot.effectiveTeacherName}
+                                {isOpen ? slot.effectiveTeacherName : getFirstName(slot.effectiveTeacherName)}
                               </div>
                               {isSub && (
                                 <div className="text-[11px] sm:text-sm font-mono font-bold text-rose-300 truncate">
-                                  FOR {slot.originalTeacherName}
+                                  FOR {getFirstName(slot.originalTeacherName)}
                                 </div>
                               )}
                               {isOpen && (
                                 <div className="text-[11px] sm:text-sm font-mono font-bold text-rose-400 truncate">
-                                  {slot.originalTeacherName} ABSENT
+                                  {getFirstName(slot.originalTeacherName)} ABSENT
                                 </div>
                               )}
                             </div>
                           </div>
 
-                          {/* 2. CLASS & ROOM */}
-                          <div className="col-span-3 min-w-0 leading-tight">
-                            <div className="font-mono text-base sm:text-xl lg:text-2xl font-black text-amber-200 truncate">
+                          {/* 2. CLASS ONLY */}
+                          <div className="col-span-3 min-w-0">
+                            <div className="font-mono text-base sm:text-xl lg:text-[26px] font-black text-amber-200 truncate leading-tight">
                               {slot.classId}
-                            </div>
-                            <div className="flex items-center gap-1 font-mono text-[11px] sm:text-sm font-bold text-slate-300 truncate">
-                              <MapPin className="w-3.5 h-3.5 text-cyan-400/70 shrink-0 hidden sm:block" />
-                              {slot.room || 'Room'}
                             </div>
                           </div>
 
-                          {/* 3. SUBJECT */}
+                          {/* 3. SUBJECT SHORT FORM */}
                           <div className="col-span-2 min-w-0">
-                            <div className="text-sm sm:text-base lg:text-xl font-extrabold text-sky-300 truncate">
-                              {slot.subject}
+                            <div className="font-mono text-sm sm:text-lg lg:text-2xl font-black text-sky-300 tracking-wide truncate">
+                              {getShortSubject(slot.subject)}
                             </div>
                           </div>
 
@@ -926,7 +983,7 @@ export function StationBoardTvMode({
 
           {/* RIGHT: FREE TEACHERS & ALLOTTED CLASS */}
           {showFreeStrip && (
-            <section className="relative xl:col-span-5 bg-[#07131E]/85 backdrop-blur-md border border-emerald-400/25 rounded-xl overflow-hidden flex flex-col shadow-[0_12px_40px_rgba(0,0,0,0.45)]">
+            <section className="relative xl:col-span-6 bg-[#07131E]/85 backdrop-blur-md border border-emerald-400/25 rounded-xl overflow-hidden flex flex-col shadow-[0_12px_40px_rgba(0,0,0,0.45)]">
               <CornerReticles colorClass="border-emerald-400/75" />
               <div className="h-[1px] w-full bg-gradient-to-r from-transparent via-emerald-400/70 to-transparent" />
 
@@ -983,10 +1040,12 @@ export function StationBoardTvMode({
                 </div>
               )}
 
-              {/* Column Headers */}
-              <div className="grid grid-cols-12 bg-[#06141C]/90 border-b border-slate-800/90 px-4 py-2 font-mono text-[11px] sm:text-xs font-black uppercase tracking-[0.14em] text-emerald-300/90">
-                <div className="col-span-6">Free Teacher</div>
-                <div className="col-span-6 text-right">Allotted / Next Class</div>
+              {/* Column Headers — Separate Subject & Standby / Proxy headers */}
+              <div className="grid grid-cols-12 bg-[#06141C]/90 border-b border-slate-800/90 px-4 py-2 font-mono text-[11px] sm:text-xs font-black uppercase tracking-[0.12em] text-emerald-300/90">
+                <div className="col-span-4">Free Teacher</div>
+                <div className="col-span-3">Allotted</div>
+                <div className="col-span-2">Subject</div>
+                <div className="col-span-3 text-right">Standby / Proxy</div>
               </div>
 
               {/* 4 Giant Animated Free Teacher Rows */}
@@ -1005,61 +1064,94 @@ export function StationBoardTvMode({
                         ALL FACULTY BUSY NOW
                       </div>
                     ) : (
-                      visibleFreeRows.map((entry, idx) => (
-                        <motion.div
-                          key={entry.teacher.id}
-                          initial={
-                            shouldReduceMotion ? { opacity: 1 } : { opacity: 0, rotateX: -24 }
-                          }
-                          animate={{ opacity: 1, rotateX: 0 }}
-                          transition={{
-                            duration: 0.32,
-                            delay: shouldReduceMotion ? 0 : idx * 0.06,
-                            ease: 'easeOut',
-                          }}
-                          style={{ transformPerspective: 760 }}
-                          className={`relative grid grid-cols-12 items-center px-4 py-4 sm:py-5 gap-2 ${
-                            idx % 2 === 0 ? 'bg-transparent' : 'bg-emerald-400/[0.025]'
-                          }`}
-                        >
-                          <span className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.7)]" />
+                      visibleFreeRows.map((entry, idx) => {
+                        const isProxy = !!entry.nextSlot?.isSubstitute || entry.hasProxyDuty;
+                        const railClass = isProxy
+                          ? 'bg-amber-400 shadow-[0_0_10px_rgba(251,191,36,0.85)]'
+                          : 'bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.7)]';
+                        const rowBg = isProxy
+                          ? 'bg-amber-500/[0.05]'
+                          : idx % 2 === 0
+                            ? 'bg-transparent'
+                            : 'bg-emerald-400/[0.025]';
 
-                          {/* Free Teacher Name First */}
-                          <div className="col-span-6 flex items-center gap-2.5 min-w-0 pl-1">
-                            <div className="hidden sm:block shrink-0 rounded-lg p-[2px] ring-2 ring-emerald-400/50">
-                              <TeacherAvatar
-                                name={entry.teacher.name}
-                                avatar={entry.teacher.avatar}
-                                size="md"
-                                toneOverride="bg-gradient-to-br from-emerald-500 to-teal-600 text-white"
-                              />
-                            </div>
-                            <div className="min-w-0 leading-tight">
-                              <div className="text-base sm:text-xl lg:text-2xl font-black text-emerald-200 truncate">
-                                {entry.teacher.name}
-                              </div>
-                              <div className="text-[11px] sm:text-xs font-mono font-bold text-slate-300 truncate">
-                                {entry.teacher.subject}
-                                {entry.allottedCount > 0 ? ` · ${entry.allottedCount}p today` : ''}
-                              </div>
-                            </div>
-                          </div>
+                        return (
+                          <motion.div
+                            key={entry.teacher.id}
+                            initial={
+                              shouldReduceMotion ? { opacity: 1 } : { opacity: 0, rotateX: -24 }
+                            }
+                            animate={{ opacity: 1, rotateX: 0 }}
+                            transition={{
+                              duration: 0.32,
+                              delay: shouldReduceMotion ? 0 : idx * 0.06,
+                              ease: 'easeOut',
+                            }}
+                            style={{ transformPerspective: 760 }}
+                            className={`relative grid grid-cols-12 items-center px-4 py-4 sm:py-5 gap-2 ${rowBg}`}
+                          >
+                            <span className={`absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full ${railClass}`} />
 
-                          {/* Allotted / Next Class */}
-                          <div className="col-span-6 text-right leading-tight min-w-0">
-                            <div className="font-mono text-sm sm:text-lg lg:text-xl font-black text-white truncate">
-                              {entry.nextSlot
-                                ? `${entry.nextSlot.classId} · ${entry.nextSlot.periodLabel}`
-                                : 'STANDBY'}
+                            {/* 1. Free Teacher Name */}
+                            <div className="col-span-4 flex items-center gap-2.5 min-w-0 pl-1">
+                              <div
+                                className={`hidden sm:block shrink-0 rounded-lg p-[2px] ring-2 ${
+                                  isProxy ? 'ring-amber-400/70' : 'ring-emerald-400/50'
+                                }`}
+                              >
+                                <TeacherAvatar
+                                  name={entry.teacher.name}
+                                  avatar={entry.teacher.avatar}
+                                  size="md"
+                                  toneOverride={
+                                    isProxy
+                                      ? 'bg-amber-400 text-slate-950'
+                                      : 'bg-gradient-to-br from-emerald-500 to-teal-600 text-white'
+                                  }
+                                />
+                              </div>
+                              <div className="min-w-0">
+                                <div className="text-base sm:text-xl lg:text-[24px] font-black text-emerald-200 truncate leading-tight">
+                                  {getFirstName(entry.teacher.name)}
+                                </div>
+                              </div>
                             </div>
-                            <div className="font-mono text-[11px] sm:text-xs font-bold text-cyan-300 truncate">
-                              {entry.nextSlot
-                                ? `${entry.nextSlot.subject}${entry.nextSlot.isSubstitute ? ' (PROXY)' : ''}`
-                                : entry.allottedSummary}
+
+                            {/* 2. Allotted Class (Single Line) */}
+                            <div className="col-span-3 min-w-0">
+                              <div className="font-mono text-sm sm:text-lg lg:text-[22px] font-black text-amber-200 truncate leading-tight">
+                                {entry.nextSlot
+                                  ? `${entry.nextSlot.classId} (${entry.nextSlot.periodLabel})`
+                                  : '—'}
+                              </div>
                             </div>
-                          </div>
-                        </motion.div>
-                      ))
+
+                            {/* 3. Subject (Short Form) */}
+                            <div className="col-span-2 min-w-0">
+                              <div className="font-mono text-sm sm:text-lg lg:text-2xl font-black text-sky-300 tracking-wide truncate">
+                                {entry.nextSlot
+                                  ? getShortSubject(entry.nextSlot.subject)
+                                  : getShortSubject(entry.teacher.subject)}
+                              </div>
+                            </div>
+
+                            {/* 4. Standby / Proxy */}
+                            <div className="col-span-3 text-right font-mono text-xs sm:text-sm lg:text-lg font-black uppercase tracking-wider whitespace-nowrap">
+                              {isProxy ? (
+                                <span className="inline-flex items-center gap-1.5 text-amber-300 drop-shadow-[0_0_8px_rgba(251,191,36,0.5)]">
+                                  <ArrowRightLeft className="w-4 h-4 shrink-0" />
+                                  PROXY
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center gap-1.5 text-emerald-300 drop-shadow-[0_0_8px_rgba(52,211,153,0.45)]">
+                                  <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
+                                  STANDBY
+                                </span>
+                              )}
+                            </div>
+                          </motion.div>
+                        );
+                      })
                     )}
                   </motion.div>
                 </AnimatePresence>
@@ -1125,7 +1217,7 @@ export function StationBoardTvMode({
                             toneOverride="bg-rose-600 text-white"
                           />
                           <span className="text-base sm:text-xl font-black text-white">
-                            {currentAbsent.name}
+                            {getFirstName(currentAbsent.name)}
                           </span>
                         </div>
 
@@ -1143,7 +1235,7 @@ export function StationBoardTvMode({
                                     c.isSubstitute ? 'text-amber-300' : 'text-rose-400'
                                   }`}
                                 >
-                                  {c.isSubstitute ? c.effectiveTeacherName : 'OPEN'}
+                                  {c.isSubstitute ? getFirstName(c.effectiveTeacherName) : 'OPEN'}
                                 </span>
                               </span>
                             ))
