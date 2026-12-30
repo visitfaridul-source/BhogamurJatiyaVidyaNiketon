@@ -23,6 +23,8 @@ import {
   ShieldBan,
   Wand2,
   Megaphone,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import {
   useWebsite,
@@ -866,28 +868,58 @@ function SubstituteAndDisplayPanel({
               EN Male · AS Female
             </span>
           </div>
-          <label className="inline-flex items-center gap-2 text-xs font-bold cursor-pointer select-none">
-            <span>{config.principalAnnouncementEnabled ? 'Enabled' : 'Disabled'}</span>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={config.principalAnnouncementEnabled}
-              onClick={() =>
-                updateConfig({
-                  principalAnnouncementEnabled: !config.principalAnnouncementEnabled,
-                })
-              }
-              className={`relative w-9 h-5 rounded-full transition-colors cursor-pointer ${
-                config.principalAnnouncementEnabled ? 'bg-emerald-400' : 'bg-white/30'
-              }`}
-            >
-              <span
-                className={`block w-3.5 h-3.5 rounded-full bg-white shadow transition-transform mt-[3px] ${
-                  config.principalAnnouncementEnabled ? 'translate-x-[19px]' : 'translate-x-[3px]'
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Explicit Auto Sound / Pause Sound Admin Setting Button */}
+            <div className="inline-flex items-center rounded-lg bg-slate-950/25 p-0.5 border border-white/20">
+              <button
+                type="button"
+                onClick={() => updateConfig({ principalAnnouncementAutoSound: true })}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-extrabold transition cursor-pointer ${
+                  config.principalAnnouncementAutoSound
+                    ? 'bg-emerald-400 text-slate-950 shadow-sm'
+                    : 'text-white/80 hover:text-white'
                 }`}
-              />
-            </button>
-          </label>
+              >
+                <Volume2 className="w-3.5 h-3.5" />
+                <span>Auto Sound</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => updateConfig({ principalAnnouncementAutoSound: false })}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-extrabold transition cursor-pointer ${
+                  !config.principalAnnouncementAutoSound
+                    ? 'bg-amber-400 text-slate-950 shadow-sm'
+                    : 'text-white/80 hover:text-white'
+                }`}
+              >
+                <VolumeX className="w-3.5 h-3.5" />
+                <span>Pause Sound</span>
+              </button>
+            </div>
+
+            <label className="inline-flex items-center gap-2 text-xs font-bold cursor-pointer select-none pl-1">
+              <span>{config.principalAnnouncementEnabled ? 'Enabled' : 'Disabled'}</span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={config.principalAnnouncementEnabled}
+                onClick={() =>
+                  updateConfig({
+                    principalAnnouncementEnabled: !config.principalAnnouncementEnabled,
+                  })
+                }
+                className={`relative w-9 h-5 rounded-full transition-colors cursor-pointer ${
+                  config.principalAnnouncementEnabled ? 'bg-emerald-400' : 'bg-white/30'
+                }`}
+              >
+                <span
+                  className={`block w-3.5 h-3.5 rounded-full bg-white shadow transition-transform mt-[3px] ${
+                    config.principalAnnouncementEnabled ? 'translate-x-[19px]' : 'translate-x-[3px]'
+                  }`}
+                />
+              </button>
+            </label>
+          </div>
         </div>
 
         <div className="p-3.5 space-y-3">

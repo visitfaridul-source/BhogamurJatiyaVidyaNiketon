@@ -30,6 +30,7 @@ import {
   TeacherAvatar,
 } from '@/components/timetable/LiveScheduleWidgets';
 import { StationBoardTvMode } from '@/components/timetable/StationBoardTvMode';
+import { unlockTvAudio } from '@/lib/tvAudioEngine';
 
 export default function TimetablePage() {
   const navigate = useNavigate();
@@ -166,6 +167,7 @@ export default function TimetablePage() {
     if (isTvMode) {
       setSearchParams({});
     } else {
+      unlockTvAudio().catch(() => {});
       setSearchParams({ tv: '1' });
     }
   };
@@ -191,6 +193,7 @@ export default function TimetablePage() {
         showAbsentSlider={subConfig.showAbsentTeacherSlider}
         showFreeStrip={subConfig.showFreeTeachersStrip}
         principalAnnouncementEnabled={subConfig.principalAnnouncementEnabled}
+        principalAnnouncementAutoSound={subConfig.principalAnnouncementAutoSound}
         principalAnnouncementTitle={subConfig.principalAnnouncementTitle}
         principalAnnouncements={subConfig.principalAnnouncements}
         principalAnnouncementIntervalSec={subConfig.principalAnnouncementIntervalSec}

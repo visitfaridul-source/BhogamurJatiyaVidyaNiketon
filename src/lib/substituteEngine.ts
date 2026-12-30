@@ -126,6 +126,10 @@ export function getEffectiveSubstituteConfig(
       typeof cfg?.principalAnnouncementEnabled === 'boolean'
         ? cfg.principalAnnouncementEnabled
         : DEFAULT_SUBSTITUTE_DISPLAY_CONFIG.principalAnnouncementEnabled,
+    principalAnnouncementAutoSound:
+      typeof cfg?.principalAnnouncementAutoSound === 'boolean'
+        ? cfg.principalAnnouncementAutoSound
+        : DEFAULT_SUBSTITUTE_DISPLAY_CONFIG.principalAnnouncementAutoSound,
     principalAnnouncementTitle:
       typeof cfg?.principalAnnouncementTitle === 'string' && cfg.principalAnnouncementTitle.trim()
         ? cfg.principalAnnouncementTitle

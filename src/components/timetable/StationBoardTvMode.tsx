@@ -27,6 +27,15 @@ import {
   type ResolvedTeacherInfo,
 } from '@/lib/substituteEngine';
 import { TeacherAvatar } from '@/components/timetable/LiveScheduleWidgets';
+import {
+  isAssameseScript,
+  isAudioUnlocked,
+  playCachedTts,
+  playTvChime,
+  prefetchAnnouncementTts,
+  stopTvAudio,
+  unlockTvAudio,
+} from '@/lib/tvAudioEngine';
 
 const TEACHING_ROWS_PER_PAGE = 8;
 const FREE_ROWS_PER_PAGE = 8;
@@ -134,43 +143,6 @@ function getShortSubject(subject?: string): string {
   return raw.slice(0, 4).toUpperCase();
 }
 
-function playStationChime() {
-  try {
-    const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
-    if (!AudioCtx) return;
-    const ctx = new AudioCtx();
-    const now = ctx.currentTime;
-
-    const playTone = (freq: number, start: number, dur: number) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq, start);
-      gain.setValueAtTime(0.001, start);
-      gain.gain.exponentialRampToValueAtTime(0.14, start + 0.04);
-      gain.gain.exponentialRampToValueAtTime(0.001, start + dur);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(start);
-      osc.stop(start + dur + 0.02);
-    };
-
-    playTone(659.25, now, 0.45);
-    playTone(523.25, now + 0.35, 0.65);
-
-    window.setTimeout(() => {
-      ctx.close().catch(() => {});
-    }, 1400);
-  } catch {
-    // Ignore autoplay restriction
-  }
-}
-
-const ASSAMESE_SCRIPT_RE = /[\u0980-\u09FF]/;
-
-function isAssameseText(text?: string): boolean {
-  return !!text && ASSAMESE_SCRIPT_RE.test(text);
-}
 
 function formatAnnouncementLabel(title?: string): string {
   const cleaned = (title || '')
@@ -178,44 +150,6 @@ function formatAnnouncementLabel(title?: string): string {
     .replace(/^principal['’]?s?\s+/i, '')
     .trim();
   return cleaned || 'Announcement';
-}
-
-function playAnnouncementChime(): Promise<void> {
-  return new Promise((resolve) => {
-    try {
-      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
-      if (!AudioCtx) {
-        resolve();
-        return;
-      }
-      const ctx = new AudioCtx();
-      const now = ctx.currentTime;
-
-      const playTone = (freq: number, start: number, dur: number, vol: number) => {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(freq, start);
-        gain.setValueAtTime(0.001, start);
-        gain.gain.exponentialRampToValueAtTime(vol, start + 0.025);
-        gain.gain.exponentialRampToValueAtTime(0.001, start + dur);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(start);
-        osc.stop(start + dur + 0.02);
-      };
-
-      playTone(880, now, 0.24, 0.09);
-      playTone(1174.66, now + 0.14, 0.34, 0.08);
-
-      window.setTimeout(() => {
-        ctx.close().catch(() => {});
-        resolve();
-      }, 460);
-    } catch {
-      resolve();
-    }
-  });
 }
 
 function CornerReticles({ colorClass = 'border-cyan-400/70' }: { colorClass?: string }) {
@@ -329,6 +263,7 @@ export function StationBoardTvMode({
   showAbsentSlider = true,
   showFreeStrip = true,
   principalAnnouncementEnabled = true,
+  principalAnnouncementAutoSound = true,
   principalAnnouncementTitle = 'Announcement',
   principalAnnouncements = [],
   principalAnnouncementIntervalSec = 10,
@@ -345,6 +280,7 @@ export function StationBoardTvMode({
   showAbsentSlider?: boolean;
   showFreeStrip?: boolean;
   principalAnnouncementEnabled?: boolean;
+  principalAnnouncementAutoSound?: boolean;
   principalAnnouncementTitle?: string;
   principalAnnouncements?: string[];
   principalAnnouncementIntervalSec?: number;
@@ -359,16 +295,24 @@ export function StationBoardTvMode({
   const [absentDirection, setAbsentDirection] = useState(1);
   const [announcementIndex, setAnnouncementIndex] = useState(0);
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const [chimeEnabled, setChimeEnabled] = useState(true);
+  const [chimeEnabled, setChimeEnabled] = useState(principalAnnouncementAutoSound);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [audioBlocked, setAudioBlocked] = useState(false);
   const [ttsError, setTtsError] = useState<string | null>(null);
   const [speechTrigger, setSpeechTrigger] = useState(0);
   const lastPeriodKeyRef = useRef<string>('');
-  const ttsCacheRef = useRef<Map<string, string>>(new Map());
-  const inFlightTtsRef = useRef<Map<string, Promise<string | null>>>(new Map());
-  const activeAudioRef = useRef<HTMLAudioElement | null>(null);
   const speechTokenRef = useRef(0);
+
+  // Sync live whenever admin toggles Auto Sound / Pause Sound in Custom Pages
+  useEffect(() => {
+    setChimeEnabled(principalAnnouncementAutoSound);
+    if (!principalAnnouncementAutoSound) {
+      speechTokenRef.current += 1;
+      stopTvAudio();
+      setIsSpeaking(false);
+      setAudioBlocked(false);
+    }
+  }, [principalAnnouncementAutoSound]);
 
   const teachingSlots = analysis.activePeriodSlots;
   const teachingTotalPages = Math.max(1, Math.ceil(teachingSlots.length / TEACHING_ROWS_PER_PAGE));
@@ -419,6 +363,8 @@ export function StationBoardTvMode({
     [principalAnnouncementTitle]
   );
 
+  const dateDisplayStr = format(now, 'dd MMM yyyy').toUpperCase();
+
   const announcementSlides = useMemo(() => {
     const slides: {
       id: string;
@@ -434,7 +380,7 @@ export function StationBoardTvMode({
         kind: 'announcement',
         label: cleanAnnouncementLabel,
         text: msg,
-        isAssamese: isAssameseText(msg),
+        isAssamese: isAssameseScript(msg),
       });
     });
 
@@ -447,7 +393,7 @@ export function StationBoardTvMode({
       });
     }
 
-    const dateLine = `${analysis.dayName.toUpperCase()} · ${format(now, 'dd MMM yyyy').toUpperCase()}${
+    const dateLine = `${analysis.dayName.toUpperCase()} · ${dateDisplayStr}${
       analysis.activePeriodLabel
         ? ` · ${analysis.activePeriodLabel.toUpperCase()} PERIOD (${analysis.activePeriodTime})`
         : ''
@@ -487,7 +433,7 @@ export function StationBoardTvMode({
     analysis.activePeriodLabel,
     analysis.activePeriodTime,
     analysis.liveMode,
-    now,
+    dateDisplayStr,
   ]);
 
   const announcementCount = announcementSlides.length;
@@ -523,7 +469,7 @@ export function StationBoardTvMode({
       chimeEnabled &&
       analysis.liveMode === 'live'
     ) {
-      playStationChime();
+      playTvChime('bell').catch(() => {});
     }
     lastPeriodKeyRef.current = key;
   }, [analysis.liveMode, analysis.activePeriodLabel, analysis.activePeriodTime, chimeEnabled]);
@@ -556,65 +502,26 @@ export function StationBoardTvMode({
 
   const stopCurrentAudio = useCallback(() => {
     speechTokenRef.current += 1;
-    if (activeAudioRef.current) {
-      try {
-        activeAudioRef.current.pause();
-        activeAudioRef.current.src = '';
-      } catch {
-        // Ignore cleanup errors
-      }
-      activeAudioRef.current = null;
-    }
+    stopTvAudio();
     setIsSpeaking(false);
   }, []);
 
-  const fetchTtsDataUrl = useCallback(async (text: string, isAssamese: boolean): Promise<string | null> => {
-    const lang = isAssamese ? 'as' : 'en';
-    const key = `${lang}:${text}`;
-    const cached = ttsCacheRef.current.get(key);
-    if (cached) return cached;
-
-    const existingPromise = inFlightTtsRef.current.get(key);
-    if (existingPromise) return existingPromise;
-
-    const reqPromise = (async () => {
-      try {
-        const res = await fetch('/api/tts', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ text, lang }),
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok || !data?.audioBase64) {
-          setTtsError(typeof data?.error === 'string' ? data.error : 'Speech unavailable');
-          return null;
-        }
-        const mime = data.mimeType || 'audio/wav';
-        const dataUrl = `data:${mime};base64,${data.audioBase64}`;
-        ttsCacheRef.current.set(key, dataUrl);
-        setTtsError(null);
-        return dataUrl;
-      } catch {
-        setTtsError('Unable to reach speech service');
-        return null;
-      } finally {
-        inFlightTtsRef.current.delete(key);
-      }
-    })();
-
-    inFlightTtsRef.current.set(key, reqPromise);
-    return reqPromise;
-  }, []);
+  // Attempt unlocking AudioContext immediately on mount (works automatically on kiosk TVs & after button clicks)
+  useEffect(() => {
+    if (chimeEnabled) {
+      unlockTvAudio().catch(() => {});
+    }
+  }, [chimeEnabled]);
 
   // Pre-fetch Gemini TTS WAV audio for all announcement messages so playback starts immediately
   useEffect(() => {
     if (!principalAnnouncementEnabled || !chimeEnabled || cleanAnnouncements.length === 0) return;
     cleanAnnouncements.forEach((msg) => {
-      fetchTtsDataUrl(msg, isAssameseText(msg)).catch(() => {});
+      prefetchAnnouncementTts(msg, isAssameseScript(msg) ? 'as' : 'en').catch(() => {});
     });
-  }, [principalAnnouncementEnabled, chimeEnabled, cleanAnnouncements, fetchTtsDataUrl]);
+  }, [principalAnnouncementEnabled, chimeEnabled, cleanAnnouncements]);
 
-  // Play chime sound + auto Gemini speech whenever an announcement slide appears
+  // Play chime sound + auto Gemini speech through persistent AudioContext whenever announcement slide appears
   useEffect(() => {
     stopCurrentAudio();
     if (!showAnnouncementPanel || !currentSlide || !chimeEnabled) return;
@@ -622,40 +529,48 @@ export function StationBoardTvMode({
 
     const myToken = speechTokenRef.current;
     let cancelled = false;
+    const isCancelled = () => cancelled || speechTokenRef.current !== myToken;
 
     const run = async () => {
-      await playAnnouncementChime();
-      if (cancelled || speechTokenRef.current !== myToken) return;
+      // Kick off fetch immediately in parallel with the chime so speech starts right after the ding-dong!
+      const ttsPromise = prefetchAnnouncementTts(
+        currentSlide.text,
+        currentSlide.isAssamese ? 'as' : 'en'
+      );
 
-      const dataUrl = await fetchTtsDataUrl(currentSlide.text, !!currentSlide.isAssamese);
-      if (cancelled || speechTokenRef.current !== myToken || !dataUrl) return;
+      await playTvChime('announcement');
+      if (isCancelled()) return;
 
-      try {
-        const audio = new Audio(dataUrl);
-        activeAudioRef.current = audio;
-        audio.onplay = () => {
-          if (speechTokenRef.current === myToken) {
+      if (!isAudioUnlocked()) {
+        setAudioBlocked(true);
+      }
+
+      const { entry, error } = await ttsPromise;
+      if (isCancelled()) return;
+
+      if (!entry) {
+        setTtsError(error || 'Speech unavailable');
+        return;
+      }
+      setTtsError(null);
+
+      const status = await playCachedTts(entry, {
+        isCancelled,
+        onStart: () => {
+          if (!isCancelled()) {
             setIsSpeaking(true);
             setAudioBlocked(false);
           }
-        };
-        audio.onended = () => {
-          if (speechTokenRef.current === myToken) {
+        },
+        onEnd: () => {
+          if (!isCancelled()) {
             setIsSpeaking(false);
-            activeAudioRef.current = null;
           }
-        };
-        audio.onerror = () => {
-          if (speechTokenRef.current === myToken) {
-            setIsSpeaking(false);
-            activeAudioRef.current = null;
-          }
-        };
-        await audio.play();
-      } catch (err: any) {
-        if (err?.name === 'NotAllowedError') {
-          setAudioBlocked(true);
-        }
+        },
+      });
+
+      if (!isCancelled() && status === 'blocked') {
+        setAudioBlocked(true);
         setIsSpeaking(false);
       }
     };
@@ -674,14 +589,14 @@ export function StationBoardTvMode({
     currentSlide?.isAssamese,
     chimeEnabled,
     speechTrigger,
-    fetchTtsDataUrl,
     stopCurrentAudio,
   ]);
 
-  // Unlock browser autoplay automatically on first interaction if blocked
+  // Automatically unlock & play on the very first user gesture if browser autoplay was blocked
   useEffect(() => {
     if (!audioBlocked || !chimeEnabled) return;
-    const unlock = () => {
+    const unlock = async () => {
+      await unlockTvAudio();
       setAudioBlocked(false);
       setSpeechTrigger((n) => n + 1);
     };
@@ -697,10 +612,12 @@ export function StationBoardTvMode({
     return () => stopCurrentAudio();
   }, [stopCurrentAudio]);
 
+  // Keep slide on screen until timer finishes AND speech ends (never cut off mid-sentence)
   useEffect(() => {
     if (!isAutoPlay || !showAnnouncementPanel || announcementCount <= 1 || shouldReduceMotion) {
       return;
     }
+    if (isSpeaking) return;
     const id = window.setTimeout(() => {
       setAnnouncementIndex((prev) => (prev + 1) % announcementCount);
     }, currentSlideDurationSec * 1000);
@@ -711,6 +628,7 @@ export function StationBoardTvMode({
     announcementCount,
     announcementIndex,
     currentSlideDurationSec,
+    isSpeaking,
     shouldReduceMotion,
   ]);
 
@@ -922,16 +840,15 @@ export function StationBoardTvMode({
             <button
               type="button"
               onClick={() => {
-                setChimeEnabled((prev) => {
-                  const next = !prev;
-                  if (next) {
-                    setAudioBlocked(false);
-                    setSpeechTrigger((n) => n + 1);
-                  } else {
-                    stopCurrentAudio();
-                  }
-                  return next;
-                });
+                const next = !chimeEnabled;
+                setChimeEnabled(next);
+                if (next) {
+                  unlockTvAudio().catch(() => {});
+                  setAudioBlocked(false);
+                  setSpeechTrigger((n) => n + 1);
+                } else {
+                  stopCurrentAudio();
+                }
               }}
               title={
                 chimeEnabled
@@ -1605,6 +1522,7 @@ export function StationBoardTvMode({
               <button
                 type="button"
                 onClick={() => {
+                  unlockTvAudio().catch(() => {});
                   if (!chimeEnabled) setChimeEnabled(true);
                   setAudioBlocked(false);
                   if (currentSlide.kind === 'announcement') {

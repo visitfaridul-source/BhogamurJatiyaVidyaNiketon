@@ -69,6 +69,7 @@ export interface SubstituteDisplayConfig {
   upperBlockedClasses: string[];
   teacherExcludedClasses: Record<string, string[]>;
   principalAnnouncementEnabled: boolean;
+  principalAnnouncementAutoSound: boolean;
   principalAnnouncementTitle: string;
   principalAnnouncements: string[];
   principalAnnouncementIntervalSec: number;
@@ -99,6 +100,7 @@ export const DEFAULT_SUBSTITUTE_DISPLAY_CONFIG: SubstituteDisplayConfig = {
   upperBlockedClasses: DEFAULT_UPPER_BLOCKED_CLASSES,
   teacherExcludedClasses: {},
   principalAnnouncementEnabled: true,
+  principalAnnouncementAutoSound: true,
   principalAnnouncementTitle: 'Announcement',
   principalAnnouncements: [
     'Welcome — Wishing all students and teachers a disciplined and productive day.',
