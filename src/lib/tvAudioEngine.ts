@@ -246,7 +246,7 @@ function estimateAudioDurationMs(bytes: ArrayBuffer, contentType: string): numbe
 }
 
 export function buildTtsStreamUrl(text: string, lang: 'en' | 'as'): string {
-  const params = new URLSearchParams({ text: text.trim(), lang });
+  const params = new URLSearchParams({ text: text.trim(), lang, v: '3' });
   return `/api/tts/audio?${params.toString()}`;
 }
 
