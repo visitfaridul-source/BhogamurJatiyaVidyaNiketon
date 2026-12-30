@@ -28,8 +28,8 @@ import {
 } from '@/lib/substituteEngine';
 import { TeacherAvatar } from '@/components/timetable/LiveScheduleWidgets';
 
-const TEACHING_ROWS_PER_PAGE = 6;
-const FREE_ROWS_PER_PAGE = 6;
+const TEACHING_ROWS_PER_PAGE = 8;
+const FREE_ROWS_PER_PAGE = 8;
 const BOARD_CYCLE_SEC = 6;
 
 interface FreeTeacherBoardEntry {
@@ -960,20 +960,20 @@ export function StationBoardTvMode({
                           }
                           animate={{ opacity: 1, y: 0, rotateX: 0 }}
                           transition={{
-                            duration: 0.18,
-                            delay: shouldReduceMotion ? 0 : idx * 0.025,
+                            duration: 0.16,
+                            delay: shouldReduceMotion ? 0 : idx * 0.02,
                             ease: [0.2, 0.85, 0.25, 1],
                           }}
                           style={{ transformPerspective: 760, backfaceVisibility: 'hidden' }}
-                          className={`relative flex items-center justify-between gap-2 px-3.5 sm:px-4 py-2 sm:py-2.5 will-change-transform ${rowBg}`}
+                          className={`relative flex items-center justify-between gap-2 px-3 sm:px-3.5 py-1.5 will-change-transform ${rowBg}`}
                         >
                           {/* Slim luminous status rail */}
-                          <span className={`absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full ${edgeColor}`} />
+                          <span className={`absolute left-0 top-1 bottom-1 w-[3px] rounded-r-full ${edgeColor}`} />
 
                           {/* 1. TEACHER NAME (First + 2nd Name, max space) */}
                           <div className="flex-1 flex items-center gap-2 min-w-0 pl-1">
                             <div
-                              className={`hidden sm:block shrink-0 rounded-lg p-[1.5px] ${
+                              className={`hidden sm:block shrink-0 rounded-lg p-[1px] ${
                                 isSub
                                   ? 'ring-2 ring-amber-400/70'
                                   : isOpen
@@ -994,9 +994,9 @@ export function StationBoardTvMode({
                                 }
                               />
                             </div>
-                            <div className="min-w-0 leading-tight">
-                              <div
-                                className={`text-base sm:text-xl lg:text-[26px] font-black truncate ${
+                            <div className="min-w-0 flex items-baseline gap-2 leading-tight">
+                              <span
+                                className={`text-sm sm:text-lg lg:text-[21px] font-black truncate ${
                                   isSub
                                     ? 'text-amber-300'
                                     : isOpen
@@ -1005,27 +1005,27 @@ export function StationBoardTvMode({
                                 }`}
                               >
                                 {isOpen ? slot.effectiveTeacherName : getTwoWordName(slot.effectiveTeacherName)}
-                              </div>
+                              </span>
                               {isSub && (
-                                <div className="text-[11px] sm:text-sm font-mono font-bold text-rose-300 truncate">
+                                <span className="text-[10px] sm:text-xs font-mono font-bold text-rose-300 truncate shrink-0">
                                   FOR {getFirstName(slot.originalTeacherName)}
-                                </div>
+                                </span>
                               )}
                               {isOpen && (
-                                <div className="text-[11px] sm:text-sm font-mono font-bold text-rose-400 truncate">
-                                  {getFirstName(slot.originalTeacherName)} ABSENT
-                                </div>
+                                <span className="text-[10px] sm:text-xs font-mono font-bold text-rose-400 truncate shrink-0">
+                                  {getFirstName(slot.originalTeacherName)} ABS
+                                </span>
                               )}
                             </div>
                           </div>
 
                           {/* Tight right-side cluster: Class (digits) · Subject · Status */}
                           <div className="shrink-0 flex items-center gap-1.5 sm:gap-2.5">
-                            <div className="w-10 sm:w-12 lg:w-14 text-center font-mono text-base sm:text-xl lg:text-[26px] font-black text-amber-200 leading-tight tabular-nums whitespace-nowrap">
+                            <div className="w-10 sm:w-12 lg:w-14 text-center font-mono text-sm sm:text-lg lg:text-[21px] font-black text-amber-200 leading-tight tabular-nums whitespace-nowrap">
                               {getClassShort(slot.classId)}
                             </div>
 
-                            <div className="w-14 sm:w-[72px] lg:w-[86px] text-center font-mono text-sm sm:text-lg lg:text-[22px] font-black text-sky-300 tracking-tight whitespace-nowrap truncate">
+                            <div className="w-14 sm:w-[72px] lg:w-[86px] text-center font-mono text-sm sm:text-base lg:text-[19px] font-black text-sky-300 tracking-tight whitespace-nowrap truncate">
                               {getShortSubject(slot.subject)}
                             </div>
 
@@ -1165,19 +1165,19 @@ export function StationBoardTvMode({
                             }
                             animate={{ opacity: 1, y: 0, rotateX: 0 }}
                             transition={{
-                              duration: 0.18,
-                              delay: shouldReduceMotion ? 0 : idx * 0.025,
+                              duration: 0.16,
+                              delay: shouldReduceMotion ? 0 : idx * 0.02,
                               ease: [0.2, 0.85, 0.25, 1],
                             }}
                             style={{ transformPerspective: 760, backfaceVisibility: 'hidden' }}
-                            className={`relative flex items-center justify-between gap-2 px-3.5 sm:px-4 py-2 sm:py-2.5 will-change-transform ${rowBg}`}
+                            className={`relative flex items-center justify-between gap-2 px-3 sm:px-3.5 py-1.5 will-change-transform ${rowBg}`}
                           >
-                            <span className={`absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full ${railClass}`} />
+                            <span className={`absolute left-0 top-1 bottom-1 w-[3px] rounded-r-full ${railClass}`} />
 
                             {/* 1. Free Teacher Name (First + 2nd Name, max space) */}
                             <div className="flex-1 flex items-center gap-2 min-w-0 pl-1">
                               <div
-                                className={`hidden sm:block shrink-0 rounded-lg p-[1.5px] ${
+                                className={`hidden sm:block shrink-0 rounded-lg p-[1px] ${
                                   isProxy ? 'ring-2 ring-amber-400/70' : 'ring-1 ring-emerald-400/50'
                                 }`}
                               >
@@ -1193,7 +1193,7 @@ export function StationBoardTvMode({
                                 />
                               </div>
                               <div className="min-w-0">
-                                <div className="text-base sm:text-xl lg:text-[24px] font-black text-emerald-200 truncate leading-tight">
+                                <div className="text-sm sm:text-lg lg:text-[20px] font-black text-emerald-200 truncate leading-tight">
                                   {getTwoWordName(entry.teacher.name)}
                                 </div>
                               </div>
@@ -1201,13 +1201,13 @@ export function StationBoardTvMode({
 
                             {/* Tight right-side cluster: Allotted (digits) · Subject · Standby/Proxy */}
                             <div className="shrink-0 flex items-center gap-1.5 sm:gap-2.5">
-                              <div className="w-[74px] sm:w-[92px] lg:w-[112px] text-center font-mono text-sm sm:text-lg lg:text-[21px] font-black text-amber-200 leading-tight tabular-nums whitespace-nowrap">
+                              <div className="w-[74px] sm:w-[92px] lg:w-[112px] text-center font-mono text-sm sm:text-base lg:text-[19px] font-black text-amber-200 leading-tight tabular-nums whitespace-nowrap">
                                 {entry.nextSlot
                                   ? `${getClassShort(entry.nextSlot.classId)} (${entry.nextSlot.periodLabel})`
                                   : '—'}
                               </div>
 
-                              <div className="w-14 sm:w-[70px] lg:w-[84px] text-center font-mono text-sm sm:text-lg lg:text-[21px] font-black text-sky-300 tracking-tight whitespace-nowrap truncate">
+                              <div className="w-14 sm:w-[70px] lg:w-[84px] text-center font-mono text-sm sm:text-base lg:text-[19px] font-black text-sky-300 tracking-tight whitespace-nowrap truncate">
                                 {entry.nextSlot
                                   ? getShortSubject(entry.nextSlot.subject)
                                   : getShortSubject(entry.teacher.subject)}
