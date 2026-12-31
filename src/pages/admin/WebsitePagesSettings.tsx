@@ -870,7 +870,7 @@ function SubstituteAndDisplayPanel({
               Announcement &amp; Auto Voice (TV Mode)
             </h3>
             <span className="hidden sm:inline-block text-[10px] font-bold bg-white/15 px-2 py-0.5 rounded">
-              EN Male · AS Female
+              Indian EN Male · Axomiya Female
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -1048,7 +1048,7 @@ function SubstituteAndDisplayPanel({
                           : 'bg-sky-50 text-sky-700 border border-sky-200'
                       }`}
                     >
-                      {isAssamese ? 'AS · Female' : 'EN · Male'}
+                      {isAssamese ? 'Axomiya · Female' : 'IN-EN · Male'}
                     </span>
                     <input
                       type="text"
@@ -1064,7 +1064,7 @@ function SubstituteAndDisplayPanel({
                     />
                     <button
                       type="button"
-                      title={isAssamese ? 'Test Assamese female voice' : 'Test English male voice'}
+                      title={isAssamese ? 'Test Axomiya female voice' : 'Test Indian English male voice'}
                       onClick={async () => {
                         if (testingVoiceIdx === idx) {
                           stopTvAudio();

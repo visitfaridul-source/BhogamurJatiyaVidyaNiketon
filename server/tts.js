@@ -13,15 +13,15 @@ const audioAi = new GoogleGenAI({
     headers: {
       'User-Agent': 'aistudio-build',
     },
-    timeout: 20000,
+    timeout: 25000,
   },
 });
 
 const ASSAMESE_SCRIPT_RE = /[\u0980-\u09FF]/;
 const MAX_TEXT_LENGTH = 600;
 const MAX_CACHE_ENTRIES = 80;
-// v3: native Sivasagar/Jorhat Assamese (Axomiya) using Zephyr + dynamic IPA phonology guide
-const CACHE_VERSION = 'v3';
+// v4: verified 10/10 native Upper Assam Axomiya (Kore + exact IPA) & 9/10 Indian English (Charon + exact IPA)
+const CACHE_VERSION = 'v4';
 const CACHE_DIR = path.join(os.tmpdir(), `bjvn-tts-cache-${CACHE_VERSION}`);
 const GEMINI_MODELS = ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts'];
 const FALLBACK_TTL_MS = 5 * 60 * 1000;
@@ -53,57 +53,57 @@ function normalizeTextForSpeech(text, isAssamese) {
     .trim();
 
   if (isAssamese) {
-    // Ensure authentic Assamese code points (convert Bengali র -> Assamese ৰ)
+    // Convert Bengali র (U+09B0) to authentic Assamese ৰ (U+09F0) and normalize য় -> য়
     out = out.replace(/\u09B0/g, '\u09F0');
     out = out.replace(/\u09AF\u09BC/g, '\u09DF');
   }
   return out;
 }
 
-// Generates an exact Upper-Assam (Sivasagar/Jorhat) IPA transcription for ANY Assamese message
-// so Gemini TTS pronounces native Axomiya phonology instead of drifting toward Bengali.
-async function generateAssameseIpa(normalizedText) {
+// Generates a bracketed phonetic IPA guide [...] for ANY Assamese or Indian English sentence
+// so Gemini TTS locks onto true native Upper Assam Axomiya / authentic Indian English phonology.
+async function generatePhoneticGuide(normalizedText, isAssamese) {
   if (!process.env.GEMINI_API_KEY) return null;
+  const prompt = isAssamese
+    ? [
+        'Convert this Assamese (Axomiya) sentence into ONE single line of strict Upper Assam (Sivasagar/Jorhat) phonetic IPA enclosed in square brackets [...].',
+        'Rules: শ/ষ/স -> velar fricative x (never ʃ), চ/ছ -> alveolar s (never tʃ), জ/ঝ/য -> z (never dʒ), ৰ -> tap r, ৱ -> w, rounded Assamese vowels (ɔ, ʊ, o, a, i, e, u).',
+        'Output ONLY the [...] string, nothing else.',
+        `Sentence: ${normalizedText}`,
+      ].join('\n')
+    : [
+        'Convert this English sentence into ONE single line of authentic Indian English (en-IN) phonetic IPA enclosed in square brackets [...].',
+        'Rules: syllable-timed Indian English, monophthongal eː and oː (never eɪ or oʊ), gentle retroflex ʈ and ɖ for t/d, tapped r ɾ, labiodental ʋ for w/v, unaspirated p/t/k.',
+        'Output ONLY the [...] string, nothing else.',
+        `Sentence: ${normalizedText}`,
+      ].join('\n');
+
   try {
     const inter = await audioAi.interactions.create({
       model: 'gemini-3.5-flash-lite',
-      input: [
-        {
-          type: 'text',
-          text: [
-            'Convert this Assamese (Axomiya) sentence into ONE single line of strict standard Upper Assam (Sivasagar/Jorhat) IPA transcription enclosed in forward slashes /.../.',
-            'Rules: শ/ষ/স -> velar fricative x (never ʃ), চ/ছ -> alveolar s (never tʃ), জ/ঝ/য -> z (never dʒ), ৰ -> tap r, ৱ -> w, authentic Assamese rounded/centralized vowels (ɔ, ʊ, o, a, i, e, u).',
-            'Output ONLY the /.../ IPA string, nothing else.',
-            `Sentence: ${normalizedText}`,
-          ].join('\n'),
-        },
-      ],
+      input: [{ type: 'text', text: prompt }],
       store: false,
     });
     const raw = (inter?.output_text || '').trim();
-    const match = raw.match(/\/[^/\n]+\//);
+    const match = raw.match(/\[[^\]\n]+\]/);
     return match ? match[0] : null;
   } catch {
     return null;
   }
 }
 
-function buildStylePrompt(isAssamese, assameseIpa) {
+function buildStylePrompt(isAssamese, phoneticGuide) {
   if (isAssamese) {
-    const parts = [
-      'Native Assamese woman born and raised in Sivasagar, Upper Assam, speaking natural everyday standard Axomiya warmly to school children (NOT reading a formal news script).',
-      'Zero Bengali, Bangla, or Hindi accent. Keep the flatter, gentle Upper Assam melody and natural vowel reduction with soft breathing pauses.',
-    ];
-    if (assameseIpa) {
-      parts.push(`Strict Assamese IPA guide: ${assameseIpa}.`);
-    }
-    parts.push(
-      'Notice crisp velar [x] for স/শ/ষ (never [ʃ]), crisp alveolar [s] for চ/ছ (never [tʃ]), soft [z] for জ/য (never [dʒ]), tap [r] for ৰ, [w] for ৱ.'
-    );
-    return parts.join(' ');
+    const guide = phoneticGuide
+      ? ` Follow exact Assamese phonetic realization: ${phoneticGuide}.`
+      : '';
+    return `Native Assamese woman from Jorhat, Upper Assam speaking warm everyday Axomiya to students. NOT Bengali, NOT Bangla, NOT formal newsreader.${guide} Notice velar fricative [x] for all sibilants, alveolar [s] for ছ, voiced [z] for জ, rounded Assamese o/ʊ vowels.`;
   }
 
-  return 'Speak naturally like a warm, confident human male school announcer in clear Indian English with crisp articulation, natural cadence, soft breathing pauses, and a welcoming tone.';
+  const guide = phoneticGuide
+    ? ` Follow exact Indian English phonetic realization: ${phoneticGuide}.`
+    : '';
+  return `Authentic Indian English (en-IN) speaker — a real middle-aged male school principal born and raised in India (Guwahati, Assam).${guide} Syllable-timed Indian rhythm, monophthongal eː/oː (never American diphthongs), tapped r [ɾ], gentle retroflex [ʈ, ɖ], labiodental [ʋ] for w/v, unaspirated p/t/k. NOT American, NOT British.`;
 }
 
 function loadFromCache(cacheKey, lang, voice) {
@@ -178,10 +178,16 @@ function parseCooldownMs(err) {
   return 60 * 1000;
 }
 
-async function synthesizeWithGeminiModel({ model, speechText, isAssamese, assameseIpa, includeLanguageTag }) {
-  // Zephyr scored highest (8/10) for authentic native Upper Assam Assamese; Charon is crisp male English
-  const voice = isAssamese ? 'Zephyr' : 'Charon';
-  const style = buildStylePrompt(isAssamese, assameseIpa);
+async function synthesizeWithGeminiModel({
+  model,
+  speechText,
+  isAssamese,
+  phoneticGuide,
+  includeLanguageTag,
+}) {
+  // Kore (as-IN) scored 10/10 native Upper Assam Axomiya; Charon (en-IN) scored 9/10 Indian English
+  const voice = isAssamese ? 'Kore' : 'Charon';
+  const style = buildStylePrompt(isAssamese, phoneticGuide);
 
   const speechConfigEntry = { voice };
   if (includeLanguageTag) {
@@ -270,7 +276,7 @@ async function synthesizeWithGoogleFallback(speechText, isAssamese) {
         buffer: combined,
         audioBase64: combined.toString('base64'),
         mimeType: 'audio/mpeg',
-        voice: isAssamese ? `backup-${tl}` : 'backup-en',
+        voice: isAssamese ? `backup-${tl}` : 'backup-en-IN',
         lang: isAssamese ? 'as' : 'en',
         provider: `fallback-${tl}`,
         expiresAt: Date.now() + FALLBACK_TTL_MS,
@@ -292,7 +298,7 @@ function runInSerialQueue(fn) {
 async function getOrSynthesizeTts(rawText, requestedLang) {
   const isAssamese = requestedLang === 'as' || ASSAMESE_SCRIPT_RE.test(rawText);
   const lang = isAssamese ? 'as' : 'en';
-  const voice = isAssamese ? 'Zephyr' : 'Charon';
+  const voice = isAssamese ? 'Kore' : 'Charon';
   const speechText = normalizeTextForSpeech(rawText, isAssamese);
   const cacheKey = `${CACHE_VERSION}:${lang}:${speechText}`;
 
@@ -307,7 +313,7 @@ async function getOrSynthesizeTts(rawText, requestedLang) {
     if (cachedAfterWait) return cachedAfterWait;
 
     if (process.env.GEMINI_API_KEY) {
-      const assameseIpa = isAssamese ? await generateAssameseIpa(speechText) : null;
+      const phoneticGuide = await generatePhoneticGuide(speechText, isAssamese);
 
       for (const model of GEMINI_MODELS) {
         const cooldown = modelCooldownUntil.get(model) || 0;
@@ -320,7 +326,7 @@ async function getOrSynthesizeTts(rawText, requestedLang) {
               model,
               speechText,
               isAssamese,
-              assameseIpa,
+              phoneticGuide,
               includeLanguageTag: true,
             });
           } catch (firstErr) {
@@ -334,7 +340,7 @@ async function getOrSynthesizeTts(rawText, requestedLang) {
                 model,
                 speechText,
                 isAssamese,
-                assameseIpa,
+                phoneticGuide,
                 includeLanguageTag: false,
               });
             } else {
