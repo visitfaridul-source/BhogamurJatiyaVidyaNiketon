@@ -3,7 +3,12 @@ import fs from 'fs';
 import path from 'path';
 import os from 'os';
 import crypto from 'crypto';
+import { fileURLToPath } from 'url';
 import { GoogleGenAI } from '@google/genai';
+
+const __ttsFilename = fileURLToPath(import.meta.url);
+const __ttsDirname = path.dirname(__ttsFilename);
+const BUNDLED_AUDIO_DIR = path.join(__ttsDirname, '..', 'public', 'audio');
 
 // Audio transcription and TTS require v1beta (SDK 3.0+ defaults to v1).
 const audioAi = new GoogleGenAI({
@@ -113,6 +118,52 @@ function buildStylePrompt(isAssamese, phoneticGuide) {
     ? ` Follow exact Indian English phonetic realization: ${phoneticGuide}.`
     : '';
   return `Authentic Indian English (en-IN) speaker — a real middle-aged male school principal born and raised in India (Guwahati, Assam).${guide} Syllable-timed Indian rhythm, monophthongal eː/oː (never American diphthongs), tapped r [ɾ], gentle retroflex [ʈ, ɖ], labiodental [ʋ] for w/v, unaspirated p/t/k. NOT American, NOT British.`;
+}
+
+function normalizeMatchKey(text, lang) {
+  const out = String(text || '')
+    .replace(/[\u200B-\u200D\uFEFF]/g, '')
+    .replace(/\u09B0/g, '\u09F0')
+    .replace(/\u09AF\u09BC/g, '\u09DF')
+    .replace(/[\s—–,.;:!?।-]+/g, ' ')
+    .trim()
+    .toLowerCase();
+  return `${lang}:${out}`;
+}
+
+const BUNDLED_GREETING_FILES = new Map([
+  [
+    normalizeMatchKey('Welcome — Wishing all students and teachers a disciplined and productive day.', 'en'),
+    { file: 'welcome-en.wav', voice: 'Charon', lang: 'en' },
+  ],
+  [
+    normalizeMatchKey('স্বাগতম — সকলো ছাত্ৰ-ছাত্ৰী আৰু শিক্ষক-শিক্ষয়িত্ৰীলৈ এটি শৃংখলাবদ্ধ আৰু ফলপ্ৰসূ দিনৰ শুভেচ্ছা জনালোঁ।', 'as'),
+    { file: 'welcome-as.wav', voice: 'Kore', lang: 'as' },
+  ],
+]);
+
+function loadBundledAudio(rawText, lang) {
+  const match = BUNDLED_GREETING_FILES.get(normalizeMatchKey(rawText, lang));
+  if (!match) return null;
+  try {
+    const filePath = path.join(BUNDLED_AUDIO_DIR, match.file);
+    if (fs.existsSync(filePath)) {
+      const buffer = fs.readFileSync(filePath);
+      if (buffer && buffer.length > 100) {
+        return {
+          buffer,
+          audioBase64: buffer.toString('base64'),
+          mimeType: 'audio/wav',
+          voice: match.voice,
+          lang: match.lang,
+          provider: 'bundled-studio',
+        };
+      }
+    }
+  } catch {
+    // Fall through to cache / API
+  }
+  return null;
 }
 
 function loadFromCache(cacheKey, lang, voice) {
@@ -309,6 +360,9 @@ async function getOrSynthesizeTts(rawText, requestedLang) {
   const lang = isAssamese ? 'as' : 'en';
   const voice = isAssamese ? 'Kore' : 'Charon';
   const speechText = normalizeTextForSpeech(rawText, isAssamese);
+  const bundled = loadBundledAudio(rawText, lang);
+  if (bundled) return bundled;
+
   const cacheKey = `${getCacheVersion(lang)}:${lang}:${speechText}`;
 
   const cached = loadFromCache(cacheKey, lang, voice);

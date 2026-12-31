@@ -245,7 +245,44 @@ function estimateAudioDurationMs(bytes: ArrayBuffer, contentType: string): numbe
   return 6000;
 }
 
+function normalizeAnnouncementMatchKey(text: string, lang: 'en' | 'as'): string {
+  let out = text
+    .replace(/[\u200B-\u200D\uFEFF]/g, '')
+    .replace(/\u09B0/g, '\u09F0')
+    .replace(/\u09AF\u09BC/g, '\u09DF')
+    .replace(/[\s—–,.;:!?।-]+/g, ' ')
+    .trim()
+    .toLowerCase();
+  return `${lang}:${out}`;
+}
+
+const BUNDLED_GREETING_AUDIO = new Map<string, { url: string; voice: string }>([
+  [
+    normalizeAnnouncementMatchKey(
+      'Welcome — Wishing all students and teachers a disciplined and productive day.',
+      'en'
+    ),
+    { url: '/audio/welcome-en.wav', voice: 'Charon' },
+  ],
+  [
+    normalizeAnnouncementMatchKey(
+      'স্বাগতম — সকলো ছাত্ৰ-ছাত্ৰী আৰু শিক্ষক-শিক্ষয়িত্ৰীলৈ এটি শৃংখলাবদ্ধ আৰু ফলপ্ৰসূ দিনৰ শুভেচ্ছা জনালোঁ।',
+      'as'
+    ),
+    { url: '/audio/welcome-as.wav', voice: 'Kore' },
+  ],
+  [
+    normalizeAnnouncementMatchKey(
+      'স্বাগতম — সকলো ছাত্ৰ-ছাত্ৰী আৰু শিক্ষক-শিক্ষয়িত্ৰীলৈ শৃংখলাবদ্ধ আৰু ফলপ্ৰসূ দিনৰ শুভেচ্ছা।',
+      'as'
+    ),
+    { url: '/audio/welcome-as.wav', voice: 'Kore' },
+  ],
+]);
+
 export function buildTtsStreamUrl(text: string, lang: 'en' | 'as'): string {
+  const bundled = BUNDLED_GREETING_AUDIO.get(normalizeAnnouncementMatchKey(text, lang));
+  if (bundled) return bundled.url;
   const params = new URLSearchParams({ text: text.trim(), lang, v: lang === 'as' ? '5' : '4' });
   return `/api/tts/audio?${params.toString()}`;
 }
@@ -258,7 +295,8 @@ export async function prefetchAnnouncementTts(
   if (!clean) return { entry: null, error: null };
 
   const resolvedLang: 'en' | 'as' = lang || (isAssameseScript(clean) ? 'as' : 'en');
-  const cacheKey = `${resolvedLang}:${clean}`;
+  const bundled = BUNDLED_GREETING_AUDIO.get(normalizeAnnouncementMatchKey(clean, resolvedLang));
+  const cacheKey = bundled ? `bundled:${bundled.url}` : `${resolvedLang}:${clean}`;
 
   const existing = audioCache.get(cacheKey);
   if (existing) return { entry: existing, error: null };
@@ -266,39 +304,58 @@ export async function prefetchAnnouncementTts(
   const inflight = inFlightRequests.get(cacheKey);
   if (inflight) return inflight;
 
-  const streamUrl = buildTtsStreamUrl(clean, resolvedLang);
+  const streamUrl = bundled ? bundled.url : buildTtsStreamUrl(clean, resolvedLang);
 
   const promise = (async (): Promise<{ entry: CachedAudioEntry | null; error: string | null }> => {
     try {
-      const res = await fetch(streamUrl, { method: 'GET' });
-      if (!res.ok) {
-        const errJson = await res.json().catch(() => ({}));
+      const fetchAudioUrl = async (url: string) => {
+        const res = await fetch(url, { method: 'GET' });
+        if (!res.ok) return { ok: false as const, res };
+        const ct = res.headers.get('content-type') || '';
+        if (!ct.includes('audio') && !url.endsWith('.wav')) return { ok: false as const, res };
+        const bytes = await res.arrayBuffer();
+        if (!bytes || bytes.byteLength < 100) return { ok: false as const, res };
+        return {
+          ok: true as const,
+          bytes,
+          contentType: ct.includes('audio') ? ct : 'audio/wav',
+          voice: res.headers.get('x-tts-voice') || bundled?.voice || undefined,
+        };
+      };
+
+      // Try exact bundled studio WAV first (identical across AI Studio, Shared URL, and live hosting)
+      let result = await fetchAudioUrl(streamUrl);
+      let resolvedUrl = streamUrl;
+
+      // Only fall back to dynamic /api/tts/audio if the bundled file itself failed to load
+      if (!result.ok && bundled) {
+        const apiUrl = `/api/tts/audio?${new URLSearchParams({
+          text: clean,
+          lang: resolvedLang,
+          v: resolvedLang === 'as' ? '5' : '4',
+        }).toString()}`;
+        result = await fetchAudioUrl(apiUrl);
+        resolvedUrl = apiUrl;
+      }
+
+      if (!result.ok) {
+        const errJson = await result.res.json().catch(() => ({}));
         return {
           entry: null,
           error: typeof errJson?.error === 'string' ? errJson.error : 'Speech unavailable',
         };
       }
 
-      const contentType = res.headers.get('content-type') || 'audio/wav';
-      if (!contentType.includes('audio')) {
-        return { entry: null, error: 'Speech service returned unexpected format' };
-      }
-
-      const wavBytes = await res.arrayBuffer();
-      if (!wavBytes || wavBytes.byteLength < 100) {
-        return { entry: null, error: 'Empty audio returned' };
-      }
-
-      const blob = new Blob([wavBytes], { type: contentType });
+      const blob = new Blob([result.bytes], { type: result.contentType });
       const blobUrl = URL.createObjectURL(blob);
 
       const entry: CachedAudioEntry = {
-        wavBytes,
+        wavBytes: result.bytes,
         blobUrl,
-        streamUrl,
+        streamUrl: resolvedUrl,
         decoded: null,
-        estimatedDurationMs: estimateAudioDurationMs(wavBytes, contentType),
-        voice: res.headers.get('x-tts-voice') || undefined,
+        estimatedDurationMs: estimateAudioDurationMs(result.bytes, result.contentType),
+        voice: result.voice,
         lang: resolvedLang,
       };
       audioCache.set(cacheKey, entry);
