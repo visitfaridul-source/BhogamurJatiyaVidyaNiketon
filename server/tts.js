@@ -20,16 +20,20 @@ const audioAi = new GoogleGenAI({
 const ASSAMESE_SCRIPT_RE = /[\u0980-\u09FF]/;
 const MAX_TEXT_LENGTH = 600;
 const MAX_CACHE_ENTRIES = 80;
-// v4: verified 10/10 native Upper Assam Axomiya (Kore + exact IPA) & 9/10 Indian English (Charon + exact IPA)
-const CACHE_VERSION = 'v4';
-const CACHE_DIR = path.join(os.tmpdir(), `bjvn-tts-cache-${CACHE_VERSION}`);
+// Keep English cache untouched on v4; upgrade Assamese ONLY to v5
+const EN_CACHE_VERSION = 'v4';
+const AS_CACHE_VERSION = 'v5';
+const EN_CACHE_DIR = path.join(os.tmpdir(), `bjvn-tts-cache-${EN_CACHE_VERSION}`);
+const AS_CACHE_DIR = path.join(os.tmpdir(), `bjvn-tts-cache-${AS_CACHE_VERSION}`);
 const GEMINI_MODELS = ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts'];
 const FALLBACK_TTL_MS = 5 * 60 * 1000;
 
-try {
-  fs.mkdirSync(CACHE_DIR, { recursive: true });
-} catch {
-  // Memory cache still works if temp dir cannot be created
+for (const dir of [EN_CACHE_DIR, AS_CACHE_DIR]) {
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+  } catch {
+    // Memory cache still works if temp dir cannot be created
+  }
 }
 
 // Stores { buffer, audioBase64, mimeType, voice, lang, provider, expiresAt? }
@@ -40,15 +44,23 @@ const modelCooldownUntil = new Map();
 // Serialize upstream Gemini TTS calls (concurrency = 1) to prevent burst 429 rate-limit errors
 let synthesisQueue = Promise.resolve();
 
-function getDiskCachePath(cacheKey) {
+function getCacheDir(lang) {
+  return lang === 'as' ? AS_CACHE_DIR : EN_CACHE_DIR;
+}
+
+function getCacheVersion(lang) {
+  return lang === 'as' ? AS_CACHE_VERSION : EN_CACHE_VERSION;
+}
+
+function getDiskCachePath(cacheKey, lang) {
   const hash = crypto.createHash('sha256').update(cacheKey).digest('hex').slice(0, 24);
-  return path.join(CACHE_DIR, `${hash}.wav`);
+  return path.join(getCacheDir(lang), `${hash}.wav`);
 }
 
 function normalizeTextForSpeech(text, isAssamese) {
   let out = text
     .replace(/[\u200B-\u200D\uFEFF]/g, '')
-    .replace(/\s*[—–]\s*/g, ', ')
+    .replace(/\s*[—–]\s*/g, isAssamese ? '। ' : ', ')
     .replace(/\s+/g, ' ')
     .trim();
 
@@ -94,10 +106,7 @@ async function generatePhoneticGuide(normalizedText, isAssamese) {
 
 function buildStylePrompt(isAssamese, phoneticGuide) {
   if (isAssamese) {
-    const guide = phoneticGuide
-      ? ` Follow exact Assamese phonetic realization: ${phoneticGuide}.`
-      : '';
-    return `Native Assamese woman from Jorhat, Upper Assam speaking warm everyday Axomiya to students. NOT Bengali, NOT Bangla, NOT formal newsreader.${guide} Notice velar fricative [x] for all sibilants, alveolar [s] for ছ, voiced [z] for জ, rounded Assamese o/ʊ vowels.`;
+    return 'Speak effortlessly in pure native Assamese (অসমীয়া) like a warm, gentle local woman from Golaghat/Jorhat, Upper Assam who has never spoken Bengali. Every single শ, ষ, স (including the very first syllable) is pronounced in the back of the throat as the soft Assamese velar fricative /x/ (like Scottish loch or German Bach — never sh, never s, never r, never hard h). Every চ, ছ is pure crisp /s/ (never ch). Every জ, ঝ, য is soft /z/ (never j). Keep gentle, natural Assamese vowel rounding (/ɔ/ for অ), warm relaxed melody, unhurried pace around compound words, with soft natural pauses like real human speech.';
   }
 
   const guide = phoneticGuide
@@ -119,7 +128,7 @@ function loadFromCache(cacheKey, lang, voice) {
   }
 
   try {
-    const filePath = getDiskCachePath(cacheKey);
+    const filePath = getDiskCachePath(cacheKey, lang);
     if (fs.existsSync(filePath)) {
       const buffer = fs.readFileSync(filePath);
       if (buffer && buffer.length > 100) {
@@ -150,10 +159,10 @@ function saveToMemoryCache(key, value) {
   }
 }
 
-function saveGeminiCache(key, value) {
+function saveGeminiCache(key, value, lang) {
   saveToMemoryCache(key, value);
   try {
-    fs.writeFileSync(getDiskCachePath(key), value.buffer);
+    fs.writeFileSync(getDiskCachePath(key, lang), value.buffer);
   } catch {
     // Ignore disk write error
   }
@@ -300,7 +309,7 @@ async function getOrSynthesizeTts(rawText, requestedLang) {
   const lang = isAssamese ? 'as' : 'en';
   const voice = isAssamese ? 'Kore' : 'Charon';
   const speechText = normalizeTextForSpeech(rawText, isAssamese);
-  const cacheKey = `${CACHE_VERSION}:${lang}:${speechText}`;
+  const cacheKey = `${getCacheVersion(lang)}:${lang}:${speechText}`;
 
   const cached = loadFromCache(cacheKey, lang, voice);
   if (cached) return cached;
@@ -313,7 +322,8 @@ async function getOrSynthesizeTts(rawText, requestedLang) {
     if (cachedAfterWait) return cachedAfterWait;
 
     if (process.env.GEMINI_API_KEY) {
-      const phoneticGuide = await generatePhoneticGuide(speechText, isAssamese);
+      // Keep Indian English phonetic guide exactly as-is; Assamese uses pure natural Golaghat/Jorhat style (no stiff IPA list)
+      const phoneticGuide = isAssamese ? null : await generatePhoneticGuide(speechText, false);
 
       for (const model of GEMINI_MODELS) {
         const cooldown = modelCooldownUntil.get(model) || 0;
@@ -360,7 +370,7 @@ async function getOrSynthesizeTts(rawText, requestedLang) {
               lang,
               provider: model,
             };
-            saveGeminiCache(cacheKey, entry);
+            saveGeminiCache(cacheKey, entry, lang);
             return entry;
           }
         } catch (err) {
