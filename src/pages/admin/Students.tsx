@@ -736,83 +736,107 @@ export default function Students() {
   };
 
   return (
-    <div className="space-y-4 sm:space-y-5 max-w-7xl mx-auto pb-12">
-      <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 rounded-2xl border border-indigo-500/25 shadow-md p-2 sm:p-2.5">
-        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center justify-end gap-2">
-          {selectedStudentIds.size > 0 && (
+    <div className="space-y-3 max-w-7xl mx-auto pb-8 p-2 sm:p-3 rounded-2xl bg-gradient-to-br from-slate-100 via-indigo-50/75 to-cyan-50/60 border border-indigo-200/70 shadow-xs">
+      {/* Compact Deep Navy-Indigo Command Header */}
+      <div className="relative overflow-hidden bg-gradient-to-r from-slate-950 via-indigo-950 to-slate-900 rounded-xl border border-indigo-500/35 shadow-md p-2.5 sm:p-3">
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-cyan-400 via-indigo-400 to-fuchsia-500" />
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2.5 min-w-0 px-0.5">
+            <span className="w-1.5 h-6 rounded-full bg-gradient-to-b from-cyan-400 to-fuchsia-500 shrink-0" />
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <h1 className="text-base sm:text-lg font-extrabold text-white tracking-tight leading-none truncate">
+                  Students Directory
+                </h1>
+                <span className="px-2 py-0.5 rounded-md bg-cyan-500/20 border border-cyan-400/40 text-cyan-200 text-[11px] font-bold tabular-nums shrink-0">
+                  {filteredStudents.length}
+                </span>
+              </div>
+              <p className="text-[11px] text-indigo-200/80 font-medium mt-0.5 truncate">
+                {selectedClassFilter ? `${selectedClassFilter}${selectedSectionFilter ? ` · Sec ${selectedSectionFilter}` : ''}` : 'All Classes'} · {selectedStatusFilter || 'All Status'}
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-1.5 sm:gap-2">
+            {selectedStudentIds.size > 0 && (
+              <button 
+                onClick={handleBulkDelete}
+                className="h-8 flex items-center justify-center gap-1.5 bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-500 hover:to-red-500 text-white px-3 rounded-lg text-xs font-bold transition-all shadow-xs active:scale-[0.98] whitespace-nowrap cursor-pointer border border-rose-400/40"
+              >
+                <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                <span>Delete ({selectedStudentIds.size})</span>
+              </button>
+            )}
             <button 
-              onClick={handleBulkDelete}
-              className="flex items-center justify-center gap-1.5 bg-gradient-to-r from-rose-500 to-red-600 hover:from-rose-600 hover:to-red-700 text-white px-3 py-2 rounded-xl text-xs font-bold transition-all shadow-sm shadow-rose-500/25 active:scale-[0.98] whitespace-nowrap cursor-pointer"
+              onClick={handleAutoSequenceRolls}
+              className="h-8 flex items-center justify-center gap-1.5 bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-white px-3 rounded-lg text-xs font-bold transition-all shadow-xs active:scale-[0.98] whitespace-nowrap cursor-pointer border border-amber-300/35"
+              title="Auto-format and sequence roll numbers into 1, 2, 3... serial format section-wise"
             >
-              <Trash2 className="w-3.5 h-3.5 shrink-0" />
-              <span>Delete ({selectedStudentIds.size})</span>
+              <ListOrdered className="w-3.5 h-3.5 shrink-0" />
+              <span className="hidden sm:inline">Sequence Rolls (1,2,3...)</span>
+              <span className="sm:hidden">Rolls 1,2,3...</span>
             </button>
-          )}
-          <button 
-            onClick={handleAutoSequenceRolls}
-            className="flex items-center justify-center gap-1.5 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white px-3 py-2 rounded-xl text-xs font-bold transition-all shadow-sm shadow-amber-500/25 active:scale-[0.98] whitespace-nowrap cursor-pointer"
-            title="Auto-format and sequence roll numbers into 1, 2, 3... serial format section-wise"
-          >
-            <ListOrdered className="w-3.5 h-3.5 shrink-0" />
-            <span className="hidden sm:inline">Sequence Rolls (1, 2, 3...)</span>
-            <span className="sm:hidden">Rolls 1,2,3...</span>
-          </button>
-          <input 
-            type="file" 
-            accept=".xlsx, .xls" 
-            className="hidden" 
-            ref={fileInputRef}
-            onChange={handleImportExcel}
-          />
-          <button 
-            onClick={() => {
-              setBulkGridData(Array.from({ length: 15 }, () => Array(15).fill('')));
-              setShowBulkPasteModal(true);
-            }}
-            className="flex items-center justify-center gap-1.5 bg-gradient-to-r from-indigo-500 to-violet-600 hover:from-indigo-600 hover:to-violet-700 text-white px-3 py-2 rounded-xl text-xs font-bold transition-all shadow-sm shadow-indigo-500/25 active:scale-[0.98] whitespace-nowrap cursor-pointer"
-          >
-            <FileSpreadsheet className="w-3.5 h-3.5 shrink-0" />
-            <span>Excel Copy-Paste</span>
-          </button>
-          <button 
-            onClick={() => fileInputRef.current?.click()}
-            className="flex items-center justify-center gap-1.5 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white px-3 py-2 rounded-xl text-xs font-bold transition-all shadow-sm shadow-emerald-500/25 active:scale-[0.98] whitespace-nowrap cursor-pointer"
-          >
-            <Upload className="w-3.5 h-3.5 shrink-0" />
-            <span>Import Excel</span>
-          </button>
-          <button 
-            onClick={handleExportExcel}
-            className="flex items-center justify-center gap-1.5 bg-gradient-to-r from-cyan-500 to-sky-600 hover:from-cyan-600 hover:to-sky-700 text-white px-3 py-2 rounded-xl text-xs font-bold transition-all shadow-sm shadow-cyan-500/25 active:scale-[0.98] whitespace-nowrap cursor-pointer"
-          >
-            <Download className="w-3.5 h-3.5 shrink-0" />
-            <span>Export</span>
-          </button>
-          <button 
-            onClick={() => setIsAddStudentModalOpen(true)}
-            className={`${selectedStudentIds.size === 0 ? 'col-span-2 sm:col-span-1' : ''} flex items-center justify-center gap-1.5 bg-gradient-to-r from-fuchsia-500 via-pink-500 to-rose-500 hover:from-fuchsia-600 hover:to-rose-600 text-white px-4 py-2 rounded-xl text-xs font-extrabold transition-all shadow-md shadow-pink-500/30 active:scale-[0.98] whitespace-nowrap cursor-pointer sm:ml-auto`}
-          >
-            <Plus className="w-3.5 h-3.5 shrink-0" />
-            <span>Add Student</span>
-          </button>
+            <input 
+              type="file" 
+              accept=".xlsx, .xls" 
+              className="hidden" 
+              ref={fileInputRef}
+              onChange={handleImportExcel}
+            />
+            <button 
+              onClick={() => {
+                setBulkGridData(Array.from({ length: 15 }, () => Array(15).fill('')));
+                setShowBulkPasteModal(true);
+              }}
+              className="h-8 flex items-center justify-center gap-1.5 bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white px-3 rounded-lg text-xs font-bold transition-all shadow-xs active:scale-[0.98] whitespace-nowrap cursor-pointer border border-indigo-400/40"
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5 shrink-0" />
+              <span>Copy-Paste</span>
+            </button>
+            <button 
+              onClick={() => fileInputRef.current?.click()}
+              className="h-8 flex items-center justify-center gap-1.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white px-3 rounded-lg text-xs font-bold transition-all shadow-xs active:scale-[0.98] whitespace-nowrap cursor-pointer border border-emerald-400/40"
+            >
+              <Upload className="w-3.5 h-3.5 shrink-0" />
+              <span>Import Excel</span>
+            </button>
+            <button 
+              onClick={handleExportExcel}
+              className="h-8 flex items-center justify-center gap-1.5 bg-gradient-to-r from-cyan-600 to-sky-600 hover:from-cyan-500 hover:to-sky-500 text-white px-3 rounded-lg text-xs font-bold transition-all shadow-xs active:scale-[0.98] whitespace-nowrap cursor-pointer border border-cyan-400/40"
+            >
+              <Download className="w-3.5 h-3.5 shrink-0" />
+              <span>Export</span>
+            </button>
+            <button 
+              onClick={() => setIsAddStudentModalOpen(true)}
+              className={`h-8 ${selectedStudentIds.size === 0 ? 'col-span-2 sm:col-span-1' : ''} flex items-center justify-center gap-1.5 bg-gradient-to-r from-fuchsia-600 via-pink-600 to-rose-600 hover:from-fuchsia-500 hover:to-rose-500 text-white px-3.5 rounded-lg text-xs font-extrabold transition-all shadow-sm active:scale-[0.98] whitespace-nowrap cursor-pointer border border-pink-300/40`}
+            >
+              <Plus className="w-3.5 h-3.5 shrink-0" />
+              <span>Add Student</span>
+            </button>
+          </div>
         </div>
       </div>
 
-      <div className="bg-white rounded-[2rem] border border-slate-200 shadow-sm overflow-hidden">
-        <div className="p-5 border-b border-slate-200 flex flex-col sm:flex-row justify-between gap-4 bg-slate-50/50">
-          <div className="relative w-full sm:max-w-md">
-            <Search className="w-5 h-5 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+      {/* Main Colorized & Economical Students Table Card */}
+      <div className="bg-white rounded-xl border border-indigo-200/90 shadow-sm overflow-hidden">
+        {/* Deep Tinted Search & Filter Bar */}
+        <div className="px-3 sm:px-4 py-2.5 border-b border-indigo-500/35 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 flex flex-col md:flex-row md:items-center justify-between gap-2">
+          <div className="relative w-full md:max-w-sm">
+            <Search className="w-4 h-4 text-indigo-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input 
               type="text" 
               placeholder="Search by name, ID or roll..." 
-              className="w-full pl-11 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all shadow-sm"
+              className="h-9 w-full pl-9 pr-3 bg-white border border-indigo-300/80 rounded-lg text-xs sm:text-sm font-semibold text-slate-900 placeholder:text-slate-400 placeholder:font-medium focus:outline-none focus:ring-2 focus:ring-cyan-400 focus:border-cyan-400 transition-all shadow-xs"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
             />
           </div>
-          <div className="flex flex-wrap gap-3">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
             <select 
-              className="bg-white border border-slate-200 text-slate-700 text-sm font-medium rounded-xl px-4 py-2.5 focus:outline-none focus:border-blue-500 shadow-sm min-w-[140px]"
+              aria-label="Filter by Status"
+              className="h-9 bg-white border border-indigo-300/80 text-slate-900 text-xs font-bold rounded-lg px-2.5 focus:outline-none focus:ring-2 focus:ring-cyan-400 shadow-xs min-w-[120px] cursor-pointer"
               value={selectedStatusFilter}
               onChange={(e) => setSelectedStatusFilter(e.target.value)}
             >
@@ -822,7 +846,8 @@ export default function Students() {
               <option value="Transferred">Transferred</option>
             </select>
             <select 
-              className="bg-white border border-slate-200 text-slate-700 text-sm font-medium rounded-xl px-4 py-2.5 focus:outline-none focus:border-blue-500 shadow-sm min-w-[140px]"
+              aria-label="Filter by Class"
+              className="h-9 bg-white border border-indigo-300/80 text-slate-900 text-xs font-bold rounded-lg px-2.5 focus:outline-none focus:ring-2 focus:ring-cyan-400 shadow-xs min-w-[125px] cursor-pointer"
               value={selectedClassFilter}
               onChange={(e) => {
                 setSelectedClassFilter(e.target.value);
@@ -834,7 +859,8 @@ export default function Students() {
             </select>
             {selectedClassFilter && availableSectionsFilter.length > 0 && (
               <select 
-                className="bg-white border border-slate-200 text-slate-700 text-sm font-medium rounded-xl px-4 py-2.5 focus:outline-none focus:border-blue-500 shadow-sm min-w-[140px]"
+                aria-label="Filter by Section"
+                className="h-9 col-span-2 sm:col-span-1 bg-white border border-indigo-300/80 text-slate-900 text-xs font-bold rounded-lg px-2.5 focus:outline-none focus:ring-2 focus:ring-cyan-400 shadow-xs min-w-[120px] cursor-pointer"
                 value={selectedSectionFilter}
                 onChange={(e) => setSelectedSectionFilter(e.target.value)}
               >
@@ -845,34 +871,34 @@ export default function Students() {
           </div>
         </div>
 
-        <div className="overflow-x-auto p-1">
-          <table className="w-full text-left text-sm whitespace-nowrap border-collapse border border-slate-300 [&_th]:border [&_th]:border-slate-300 [&_td]:border [&_td]:border-slate-300">
-            <thead className="bg-slate-100 text-slate-700">
+        <div className="overflow-x-auto bg-indigo-50/25">
+          <table className="w-full text-left text-xs sm:text-[13px] whitespace-nowrap border-collapse [&_th]:border [&_th]:border-indigo-700/50 [&_td]:border [&_td]:border-slate-200/90">
+            <thead className="bg-gradient-to-r from-indigo-900 via-blue-900 to-indigo-900 text-white">
               <tr>
-                <th className="px-6 py-4 font-bold uppercase tracking-wider text-xs w-10">
+                <th className="px-3 py-2.5 font-bold uppercase tracking-wider text-[11px] w-10 text-center">
                   <input 
                     type="checkbox" 
-                    className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 w-4 h-4 cursor-pointer"
+                    className="rounded border-indigo-300 text-cyan-500 focus:ring-cyan-400 w-4 h-4 cursor-pointer"
                     checked={filteredStudents.length > 0 && selectedStudentIds.size === filteredStudents.length}
                     onChange={handleSelectAll}
                   />
                 </th>
-                <th className="px-6 py-4 font-bold uppercase tracking-wider text-xs">Photo</th>
-                <th className="px-6 py-4 font-bold uppercase tracking-wider text-xs">Adm Id</th>
-                <th className="px-6 py-4 font-bold uppercase tracking-wider text-xs">Roll No</th>
-                <th className="px-6 py-4 font-bold uppercase tracking-wider text-xs">Name</th>
-                <th className="px-6 py-4 font-bold uppercase tracking-wider text-xs">Class</th>
-                <th className="px-6 py-4 font-bold uppercase tracking-wider text-xs">Gender</th>
-                <th className="px-6 py-4 font-bold uppercase tracking-wider text-xs">Mobile</th>
-                <th className="px-6 py-4 font-bold uppercase tracking-wider text-xs">Father's Name</th>
-                <th className="px-6 py-4 font-bold uppercase tracking-wider text-xs">Status</th>
-                <th className="px-6 py-4 font-bold uppercase tracking-wider text-xs text-right">Actions</th>
+                <th className="px-3 py-2.5 font-bold uppercase tracking-wider text-[11px] text-center">Photo</th>
+                <th className="px-3 py-2.5 font-bold uppercase tracking-wider text-[11px]">Adm Id</th>
+                <th className="px-3 py-2.5 font-bold uppercase tracking-wider text-[11px]">Roll No</th>
+                <th className="px-3 py-2.5 font-bold uppercase tracking-wider text-[11px]">Name</th>
+                <th className="px-3 py-2.5 font-bold uppercase tracking-wider text-[11px]">Class</th>
+                <th className="px-3 py-2.5 font-bold uppercase tracking-wider text-[11px]">Gender</th>
+                <th className="px-3 py-2.5 font-bold uppercase tracking-wider text-[11px]">Mobile</th>
+                <th className="px-3 py-2.5 font-bold uppercase tracking-wider text-[11px]">Father's Name</th>
+                <th className="px-3 py-2.5 font-bold uppercase tracking-wider text-[11px]">Status</th>
+                <th className="px-3 py-2.5 font-bold uppercase tracking-wider text-[11px] text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 bg-white">
+            <tbody>
               {paginatedStudents.map((student) => (
-                <tr key={student.id} className="hover:bg-slate-50 transition-colors group">
-                  <td className="px-6 py-4">
+                <tr key={student.id} className="odd:bg-white even:bg-indigo-50/45 hover:bg-cyan-50/75 transition-colors group">
+                  <td className="px-3 py-2 text-center">
                     <input 
                       type="checkbox" 
                       className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 w-4 h-4 cursor-pointer"
@@ -880,67 +906,67 @@ export default function Students() {
                       onChange={() => handleSelectStudent(student.id)}
                     />
                   </td>
-                  <td className="px-6 py-4">
+                  <td className="px-3 py-1.5">
                     <div 
-                      className="w-12 h-12 rounded-full border border-slate-200 overflow-hidden shrink-0 bg-white cursor-pointer hover:opacity-80 transition-opacity"
+                      className="w-9 h-9 mx-auto rounded-full border-2 border-indigo-200 overflow-hidden shrink-0 bg-white cursor-pointer hover:border-cyan-500 transition-colors"
                       onClick={() => setViewingStudentForPhoto(student)}
                     >
                        {(student as any).photoUrl ? (
                           <img src={(student as any).photoUrl} alt={student.name} loading="lazy" decoding="async" className="w-full h-full object-cover" />
                        ) : (
-                          <img src={`https://api.dicebear.com/7.x/avataaars/svg?seed=${student.name}`} alt={student.name} loading="lazy" decoding="async" className="w-full h-full object-cover bg-slate-50" />
+                          <img src={`https://api.dicebear.com/7.x/avataaars/svg?seed=${student.name}`} alt={student.name} loading="lazy" decoding="async" className="w-full h-full object-cover bg-indigo-50" />
                        )}
                     </div>
                   </td>
-                  <td className="px-6 py-4 text-slate-800 font-bold">{student.id}</td>
-                  <td className="px-6 py-4">
-                    <span className="inline-flex items-center px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-850 font-black text-xs border border-indigo-200">
+                  <td className="px-3 py-2 text-slate-800 font-bold font-mono text-xs tabular-nums">{student.id}</td>
+                  <td className="px-3 py-2">
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-indigo-100 text-indigo-900 font-extrabold text-[11px] border border-indigo-300/80 tabular-nums">
                       Roll {student.roll || '-'}
                     </span>
                   </td>
-                  <td className="px-6 py-4 text-slate-900 font-bold">{student.name}</td>
-                  <td className="px-6 py-4 text-slate-600 font-medium">
+                  <td className="px-3 py-2 text-slate-900 font-bold">{student.name}</td>
+                  <td className="px-3 py-2 text-slate-700 font-semibold">
                     {student.class} {student.section && `- ${student.section}`}
                   </td>
-                  <td className="px-6 py-4">
-                     <span className={`px-2.5 py-1 rounded-full text-xs font-bold border ${
-                      student.gender === 'Female' ? 'bg-fuchsia-50 text-fuchsia-700 border-fuchsia-200' : 
-                      student.gender === 'Other' ? 'bg-slate-50 text-slate-700 border-slate-200' : 
-                      'bg-sky-50 text-sky-700 border-sky-200'
+                  <td className="px-3 py-2">
+                     <span className={`px-2 py-0.5 rounded-md text-[11px] font-bold border ${
+                      student.gender === 'Female' ? 'bg-fuchsia-50 text-fuchsia-800 border-fuchsia-300/80' : 
+                      student.gender === 'Other' ? 'bg-slate-100 text-slate-700 border-slate-300' : 
+                      'bg-sky-50 text-sky-800 border-sky-300/80'
                     }`}>
                       {student.gender || 'Male'}
                     </span>
                   </td>
-                  <td className="px-6 py-4 text-slate-600 font-medium">{student.phone}</td>
-                  <td className="px-6 py-4 text-slate-600 font-medium">{student.parentName}</td>
-                  <td className="px-6 py-4">
-                     <span className={`px-3 py-1.5 rounded-full text-xs font-bold border ${
-                      student.status === 'Active' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 
-                      student.status === 'Transferred' ? 'bg-amber-50 text-amber-700 border-amber-200' : 'bg-red-50 text-red-700 border-red-200'
+                  <td className="px-3 py-2 text-slate-700 font-medium tabular-nums">{student.phone}</td>
+                  <td className="px-3 py-2 text-slate-700 font-medium">{student.parentName}</td>
+                  <td className="px-3 py-2">
+                     <span className={`px-2 py-0.5 rounded-md text-[11px] font-bold border ${
+                      student.status === 'Active' ? 'bg-emerald-50 text-emerald-800 border-emerald-300/80' : 
+                      student.status === 'Transferred' ? 'bg-amber-50 text-amber-800 border-amber-300/80' : 'bg-rose-50 text-rose-800 border-rose-300/80'
                     }`}>
                       {student.status}
                     </span>
                   </td>
-                  <td className="px-6 py-4 text-right">
-                    <div className="flex items-center justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                  <td className="px-3 py-2 text-right">
+                    <div className="flex items-center justify-end gap-1.5 opacity-100 sm:opacity-70 sm:group-hover:opacity-100 transition-opacity">
                       <button 
                         onClick={() => setSelectedStudentForID(student)}
-                        className="p-2 text-indigo-600 bg-indigo-50 hover:bg-indigo-100 rounded-xl transition-colors border border-indigo-100" title="Generate ID Card"
+                        className="p-1.5 text-indigo-700 bg-indigo-50 hover:bg-indigo-600 hover:text-white rounded-lg transition-colors border border-indigo-200 cursor-pointer" title="Generate ID Card"
                       >
-                        <IdCard className="w-4 h-4" />
+                        <IdCard className="w-3.5 h-3.5" />
                       </button>
                       <button 
                         onClick={() => {
                           setEditingStudent(student);
                           setPhotoPreview((student as any).photoUrl || null);
                         }}
-                        className="p-2 text-blue-600 bg-blue-50 hover:bg-blue-100 rounded-xl transition-colors border border-blue-100" title="Edit">
-                        <Edit className="w-4 h-4" />
+                        className="p-1.5 text-blue-700 bg-blue-50 hover:bg-blue-600 hover:text-white rounded-lg transition-colors border border-blue-200 cursor-pointer" title="Edit">
+                        <Edit className="w-3.5 h-3.5" />
                       </button>
                       <button 
                         onClick={() => handleDeleteStudent(student.id)}
-                        className="p-2 text-red-600 bg-red-50 hover:bg-red-100 rounded-xl transition-colors border border-red-100" title="Delete">
-                        <Trash2 className="w-4 h-4" />
+                        className="p-1.5 text-rose-700 bg-rose-50 hover:bg-rose-600 hover:text-white rounded-lg transition-colors border border-rose-200 cursor-pointer" title="Delete">
+                        <Trash2 className="w-3.5 h-3.5" />
                       </button>
                     </div>
                   </td>
@@ -950,27 +976,28 @@ export default function Students() {
           </table>
         </div>
         
-        <div className="p-5 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-3 text-sm text-slate-500 bg-slate-50/50">
-          <p className="font-medium">
-            Showing {filteredStudents.length === 0 ? 0 : (safeCurrentPage - 1) * PAGE_SIZE + 1}–{Math.min(safeCurrentPage * PAGE_SIZE, filteredStudents.length)} of {filteredStudents.length} students {selectedClassFilter ? `in ${selectedClassFilter}` : ''}
+        {/* Colorized Deep Pagination Footer */}
+        <div className="px-3 sm:px-4 py-2.5 border-t border-indigo-500/35 flex flex-col sm:flex-row items-center justify-between gap-2.5 text-xs text-indigo-100 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900">
+          <p className="font-semibold tabular-nums">
+            Showing <span className="text-white font-bold">{filteredStudents.length === 0 ? 0 : (safeCurrentPage - 1) * PAGE_SIZE + 1}–{Math.min(safeCurrentPage * PAGE_SIZE, filteredStudents.length)}</span> of <span className="text-cyan-300 font-bold">{filteredStudents.length}</span> students {selectedClassFilter ? `in ${selectedClassFilter}` : ''}
           </p>
           <div className="flex items-center gap-2">
             <button
               type="button"
               disabled={safeCurrentPage <= 1}
               onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
-              className="px-4 py-2 border border-slate-200 bg-white rounded-xl font-medium hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
+              className="h-8 px-3 border border-white/20 bg-white/10 hover:bg-white/20 text-white rounded-lg font-bold disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
             >
               Previous
             </button>
-            <span className="px-4 py-2 bg-blue-600 font-bold text-white rounded-xl shadow-sm">
+            <span className="h-8 inline-flex items-center px-3 bg-gradient-to-r from-cyan-500 to-indigo-600 font-extrabold text-white rounded-lg shadow-xs tabular-nums border border-cyan-300/40">
               {safeCurrentPage} / {totalPages}
             </span>
             <button
               type="button"
               disabled={safeCurrentPage >= totalPages}
               onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
-              className="px-4 py-2 border border-slate-200 bg-white rounded-xl font-medium hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
+              className="h-8 px-3 border border-white/20 bg-white/10 hover:bg-white/20 text-white rounded-lg font-bold disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
             >
               Next
             </button>
