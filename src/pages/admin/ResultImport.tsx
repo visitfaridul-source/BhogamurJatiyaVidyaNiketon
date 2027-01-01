@@ -23,7 +23,8 @@ import {
   RotateCcw,
   FileUp,
   ClipboardList,
-  Copy
+  Copy,
+  ArrowUpDown
 } from 'lucide-react';
 import { useSchool, StudentResult, SubjectMark } from '../../context/SchoolContext';
 import { useWebsite } from '../../context/WebsiteContext';
@@ -108,18 +109,18 @@ const buildInitialGrid = (): string[][] => {
 
 const getEconomicalColClass = (headerRaw: string): string => {
   const h = (headerRaw || '').toLowerCase().trim();
-  if (h.includes('roll')) return 'w-[60px] min-w-[54px]';
-  if (h.includes('admission') || h === 'adm no' || h.includes('id')) return 'w-[96px] min-w-[88px]';
-  if (h === 'class') return 'w-[86px] min-w-[78px]';
-  if (h.includes('exam')) return 'w-[140px] min-w-[120px]';
-  if (h.includes('name')) return 'min-w-[140px] w-[170px]';
-  if (h.includes('remark')) return 'min-w-[125px] w-[165px]';
+  if (h.includes('roll')) return 'w-[68px] min-w-[62px]';
+  if (h.includes('admission') || h === 'adm no' || h.includes('id')) return 'w-[106px] min-w-[96px]';
+  if (h === 'class') return 'w-[96px] min-w-[86px]';
+  if (h.includes('exam')) return 'w-[152px] min-w-[132px]';
+  if (h.includes('name')) return 'min-w-[155px] w-[188px]';
+  if (h.includes('remark')) return 'min-w-[138px] w-[178px]';
   const len = h.length;
-  if (len <= 8) return 'w-[66px] min-w-[60px]';
-  if (len <= 11) return 'w-[78px] min-w-[70px]';
-  if (len <= 14) return 'w-[94px] min-w-[84px]';
-  if (len <= 18) return 'w-[112px] min-w-[100px]';
-  return 'w-[130px] min-w-[116px]';
+  if (len <= 8) return 'w-[74px] min-w-[66px]';
+  if (len <= 11) return 'w-[86px] min-w-[78px]';
+  if (len <= 14) return 'w-[104px] min-w-[94px]';
+  if (len <= 18) return 'w-[122px] min-w-[110px]';
+  return 'w-[140px] min-w-[126px]';
 };
 
 const colNumToLetter = (num: number): string => {
@@ -146,6 +147,47 @@ const isSummaryHeaderLabel = (label: string): boolean => {
   );
 };
 
+const getClassRank = (className?: string): number => {
+  const base = String(className || '').split('-')[0].trim().toLowerCase();
+  const idx = CLASSES.findIndex((c) => c.toLowerCase() === base);
+  return idx !== -1 ? idx : 999;
+};
+
+const compareByClassRollName = (
+  a: { className?: string; roll?: string | number; studentName?: string; studentId?: string },
+  b: { className?: string; roll?: string | number; studentName?: string; studentId?: string }
+): number => {
+  const rankA = getClassRank(a.className);
+  const rankB = getClassRank(b.className);
+  if (rankA !== rankB) return rankA - rankB;
+
+  const clsCmp = String(a.className || '').localeCompare(String(b.className || ''), undefined, {
+    numeric: true,
+    sensitivity: 'base'
+  });
+  if (clsCmp !== 0) return clsCmp;
+
+  const rollStrA = formatSerialRoll(a.roll);
+  const rollStrB = formatSerialRoll(b.roll);
+  const numA = parseInt(rollStrA, 10);
+  const numB = parseInt(rollStrB, 10);
+  const validA = !Number.isNaN(numA) && numA > 0;
+  const validB = !Number.isNaN(numB) && numB > 0;
+
+  if (validA && validB && numA !== numB) return numA - numB;
+  if (validA !== validB) return validA ? -1 : 1;
+
+  const nameCmp = String(a.studentName || '').localeCompare(String(b.studentName || ''), undefined, {
+    sensitivity: 'base'
+  });
+  if (nameCmp !== 0) return nameCmp;
+
+  return String(a.studentId || '').localeCompare(String(b.studentId || ''), undefined, {
+    numeric: true,
+    sensitivity: 'base'
+  });
+};
+
 type DuplicateMode = 'update' | 'skip';
 type StudioView = 'grid' | 'preview' | 'paste';
 type PreviewFilter = 'ALL' | 'NEW' | 'DUPLICATE' | 'PASS' | 'FAIL' | 'UNMATCHED';
@@ -159,6 +201,8 @@ interface ParsedAuditRow extends StudentResult {
   existingId?: string;
   isMatchedStudent: boolean;
   hasOverMax: boolean;
+  rollMismatch?: boolean;
+  sheetRoll?: string;
 }
 
 export default function ResultImport() {
@@ -344,6 +388,8 @@ export default function ResultImport() {
       const matchedStudent = findMatchingStudent(students, stId, stName, rowClass);
       const explicitRoll = rollIdx !== -1 ? formatSerialRoll((row[rollIdx] || '').trim()) : '';
       const registerRoll = formatSerialRoll(matchedStudent?.roll);
+      const finalRoll = registerRoll || explicitRoll || '';
+      const rollMismatch = Boolean(registerRoll && explicitRoll && explicitRoll !== registerRoll);
 
       // Strict uniqueness: same class + same student ID / Admission No
       const isBatchDup = seenBatchKeys.has(uniqueKey);
@@ -355,7 +401,7 @@ export default function ResultImport() {
         rowNumber: idx + 1,
         studentId: stId,
         studentName: stName,
-        roll: registerRoll || explicitRoll || '',
+        roll: finalRoll,
         isManualRoll: Boolean(explicitRoll && explicitRoll !== registerRoll),
         className: rowClass,
         examName: rowExam,
@@ -371,13 +417,87 @@ export default function ResultImport() {
         uniqueKey,
         existingId: existing?.id,
         isMatchedStudent: Boolean(matchedStudent),
-        hasOverMax
+        hasOverMax,
+        rollMismatch,
+        sheetRoll: explicitRoll || undefined
       });
     });
+
+    // Always display Preview strictly ordered by Class -> numeric Roll No -> Name
+    parsed.sort(compareByClassRollName);
 
     setParseError('');
     setAuditRows(parsed);
   }, [gridData, headerMeta, students, results, selectedClass, selectedExam]);
+
+  const sortGridRowsByRoll = (rows: string[][]): { sorted: string[][]; dataCount: number; syncedCount: number } => {
+    if (!rows || rows.length <= 1) return { sorted: rows, dataCount: 0, syncedCount: 0 };
+    const header = rows[0] || [];
+    const nameIdx = header.findIndex((h) => (h || '').toLowerCase().includes('name'));
+    const idIdx = header.findIndex((h) => (h || '').toLowerCase().includes('admission') || (h || '').toLowerCase().includes('id'));
+    const rollIdx = header.findIndex((h) => (h || '').toLowerCase().includes('roll'));
+    const classIdx = header.findIndex((h) => (h || '').toLowerCase().includes('class'));
+
+    let syncedCount = 0;
+    const populated: {
+      row: string[];
+      className: string;
+      roll: string;
+      studentName: string;
+      studentId: string;
+    }[] = [];
+    const blank: string[][] = [];
+
+    rows.slice(1).forEach((rawRow) => {
+      const row = [...rawRow];
+      const hasContent = row.some((c) => String(c ?? '').trim() !== '');
+      if (!hasContent) {
+        blank.push(row);
+        return;
+      }
+
+      const stName = nameIdx !== -1 ? (row[nameIdx] || '').trim() : '';
+      const stId = idIdx !== -1 ? (row[idIdx] || '').trim() : '';
+      const rowClass = (classIdx !== -1 ? (row[classIdx] || '').trim() : '') || selectedClass;
+      const sheetRoll = rollIdx !== -1 ? formatSerialRoll(row[rollIdx]) : '';
+      const matched = findMatchingStudent(students, stId, stName, rowClass);
+      const registerRoll = formatSerialRoll(matched?.roll);
+      const resolvedRoll = registerRoll || sheetRoll || '';
+
+      if (rollIdx !== -1 && registerRoll && registerRoll !== sheetRoll) {
+        row[rollIdx] = registerRoll;
+        syncedCount += 1;
+      }
+
+      populated.push({
+        row,
+        className: rowClass,
+        roll: resolvedRoll,
+        studentName: stName,
+        studentId: stId
+      });
+    });
+
+    populated.sort(compareByClassRollName);
+    return {
+      sorted: [header, ...populated.map((p) => p.row), ...blank],
+      dataCount: populated.length,
+      syncedCount
+    };
+  };
+
+  const handleSortGridByRoll = () => {
+    const { sorted, dataCount, syncedCount } = sortGridRowsByRoll(gridData);
+    if (dataCount === 0) {
+      showNotice('info', 'No student rows to sort yet.');
+      return;
+    }
+    setGridData(sorted);
+    showNotice(
+      'success',
+      `Sorted ${dataCount} row(s) in Roll No series${syncedCount > 0 ? ` (${syncedCount} roll no. matched from register)` : ''}.`
+    );
+  };
 
   const stats = useMemo(() => {
     const valid = auditRows.length;
@@ -1020,9 +1140,10 @@ export default function ResultImport() {
           return copy;
         });
         while (normalized.length < 10) normalized.push(Array(maxCols).fill(''));
-        setGridData(normalized);
+        const { sorted: sortedRows, dataCount } = sortGridRowsByRoll(normalized);
+        setGridData(sortedRows);
         setView('preview');
-        showNotice('success', `Loaded "${file.name}" (${Math.max(0, filteredRows.length - 1)} data rows). Review and click Import.`);
+        showNotice('success', `Loaded "${file.name}" (${dataCount || Math.max(0, filteredRows.length - 1)} rows) sorted by Roll No.`);
       } catch {
         showNotice('error', 'Could not read that file. Use a valid .xlsx, .xls, or .csv sheet.');
       }
@@ -1055,12 +1176,30 @@ export default function ResultImport() {
         return copy;
       });
       while (normalized.length < 10) normalized.push(Array(maxCols).fill(''));
-      setGridData(normalized);
+      const { sorted: sortedRows } = sortGridRowsByRoll(normalized);
+      setGridData(sortedRows);
     } else {
-      applyPasteMatrix(matrix, 1, 0);
+      setGridData((prev) => {
+        const next = prev.map((r) => [...r]);
+        const maxRows = Math.max(next.length, 1 + matrix.length);
+        let maxCols = next[0]?.length || 1;
+        matrix.forEach((r) => {
+          maxCols = Math.max(maxCols, r.length);
+        });
+        while (next.length < maxRows) next.push(Array(maxCols).fill(''));
+        next.forEach((row) => {
+          while (row.length < maxCols) row.push('');
+        });
+        matrix.forEach((r, i) => {
+          r.forEach((val, j) => {
+            next[1 + i][j] = String(val ?? '').trim();
+          });
+        });
+        return sortGridRowsByRoll(next).sorted;
+      });
     }
     setView('preview');
-    showNotice('success', `Parsed ${looksLikeHeader ? matrix.length - 1 : matrix.length} row(s) successfully.`);
+    showNotice('success', `Parsed ${looksLikeHeader ? matrix.length - 1 : matrix.length} row(s) sorted in Roll No series.`);
   };
 
   const handleClearGrid = async () => {
@@ -1145,7 +1284,8 @@ export default function ResultImport() {
         else importedRecords.push(cleanRecord);
       });
 
-      const updatedList = Array.from(resultMap.values());
+      const updatedList = Array.from(resultMap.values()).sort(compareByClassRollName);
+      importedRecords.sort(compareByClassRollName);
       const importedIds = importedRecords.map((r) => r.id);
 
       await setResults(updatedList);
@@ -1217,37 +1357,37 @@ export default function ResultImport() {
             <button
               type="button"
               onClick={() => navigate('/admin/results')}
-              className="h-8 px-2 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-cyan-100 text-[11px] font-bold flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0 transition-all"
+              className="h-8 px-2.5 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-cyan-100 text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-all"
               title="Back to Results"
             >
-              <ArrowLeft className="w-3.5 h-3.5" />
+              <ArrowLeft className="w-4 h-4" />
               <span className="hidden sm:inline">Results</span>
             </button>
-            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-emerald-400 via-teal-500 to-cyan-500 flex items-center justify-center shadow-sm shrink-0">
-              <FileSpreadsheet className="w-4 h-4 text-white" />
+            <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-emerald-400 via-teal-500 to-cyan-500 flex items-center justify-center shadow-sm shrink-0">
+              <FileSpreadsheet className="w-5 h-5 text-white" />
             </div>
-            <h1 className="text-sm font-black text-white tracking-tight leading-none whitespace-nowrap">
+            <h1 className="text-lg font-black text-white tracking-tight leading-none whitespace-nowrap">
               Result Import Studio
             </h1>
           </div>
 
           {/* Inline Live Audit KPIs */}
           <div className="flex flex-wrap items-center gap-1.5">
-            <div className="px-2 py-1 rounded-lg bg-white/10 border border-white/15 flex items-center gap-1.5 whitespace-nowrap shrink-0">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-cyan-200">Valid</span>
-              <span className="text-xs font-black text-white font-mono tabular-nums">{stats.valid}</span>
+            <div className="px-2.5 py-1 rounded-lg bg-white/10 border border-white/15 flex items-center gap-1.5 whitespace-nowrap shrink-0">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-cyan-200">Valid</span>
+              <span className="text-sm font-black text-white font-mono tabular-nums">{stats.valid}</span>
             </div>
-            <div className="px-2 py-1 rounded-lg bg-emerald-500/20 border border-emerald-400/45 flex items-center gap-1.5 whitespace-nowrap shrink-0">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-200">Pass</span>
-              <span className="text-xs font-black text-emerald-100 font-mono tabular-nums">{stats.pass}</span>
+            <div className="px-2.5 py-1 rounded-lg bg-emerald-500/20 border border-emerald-400/45 flex items-center gap-1.5 whitespace-nowrap shrink-0">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-200">Pass</span>
+              <span className="text-sm font-black text-emerald-100 font-mono tabular-nums">{stats.pass}</span>
             </div>
-            <div className="px-2 py-1 rounded-lg bg-rose-500/20 border border-rose-400/45 flex items-center gap-1.5 whitespace-nowrap shrink-0">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-rose-200">Fail</span>
-              <span className="text-xs font-black text-rose-100 font-mono tabular-nums">{stats.fail}</span>
+            <div className="px-2.5 py-1 rounded-lg bg-rose-500/20 border border-rose-400/45 flex items-center gap-1.5 whitespace-nowrap shrink-0">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-rose-200">Fail</span>
+              <span className="text-sm font-black text-rose-100 font-mono tabular-nums">{stats.fail}</span>
             </div>
-            <div className="px-2 py-1 rounded-lg bg-amber-500/20 border border-amber-400/45 flex items-center gap-1.5 whitespace-nowrap shrink-0">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-amber-200">Avg</span>
-              <span className="text-xs font-black text-amber-100 font-mono tabular-nums">{stats.avg}%</span>
+            <div className="px-2.5 py-1 rounded-lg bg-amber-500/20 border border-amber-400/45 flex items-center gap-1.5 whitespace-nowrap shrink-0">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-amber-200">Avg</span>
+              <span className="text-sm font-black text-amber-100 font-mono tabular-nums">{stats.avg}%</span>
             </div>
             {stats.duplicates > 0 && (
               <button
@@ -1256,10 +1396,10 @@ export default function ResultImport() {
                   setPreviewFilter('DUPLICATE');
                   setView('preview');
                 }}
-                className="px-2 py-1 rounded-lg bg-fuchsia-500/25 border border-fuchsia-400/55 hover:bg-fuchsia-500/35 flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                className="px-2.5 py-1 rounded-lg bg-fuchsia-500/25 border border-fuchsia-400/55 hover:bg-fuchsia-500/35 flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
               >
-                <span className="text-[10px] font-bold uppercase tracking-wider text-fuchsia-200">Duplicates</span>
-                <span className="text-xs font-black text-white font-mono tabular-nums">{stats.duplicates}</span>
+                <span className="text-[11px] font-bold uppercase tracking-wider text-fuchsia-200">Duplicates</span>
+                <span className="text-sm font-black text-white font-mono tabular-nums">{stats.duplicates}</span>
               </button>
             )}
           </div>
@@ -1269,36 +1409,36 @@ export default function ResultImport() {
             <button
               type="button"
               onClick={() => navigate('/admin/results/imported')}
-              className="h-7 px-2.5 rounded-lg bg-gradient-to-r from-violet-600 to-purple-600 hover:from-violet-500 hover:to-purple-500 text-white text-[11px] font-bold flex items-center gap-1 shadow-sm cursor-pointer whitespace-nowrap shrink-0"
+              className="h-8 px-3 rounded-lg bg-gradient-to-r from-violet-600 to-purple-600 hover:from-violet-500 hover:to-purple-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm cursor-pointer whitespace-nowrap shrink-0"
               title="Open Imported & Loaded Students View"
             >
-              <ClipboardList className="w-3.5 h-3.5" />
+              <ClipboardList className="w-4 h-4" />
               <span>Imported</span>
             </button>
             <button
               type="button"
               onClick={handleDownloadTemplate}
-              className="h-7 px-2.5 rounded-lg bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-white text-[11px] font-bold flex items-center gap-1 shadow-sm cursor-pointer whitespace-nowrap shrink-0"
+              className="h-8 px-3 rounded-lg bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm cursor-pointer whitespace-nowrap shrink-0"
               title="Download Excel template pre-filled with class students"
             >
-              <Download className="w-3.5 h-3.5" />
+              <Download className="w-4 h-4" />
               <span>Template</span>
             </button>
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="h-7 px-2.5 rounded-lg bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white text-[11px] font-bold flex items-center gap-1 shadow-sm cursor-pointer whitespace-nowrap shrink-0"
+              className="h-8 px-3 rounded-lg bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm cursor-pointer whitespace-nowrap shrink-0"
             >
-              <Upload className="w-3.5 h-3.5" />
+              <Upload className="w-4 h-4" />
               <span>Upload Excel</span>
             </button>
             <button
               type="button"
               onClick={handleExecuteImport}
               disabled={isImporting || stats.actionable === 0}
-              className="h-7 px-3 rounded-lg bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 disabled:opacity-45 disabled:cursor-not-allowed text-white text-[11px] font-black flex items-center gap-1 shadow-sm cursor-pointer whitespace-nowrap shrink-0"
+              className="h-8 px-3.5 rounded-lg bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 disabled:opacity-45 disabled:cursor-not-allowed text-white text-xs font-black flex items-center gap-1.5 shadow-sm cursor-pointer whitespace-nowrap shrink-0"
             >
-              <CheckCircle2 className="w-3.5 h-3.5" />
+              <CheckCircle2 className="w-4 h-4" />
               <span>{isImporting ? 'Importing...' : `Import (${stats.actionable})`}</span>
             </button>
           </div>
@@ -1309,7 +1449,7 @@ export default function ResultImport() {
       {notice && (
         <div
           className={cn(
-            'px-3 py-1.5 rounded-lg border flex items-center justify-between gap-2 text-xs font-semibold',
+            'px-3 py-1.5 rounded-lg border flex items-center justify-between gap-2 text-[13px] font-semibold',
             notice.type === 'success' && 'bg-emerald-50 border-emerald-200 text-emerald-800',
             notice.type === 'warning' && 'bg-amber-50 border-amber-200 text-amber-800',
             notice.type === 'error' && 'bg-rose-50 border-rose-200 text-rose-800',
@@ -1346,7 +1486,7 @@ export default function ResultImport() {
                 setSelectedClass(e.target.value);
                 setSelectedSection('ALL');
               }}
-              className="h-7 px-2 rounded-lg bg-white border border-indigo-200 text-[11px] font-bold text-indigo-800 outline-none focus:border-indigo-500 cursor-pointer"
+              className="h-8 px-2.5 rounded-lg bg-white border border-indigo-200 text-xs font-bold text-indigo-800 outline-none focus:border-indigo-500 cursor-pointer"
               title="Class"
             >
               {CLASSES.map((c) => (
@@ -1357,7 +1497,7 @@ export default function ResultImport() {
             <select
               value={selectedSection}
               onChange={(e) => setSelectedSection(e.target.value)}
-              className="h-7 px-2 rounded-lg bg-white border border-teal-200 text-[11px] font-bold text-teal-800 outline-none focus:border-teal-500 cursor-pointer"
+              className="h-8 px-2.5 rounded-lg bg-white border border-teal-200 text-xs font-bold text-teal-800 outline-none focus:border-teal-500 cursor-pointer"
               title="Section"
             >
               <option value="ALL">All Sections</option>
@@ -1369,7 +1509,7 @@ export default function ResultImport() {
             <select
               value={selectedExam}
               onChange={(e) => setSelectedExam(e.target.value)}
-              className="h-7 px-2 rounded-lg bg-white border border-violet-200 text-[11px] font-bold text-violet-800 outline-none focus:border-violet-500 cursor-pointer"
+              className="h-8 px-2.5 rounded-lg bg-white border border-violet-200 text-xs font-bold text-violet-800 outline-none focus:border-violet-500 cursor-pointer"
               title="Exam"
             >
               {EXAMS.map((ex) => (
@@ -1380,7 +1520,7 @@ export default function ResultImport() {
             <select
               value={rollSeriesMode}
               onChange={(e) => setRollSeriesMode(e.target.value as 'consecutive' | 'preserve_if_numeric')}
-              className="h-7 px-2 rounded-lg bg-white border border-amber-200 text-[11px] font-bold text-amber-800 outline-none focus:border-amber-500 cursor-pointer"
+              className="h-8 px-2.5 rounded-lg bg-white border border-amber-200 text-xs font-bold text-amber-800 outline-none focus:border-amber-500 cursor-pointer"
               title="Roll numbering mode"
             >
               <option value="preserve_if_numeric">Keep Reg. Roll</option>
@@ -1390,7 +1530,7 @@ export default function ResultImport() {
             <select
               value={duplicateMode}
               onChange={(e) => setDuplicateMode(e.target.value as DuplicateMode)}
-              className="h-7 px-2 rounded-lg bg-white border border-fuchsia-200 text-[11px] font-bold text-fuchsia-800 outline-none focus:border-fuchsia-500 cursor-pointer"
+              className="h-8 px-2.5 rounded-lg bg-white border border-fuchsia-200 text-xs font-bold text-fuchsia-800 outline-none focus:border-fuchsia-500 cursor-pointer"
               title="Strict unique mode: same class + same ID/Adm No never duplicates"
             >
               <option value="update">Unique: Update Existing</option>
@@ -1402,16 +1542,16 @@ export default function ResultImport() {
               value={batchName}
               onChange={(e) => setBatchName(e.target.value)}
               placeholder="Save Batch Name (optional)"
-              className="h-7 w-40 px-2 rounded-lg bg-white border border-emerald-200 text-[11px] font-semibold text-slate-800 outline-none focus:border-emerald-500"
+              className="h-8 w-44 px-2.5 rounded-lg bg-white border border-emerald-200 text-xs font-semibold text-slate-800 outline-none focus:border-emerald-500"
               title="Name to save this loaded batch persistently"
             />
 
             <button
               type="button"
               onClick={handlePopulateStudents}
-              className="h-7 px-2.5 rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white text-[11px] font-bold flex items-center gap-1 shadow-sm cursor-pointer whitespace-nowrap shrink-0"
+              className="h-8 px-3 rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm cursor-pointer whitespace-nowrap shrink-0"
             >
-              <Users className="w-3 h-3" />
+              <Users className="w-3.5 h-3.5" />
               <span>Load Students</span>
             </button>
 
@@ -1419,9 +1559,9 @@ export default function ResultImport() {
               type="button"
               onClick={handleExecuteImport}
               disabled={isImporting || stats.actionable === 0}
-              className="h-7 px-2.5 rounded-lg bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-45 disabled:cursor-not-allowed text-white text-[11px] font-bold flex items-center gap-1 shadow-sm cursor-pointer whitespace-nowrap shrink-0"
+              className="h-8 px-3 rounded-lg bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-45 disabled:cursor-not-allowed text-white text-xs font-bold flex items-center gap-1.5 shadow-sm cursor-pointer whitespace-nowrap shrink-0"
             >
-              <CheckCircle2 className="w-3 h-3" />
+              <CheckCircle2 className="w-3.5 h-3.5" />
               <span>{isImporting ? 'Importing...' : `Confirm Import (${stats.actionable})`}</span>
             </button>
           </div>
@@ -1432,40 +1572,40 @@ export default function ResultImport() {
               type="button"
               onClick={() => setView('grid')}
               className={cn(
-                'h-7 px-2.5 rounded-lg border text-[11px] font-bold flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0 transition-all',
+                'h-8 px-3 rounded-lg border text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-all',
                 view === 'grid'
                   ? 'bg-gradient-to-r from-indigo-600 to-blue-600 text-white border-indigo-600 shadow-sm'
                   : 'bg-white text-indigo-700 border-indigo-200 hover:bg-indigo-50'
               )}
             >
-              <Table2 className="w-3 h-3" />
+              <Table2 className="w-3.5 h-3.5" />
               <span>Entry Grid</span>
             </button>
             <button
               type="button"
               onClick={() => setView('preview')}
               className={cn(
-                'h-7 px-2.5 rounded-lg border text-[11px] font-bold flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0 transition-all',
+                'h-8 px-3 rounded-lg border text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-all',
                 view === 'preview'
                   ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white border-emerald-600 shadow-sm'
                   : 'bg-white text-emerald-700 border-emerald-200 hover:bg-emerald-50'
               )}
             >
-              <Eye className="w-3 h-3" />
+              <Eye className="w-3.5 h-3.5" />
               <span>Preview</span>
-              <span className="font-mono text-[10px] tabular-nums opacity-85">{stats.valid}</span>
+              <span className="font-mono text-[11px] tabular-nums opacity-85">{stats.valid}</span>
             </button>
             <button
               type="button"
               onClick={() => setView('paste')}
               className={cn(
-                'h-7 px-2.5 rounded-lg border text-[11px] font-bold flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0 transition-all',
+                'h-8 px-3 rounded-lg border text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-all',
                 view === 'paste'
                   ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-white border-amber-500 shadow-sm'
                   : 'bg-white text-amber-800 border-amber-200 hover:bg-amber-50'
               )}
             >
-              <ClipboardPaste className="w-3 h-3" />
+              <ClipboardPaste className="w-3.5 h-3.5" />
               <span>Paste / Drop</span>
             </button>
           </div>
@@ -1473,8 +1613,8 @@ export default function ResultImport() {
 
         {/* Parse Error Strip */}
         {parseError && (
-          <div className="px-3 py-1.5 bg-rose-50 border-b border-rose-200 text-rose-700 text-[11px] font-bold flex items-center gap-1.5">
-            <XCircle className="w-3.5 h-3.5 shrink-0" />
+          <div className="px-3 py-1.5 bg-rose-50 border-b border-rose-200 text-rose-700 text-xs font-bold flex items-center gap-1.5">
+            <XCircle className="w-4 h-4 shrink-0" />
             <span>{parseError}</span>
           </div>
         )}
@@ -1483,24 +1623,33 @@ export default function ResultImport() {
         {view === 'grid' && (
           <>
             {/* Compact Grid Sub-Toolbar */}
-            <div className="px-2 py-1 border-b border-slate-200 bg-slate-50/90 flex flex-wrap items-center justify-between gap-1.5">
-              <div className="flex flex-wrap items-center gap-1">
+            <div className="px-2 py-1.5 border-b border-slate-200 bg-slate-50/90 flex flex-wrap items-center justify-between gap-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => setGridData((prev) => [...prev, Array(prev[0].length).fill('')])}
-                  className="h-6 px-2 rounded-md bg-white border border-slate-300 hover:bg-indigo-50 hover:border-indigo-300 text-slate-800 text-[11px] font-bold cursor-pointer whitespace-nowrap"
+                  className="h-7 px-2.5 rounded-md bg-white border border-slate-300 hover:bg-indigo-50 hover:border-indigo-300 text-slate-800 text-xs font-bold cursor-pointer whitespace-nowrap"
                 >
                   + Row
                 </button>
                 <button
                   type="button"
                   onClick={() => setGridData((prev) => prev.map((r) => [...r, '']))}
-                  className="h-6 px-2 rounded-md bg-white border border-slate-300 hover:bg-indigo-50 hover:border-indigo-300 text-slate-800 text-[11px] font-bold cursor-pointer whitespace-nowrap"
+                  className="h-7 px-2.5 rounded-md bg-white border border-slate-300 hover:bg-indigo-50 hover:border-indigo-300 text-slate-800 text-xs font-bold cursor-pointer whitespace-nowrap"
                 >
                   + Column
                 </button>
+                <button
+                  type="button"
+                  onClick={handleSortGridByRoll}
+                  className="h-7 px-2.5 rounded-md bg-indigo-50 border border-indigo-300 hover:bg-indigo-100 text-indigo-800 text-xs font-bold cursor-pointer whitespace-nowrap flex items-center gap-1"
+                  title="Sort all rows strictly by Roll No series (matched with student name & register)"
+                >
+                  <ArrowUpDown className="w-3.5 h-3.5" />
+                  <span>Sort by Roll</span>
+                </button>
 
-                <div className="h-4 w-px bg-slate-300 mx-0.5 hidden sm:block" />
+                <div className="h-5 w-px bg-slate-300 mx-0.5 hidden sm:block" />
 
                 {/* Quick Add Subject */}
                 <div className="flex flex-wrap items-center gap-1 bg-indigo-50/80 border border-indigo-200/80 rounded-lg p-0.5">
@@ -1510,7 +1659,7 @@ export default function ResultImport() {
                       const val = e.target.value;
                       setNewSubjectName(val === 'custom' ? '' : val);
                     }}
-                    className="h-5 px-1.5 bg-white border border-indigo-200 rounded text-[11px] font-bold text-indigo-800 outline-none cursor-pointer"
+                    className="h-6 px-2 bg-white border border-indigo-200 rounded text-xs font-bold text-indigo-800 outline-none cursor-pointer"
                   >
                     {SUBJECT_PRESETS.map((s) => (
                       <option key={s} value={s}>{s}</option>
@@ -1522,7 +1671,7 @@ export default function ResultImport() {
                     value={newSubjectName}
                     onChange={(e) => setNewSubjectName(e.target.value)}
                     placeholder="Subject"
-                    className="h-5 w-24 px-1.5 bg-white border border-indigo-200 rounded text-[11px] font-semibold outline-none focus:border-indigo-500"
+                    className="h-6 w-28 px-2 bg-white border border-indigo-200 rounded text-xs font-semibold outline-none focus:border-indigo-500"
                   />
                   <input
                     type="number"
@@ -1530,30 +1679,30 @@ export default function ResultImport() {
                     onChange={(e) => setNewSubjectMax(Number(e.target.value) || 0)}
                     placeholder="Max"
                     title="Max Marks"
-                    className="h-5 w-12 px-1 bg-white border border-indigo-200 rounded text-[11px] font-mono font-bold text-center outline-none focus:border-indigo-500 tabular-nums"
+                    className="h-6 w-14 px-1.5 bg-white border border-indigo-200 rounded text-xs font-mono font-bold text-center outline-none focus:border-indigo-500 tabular-nums"
                   />
                   <button
                     type="button"
                     onClick={handleAddSubjectColumn}
-                    className="h-5 px-2 bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 hover:to-blue-500 text-white rounded text-[10px] font-bold cursor-pointer whitespace-nowrap flex items-center gap-0.5"
+                    className="h-6 px-2.5 bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 hover:to-blue-500 text-white rounded text-xs font-bold cursor-pointer whitespace-nowrap flex items-center gap-0.5"
                   >
-                    <Plus className="w-3 h-3" /> Subject
+                    <Plus className="w-3.5 h-3.5" /> Subject
                   </button>
                 </div>
               </div>
 
               <div className="flex items-center gap-1.5">
                 {stats.overMax > 0 && (
-                  <span className="text-[10px] font-bold text-rose-700 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-md flex items-center gap-1">
-                    <AlertTriangle className="w-3 h-3" /> {stats.overMax} row(s) exceed max marks
+                  <span className="text-xs font-bold text-rose-700 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-md flex items-center gap-1">
+                    <AlertTriangle className="w-3.5 h-3.5" /> {stats.overMax} row(s) exceed max marks
                   </span>
                 )}
                 <button
                   type="button"
                   onClick={handleClearGrid}
-                  className="h-6 px-2 rounded-md bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-[11px] font-bold flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                  className="h-7 px-2.5 rounded-md bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-bold flex items-center gap-1 cursor-pointer whitespace-nowrap"
                 >
-                  <RotateCcw className="w-3 h-3" />
+                  <RotateCcw className="w-3.5 h-3.5" />
                   <span>Reset Grid</span>
                 </button>
               </div>
@@ -1561,10 +1710,10 @@ export default function ResultImport() {
 
             {/* Excel-Style Spreadsheet Table with Live Calculated Columns */}
             <div className="overflow-auto flex-1">
-              <table className="w-full table-auto border-collapse text-[11px] border border-slate-300 [&_th]:border [&_th]:border-slate-300/70 [&_td]:border [&_td]:border-slate-300">
+              <table className="w-full table-auto border-collapse text-[13px] border border-slate-300 [&_th]:border [&_th]:border-slate-300/70 [&_td]:border [&_td]:border-slate-300">
                 <thead className="sticky top-0 z-20 bg-gradient-to-r from-indigo-900 via-blue-900 to-cyan-800 text-white">
                   <tr>
-                    <th className="w-7 min-w-[28px] px-1 py-1 text-center text-[10px] font-bold select-none">#</th>
+                    <th className="w-8 min-w-[32px] px-1 py-1 text-center text-[11px] font-bold select-none">#</th>
                     {(gridData[0] || []).map((cell, ci) => {
                       const lower = (cell || '').toLowerCase().trim();
                       const isRollCol = lower.includes('roll');
@@ -1583,7 +1732,7 @@ export default function ResultImport() {
                             onPaste={(e) => handleGridPaste(e, 0, ci)}
                             placeholder="Header"
                             className={cn(
-                              'w-full h-7 bg-transparent text-white placeholder-white/50 font-bold text-[10px] uppercase tracking-wide outline-none focus:bg-white/15',
+                              'w-full h-8 bg-transparent text-white placeholder-white/50 font-bold text-[11px] uppercase tracking-wide outline-none focus:bg-white/15',
                               isRollCol
                                 ? 'px-1 text-center'
                                 : hasFillMenu
@@ -1636,10 +1785,10 @@ export default function ResultImport() {
                         </th>
                       );
                     })}
-                    <th className="w-px whitespace-nowrap px-1.5 py-1 text-right text-[10px] font-bold uppercase tracking-wide bg-slate-900/60">Total</th>
-                    <th className="w-px whitespace-nowrap px-1.5 py-1 text-right text-[10px] font-bold uppercase tracking-wide bg-slate-900/60">%</th>
-                    <th className="w-px whitespace-nowrap px-1.5 py-1 text-center text-[10px] font-bold uppercase tracking-wide bg-slate-900/60">Grade</th>
-                    <th className="w-px whitespace-nowrap px-1.5 py-1 text-center text-[10px] font-bold uppercase tracking-wide bg-slate-900/60">Status</th>
+                    <th className="w-px whitespace-nowrap px-2 py-1 text-right text-[11px] font-bold uppercase tracking-wide bg-slate-900/60">Total</th>
+                    <th className="w-px whitespace-nowrap px-2 py-1 text-right text-[11px] font-bold uppercase tracking-wide bg-slate-900/60">%</th>
+                    <th className="w-px whitespace-nowrap px-2 py-1 text-center text-[11px] font-bold uppercase tracking-wide bg-slate-900/60">Grade</th>
+                    <th className="w-px whitespace-nowrap px-2 py-1 text-center text-[11px] font-bold uppercase tracking-wide bg-slate-900/60">Status</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1648,7 +1797,7 @@ export default function ResultImport() {
                     const audit = auditByRowNumber.get(ri);
                     return (
                       <tr key={`row-${ri}`} className={ri % 2 === 0 ? 'bg-slate-50/55' : 'bg-white'}>
-                        <td className="text-center font-mono text-[10px] font-bold text-slate-500 bg-slate-100/80 relative group select-none p-0 h-7">
+                        <td className="text-center font-mono text-xs font-bold text-slate-500 bg-slate-100/80 relative group select-none p-0 h-8">
                           <span className="group-hover:hidden">{ri}</span>
                           {gridData.length > 2 && (
                             <button
@@ -1657,7 +1806,7 @@ export default function ResultImport() {
                               className="hidden group-hover:flex w-full h-full items-center justify-center text-rose-600 bg-rose-50 hover:bg-rose-100 cursor-pointer"
                               title="Delete row"
                             >
-                              <Trash2 className="w-3 h-3" />
+                              <Trash2 className="w-3.5 h-3.5" />
                             </button>
                           )}
                         </td>
@@ -1674,7 +1823,7 @@ export default function ResultImport() {
                                 <select
                                   value={cell}
                                   onChange={(e) => updateCell(ri, ci, e.target.value)}
-                                  className="w-full h-7 px-1 bg-transparent text-teal-900 font-bold text-[11px] outline-none focus:bg-teal-100/60 cursor-pointer"
+                                  className="w-full h-8 px-1.5 bg-transparent text-teal-900 font-bold text-[13px] outline-none focus:bg-teal-100/60 cursor-pointer"
                                 >
                                   <option value="">Class</option>
                                   {CLASSES.map((c) => (
@@ -1692,7 +1841,7 @@ export default function ResultImport() {
                                 <select
                                   value={cell}
                                   onChange={(e) => updateCell(ri, ci, e.target.value)}
-                                  className="w-full h-7 px-1 bg-transparent text-violet-900 font-semibold text-[11px] outline-none focus:bg-violet-100/60 cursor-pointer"
+                                  className="w-full h-8 px-1.5 bg-transparent text-violet-900 font-semibold text-[13px] outline-none focus:bg-violet-100/60 cursor-pointer"
                                 >
                                   <option value="">Exam</option>
                                   {EXAMS.map((ex) => (
@@ -1722,7 +1871,7 @@ export default function ResultImport() {
                                 onPaste={(e) => handleGridPaste(e, ri, ci)}
                                 placeholder={subjectInfo ? `0-${subjectInfo.maxMarks}` : ''}
                                 className={cn(
-                                  'w-full h-7 bg-transparent outline-none focus:ring-2 focus:ring-inset focus:ring-indigo-500 text-[11px]',
+                                  'w-full h-8 bg-transparent outline-none focus:ring-2 focus:ring-inset focus:ring-indigo-500 text-[13px]',
                                   isRollCol ? 'px-1 text-center font-mono tabular-nums' : 'px-1.5',
                                   isIdentity && 'font-bold text-indigo-950',
                                   subjectInfo && 'text-right font-mono tabular-nums'
@@ -1790,34 +1939,34 @@ export default function ResultImport() {
                     type="button"
                     onClick={() => setPreviewFilter(chip.id)}
                     className={cn(
-                      'h-6 px-2 rounded-md border text-[11px] font-bold flex items-center gap-1 cursor-pointer whitespace-nowrap',
+                      'h-7 px-2.5 rounded-md border text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap',
                       previewFilter === chip.id ? chip.active : chip.idle
                     )}
                   >
                     <span>{chip.label}</span>
-                    <span className="font-mono text-[10px] tabular-nums opacity-85">{chip.count}</span>
+                    <span className="font-mono text-[11px] tabular-nums opacity-85">{chip.count}</span>
                   </button>
                 ))}
               </div>
-              <span className="text-[11px] font-bold text-slate-600">
+              <span className="text-xs font-bold text-slate-600">
                 Action on Duplicates:{' '}
                 <strong className="text-fuchsia-700 uppercase">{duplicateMode}</strong>
               </span>
             </div>
 
             <div className="overflow-auto flex-1">
-              <table className="w-full text-left text-[11px] border-collapse border border-slate-300 [&_th]:border [&_th]:border-slate-300/60 [&_td]:border [&_td]:border-slate-300">
-                <thead className="sticky top-0 z-10 bg-gradient-to-r from-emerald-900 via-teal-800 to-cyan-800 text-white uppercase tracking-wide text-[10px]">
+              <table className="w-full text-left text-[13px] border-collapse border border-slate-300 [&_th]:border [&_th]:border-slate-300/60 [&_td]:border [&_td]:border-slate-300">
+                <thead className="sticky top-0 z-10 bg-gradient-to-r from-emerald-900 via-teal-800 to-cyan-800 text-white uppercase tracking-wide text-[11px]">
                   <tr>
-                    <th className="px-1.5 py-1 w-px whitespace-nowrap text-center">Roll No</th>
-                    <th className="px-2 py-1 whitespace-nowrap">Student Name</th>
-                    <th className="px-1.5 py-1 w-px whitespace-nowrap">Adm No</th>
-                    <th className="px-1.5 py-1 w-px whitespace-nowrap">Class &amp; Exam</th>
-                    <th className="px-1.5 py-1 w-px whitespace-nowrap text-center">Subj.</th>
-                    <th className="px-1.5 py-1 w-px whitespace-nowrap text-right">Total / %</th>
-                    <th className="px-1.5 py-1 w-px whitespace-nowrap text-center">Grade</th>
-                    <th className="px-1.5 py-1 w-px whitespace-nowrap text-center">Mode</th>
-                    <th className="px-2 py-1 whitespace-nowrap">Auto-Remark</th>
+                    <th className="px-2 py-1.5 w-px whitespace-nowrap text-center">Roll No</th>
+                    <th className="px-2.5 py-1.5 whitespace-nowrap">Student Name</th>
+                    <th className="px-2 py-1.5 w-px whitespace-nowrap">Adm No</th>
+                    <th className="px-2 py-1.5 w-px whitespace-nowrap">Class &amp; Exam</th>
+                    <th className="px-2 py-1.5 w-px whitespace-nowrap text-center">Subj.</th>
+                    <th className="px-2 py-1.5 w-px whitespace-nowrap text-right">Total / %</th>
+                    <th className="px-2 py-1.5 w-px whitespace-nowrap text-center">Grade</th>
+                    <th className="px-2 py-1.5 w-px whitespace-nowrap text-center">Mode</th>
+                    <th className="px-2.5 py-1.5 whitespace-nowrap">Auto-Remark</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1829,41 +1978,58 @@ export default function ResultImport() {
                         idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/70'
                       )}
                     >
-                      <td className="px-1.5 py-1 text-center font-mono font-bold text-indigo-800 bg-indigo-50/35 tabular-nums whitespace-nowrap">
+                      <td
+                        className={cn(
+                          'px-2 py-1.5 text-center font-mono font-bold tabular-nums whitespace-nowrap',
+                          row.rollMismatch
+                            ? 'bg-amber-50 text-amber-800'
+                            : 'text-indigo-800 bg-indigo-50/35'
+                        )}
+                        title={
+                          row.rollMismatch
+                            ? `Sheet had Roll ${row.sheetRoll}, matched student register Roll ${row.roll}`
+                            : undefined
+                        }
+                      >
                         {row.roll || '-'}
+                        {row.rollMismatch && row.sheetRoll && (
+                          <span className="ml-1 text-[10px] font-semibold text-amber-700">
+                            (was {row.sheetRoll})
+                          </span>
+                        )}
                       </td>
-                      <td className="px-2 py-1 font-bold text-slate-900 whitespace-nowrap">
+                      <td className="px-2.5 py-1.5 font-bold text-slate-900 whitespace-nowrap">
                         {row.studentName}
                         {!row.isMatchedStudent && (
-                          <span className="ml-1.5 text-[10px] font-bold text-amber-700" title="Admission ID not found in active students list">
+                          <span className="ml-1.5 text-[11px] font-bold text-amber-700" title="Admission ID not found in active students list">
                             (Unmatched)
                           </span>
                         )}
                       </td>
-                      <td className="px-1.5 py-1 font-mono font-semibold text-slate-700 tabular-nums whitespace-nowrap">{row.studentId}</td>
-                      <td className="px-1.5 py-1 whitespace-nowrap">
+                      <td className="px-2 py-1.5 font-mono font-semibold text-slate-700 tabular-nums whitespace-nowrap">{row.studentId}</td>
+                      <td className="px-2 py-1.5 whitespace-nowrap">
                         <span className="font-bold text-teal-800">{row.className}</span>
                         <span className="mx-1 text-slate-300">·</span>
                         <span className="text-violet-700 font-semibold">{row.examName}</span>
                       </td>
                       <td
-                        className="px-1.5 py-1 text-center font-mono font-bold text-slate-700 whitespace-nowrap"
+                        className="px-2 py-1.5 text-center font-mono font-bold text-slate-700 whitespace-nowrap"
                         title={row.subjects.map((s) => `${s.subject}: ${s.obtainedMarks}/${s.maxMarks}`).join(', ')}
                       >
                         {row.subjects.length}
                       </td>
-                      <td className="px-1.5 py-1 text-right font-mono tabular-nums whitespace-nowrap">
+                      <td className="px-2 py-1.5 text-right font-mono tabular-nums whitespace-nowrap">
                         <span className="text-slate-600">{row.totalMarks}/{row.totalMax}</span>
                         <span className="ml-1.5 font-black text-slate-900">{row.percentage}%</span>
                       </td>
                       <td className={cn(
-                        'px-1.5 py-1 text-center font-black font-mono whitespace-nowrap',
+                        'px-2 py-1.5 text-center font-black font-mono whitespace-nowrap',
                         row.status === 'Pass' ? 'bg-emerald-50/85 text-emerald-800' : 'bg-rose-50/85 text-rose-700'
                       )}>
                         {row.grade} · {row.status}
                       </td>
                       <td className={cn(
-                        'px-1.5 py-1 text-center font-black text-[10px] uppercase tracking-wide whitespace-nowrap',
+                        'px-2 py-1.5 text-center font-black text-[11px] uppercase tracking-wide whitespace-nowrap',
                         !row.isDuplicate
                           ? 'bg-cyan-50 text-cyan-800'
                           : duplicateMode === 'skip'
@@ -1922,14 +2088,14 @@ export default function ResultImport() {
               <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 text-white flex items-center justify-center shadow-md mb-3">
                 <FileUp className="w-6 h-6" />
               </div>
-              <h3 className="text-sm font-black text-slate-900">Drop Excel / CSV File</h3>
-              <p className="text-xs text-slate-600 mt-1 mb-3">
+              <h3 className="text-base font-black text-slate-900">Drop Excel / CSV File</h3>
+              <p className="text-[13px] text-slate-600 mt-1 mb-3">
                 Supports <span className="font-mono font-bold">.xlsx</span>, <span className="font-mono font-bold">.xls</span>, and <span className="font-mono font-bold">.csv</span>
               </p>
-              <span className="h-8 px-4 rounded-lg bg-gradient-to-r from-sky-500 to-blue-600 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-sm">
-                <Upload className="w-3.5 h-3.5" /> Browse File
+              <span className="h-9 px-4 rounded-lg bg-gradient-to-r from-sky-500 to-blue-600 text-white text-[13px] font-bold inline-flex items-center gap-1.5 shadow-sm">
+                <Upload className="w-4 h-4" /> Browse File
               </span>
-              <p className="text-[10px] text-slate-500 mt-4 leading-relaxed">
+              <p className="text-xs text-slate-500 mt-4 leading-relaxed">
                 Use clean subject headers like <strong className="font-mono text-indigo-700">Math</strong>, <strong className="font-mono text-indigo-700">Science</strong>, <strong className="font-mono text-indigo-700">English</strong> (max marks use the <strong className="text-slate-700">Max</strong> setting above). Leave Remarks blank for auto-remarks.
               </p>
               <button
@@ -1938,9 +2104,9 @@ export default function ResultImport() {
                   e.stopPropagation();
                   handleDownloadTemplate();
                 }}
-                className="mt-3 h-7 px-3 rounded-lg bg-white hover:bg-amber-50 border border-amber-300 text-amber-800 text-[11px] font-bold inline-flex items-center gap-1.5 shadow-2xs cursor-pointer whitespace-nowrap"
+                className="mt-3 h-8 px-3.5 rounded-lg bg-white hover:bg-amber-50 border border-amber-300 text-amber-800 text-xs font-bold inline-flex items-center gap-1.5 shadow-2xs cursor-pointer whitespace-nowrap"
               >
-                <Download className="w-3.5 h-3.5" /> Download Excel Format
+                <Download className="w-4 h-4" /> Download Excel Format
               </button>
             </div>
 
@@ -1949,13 +2115,13 @@ export default function ResultImport() {
               <div className="px-3 py-2 bg-gradient-to-r from-amber-500 to-orange-500 text-white flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5">
                   <ClipboardPaste className="w-4 h-4" />
-                  <h3 className="text-xs font-black uppercase tracking-wider">Quick Paste from Excel / Google Sheets</h3>
+                  <h3 className="text-sm font-black uppercase tracking-wide">Quick Paste from Excel / Google Sheets</h3>
                 </div>
                 <button
                   type="button"
                   onClick={handleParseRawText}
                   disabled={!rawPasteText.trim()}
-                  className="h-6 px-3 rounded-md bg-white text-amber-800 hover:bg-amber-50 disabled:opacity-50 text-[11px] font-black cursor-pointer whitespace-nowrap"
+                  className="h-7 px-3 rounded-md bg-white text-amber-800 hover:bg-amber-50 disabled:opacity-50 text-xs font-black cursor-pointer whitespace-nowrap"
                 >
                   Parse into Preview
                 </button>
@@ -1964,26 +2130,26 @@ export default function ResultImport() {
               {/* Dynamic Excel Format Strip matching active Entry Grid headers */}
               <div className="border-b border-indigo-200/80 bg-indigo-50/50 px-2.5 py-2 space-y-1.5">
                 <div className="flex flex-wrap items-center justify-between gap-1.5">
-                  <div className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wide text-indigo-900">
-                    <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                  <div className="flex items-center gap-1.5 text-xs font-black uppercase tracking-wide text-indigo-900">
+                    <FileSpreadsheet className="w-4 h-4 text-emerald-600 shrink-0" />
                     <span>Exact Excel Format ({excelFormatSample.headers.length} Columns)</span>
                   </div>
-                  <div className="flex flex-wrap items-center gap-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <button
                       type="button"
                       onClick={() => copyToClipboard(excelFormatSample.headerTsv, 'Excel headers')}
-                      className="h-5 px-2 rounded bg-white hover:bg-indigo-100 border border-indigo-200 text-indigo-800 text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                      className="h-6 px-2.5 rounded bg-white hover:bg-indigo-100 border border-indigo-200 text-indigo-800 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
                       title="Copy tab-separated header row to paste into Excel Row 1"
                     >
-                      <Copy className="w-2.5 h-2.5" /> Copy Headers
+                      <Copy className="w-3 h-3" /> Copy Headers
                     </button>
                     <button
                       type="button"
                       onClick={() => copyToClipboard(excelFormatSample.fullTsv, 'Excel header + sample row')}
-                      className="h-5 px-2 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                      className="h-6 px-2.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
                       title="Copy header + sample row for Excel / Sheets"
                     >
-                      <Copy className="w-2.5 h-2.5" /> Copy Format
+                      <Copy className="w-3 h-3" /> Copy Format
                     </button>
                     <button
                       type="button"
@@ -1991,22 +2157,22 @@ export default function ResultImport() {
                         setRawPasteText(excelFormatSample.fullTsv);
                         showNotice('info', 'Header + sample row inserted below. Edit or paste your Excel rows underneath.');
                       }}
-                      className="h-5 px-2 rounded bg-amber-500 hover:bg-amber-400 text-white text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                      className="h-6 px-2.5 rounded bg-amber-500 hover:bg-amber-400 text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
                       title="Insert this format directly into the paste box below"
                     >
-                      <ClipboardPaste className="w-2.5 h-2.5" /> Fill Box
+                      <ClipboardPaste className="w-3 h-3" /> Fill Box
                     </button>
                   </div>
                 </div>
 
                 <div className="overflow-x-auto rounded border border-indigo-200/80 bg-white">
-                  <table className="w-full table-auto border-collapse text-[10px] [&_th]:border [&_th]:border-slate-300/70 [&_td]:border [&_td]:border-slate-200">
+                  <table className="w-full table-auto border-collapse text-xs [&_th]:border [&_th]:border-slate-300/70 [&_td]:border [&_td]:border-slate-200">
                     <thead className="bg-gradient-to-r from-indigo-900 via-blue-900 to-cyan-800 text-white">
                       <tr>
                         {excelFormatSample.headers.map((hdr, idx) => (
                           <th
                             key={`fmt-h-${idx}`}
-                            className="px-1.5 py-1 w-px whitespace-nowrap font-bold uppercase tracking-wide text-left"
+                            className="px-2 py-1.5 w-px whitespace-nowrap font-bold uppercase tracking-wide text-left"
                           >
                             {hdr}
                           </th>
@@ -2018,7 +2184,7 @@ export default function ResultImport() {
                         {excelFormatSample.sampleRow.map((val, idx) => (
                           <td
                             key={`fmt-v-${idx}`}
-                            className="px-1.5 py-1 w-px whitespace-nowrap"
+                            className="px-2 py-1.5 w-px whitespace-nowrap"
                           >
                             {val || <span className="text-slate-400 italic">auto</span>}
                           </td>
@@ -2033,14 +2199,14 @@ export default function ResultImport() {
                 value={rawPasteText}
                 onChange={(e) => setRawPasteText(e.target.value)}
                 placeholder={`Paste tab-separated (Excel/Sheets) or comma-separated (CSV) rows matching the header format above...\n\nExample:\n${excelFormatSample.fullTsv}`}
-                className="flex-1 min-h-[210px] p-3 font-mono text-[11px] text-slate-800 outline-none resize-none bg-slate-50/40"
+                className="flex-1 min-h-[210px] p-3 font-mono text-[13px] text-slate-800 outline-none resize-none bg-slate-50/40"
               />
             </div>
           </div>
         )}
 
         {/* Compact Summary Footer */}
-        <div className="px-3 py-1.5 bg-gradient-to-r from-slate-50 via-indigo-50/40 to-emerald-50/40 border-t border-indigo-200/80 flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold text-slate-600 tabular-nums">
+        <div className="px-3 py-1.5 bg-gradient-to-r from-slate-50 via-indigo-50/40 to-emerald-50/40 border-t border-indigo-200/80 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-slate-600 tabular-nums">
           <div className="flex flex-wrap items-center gap-3">
             <span>Rows: <strong className="text-slate-900">{gridData.length - 1}</strong></span>
             <span>Subjects: <strong className="text-indigo-700">{headerMeta.subjectCols.length}</strong></span>
