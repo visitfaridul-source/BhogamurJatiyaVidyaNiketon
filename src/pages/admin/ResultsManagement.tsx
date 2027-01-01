@@ -1690,33 +1690,33 @@ export default function ResultsManagement() {
           </div>
         </div>
 
-        {/* Color-Coded Workspace Tab Bar + Class Selector */}
-        <div className="rounded-b-xl bg-gradient-to-r from-blue-100/80 via-indigo-100/75 to-teal-100/70 border-t border-indigo-200 px-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
-          <div className="flex items-center gap-2 overflow-x-auto scrollbar-none py-2.5">
+        {/* Deep Navy Workspace Tab Bar + Class Selector */}
+        <div className="rounded-b-xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 border-t border-white/15 px-3 sm:px-4 py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+          <div className="bg-slate-950/80 p-1 rounded-lg border border-white/15 flex items-center gap-1 overflow-x-auto scrollbar-none w-full sm:w-auto">
             {[
               {
                 id: 'records' as const,
                 label: 'Records',
                 icon: ClipboardList,
-                activeClass: 'bg-blue-600 text-white border-blue-600 shadow-sm',
-                inactiveClass: 'bg-blue-50 text-blue-800 border-blue-200 hover:bg-blue-100',
-                iconInactive: 'text-blue-600'
+                activeClass: 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white border-blue-400/50 shadow-sm',
+                inactiveClass: 'bg-transparent text-slate-200 border-transparent hover:text-white hover:bg-white/10',
+                iconInactive: 'text-sky-300'
               },
               {
                 id: 'analytics' as const,
                 label: 'Analytics',
                 icon: BarChart3,
-                activeClass: 'bg-violet-600 text-white border-violet-600 shadow-sm',
-                inactiveClass: 'bg-violet-50 text-violet-800 border-violet-200 hover:bg-violet-100',
-                iconInactive: 'text-violet-600'
+                activeClass: 'bg-gradient-to-r from-violet-600 to-purple-600 text-white border-violet-400/50 shadow-sm',
+                inactiveClass: 'bg-transparent text-slate-200 border-transparent hover:text-white hover:bg-white/10',
+                iconInactive: 'text-violet-300'
               },
               {
                 id: 'merit' as const,
                 label: 'Merit List',
                 icon: Award,
-                activeClass: 'bg-amber-500 text-white border-amber-500 shadow-sm',
-                inactiveClass: 'bg-amber-50 text-amber-900 border-amber-300/80 hover:bg-amber-100',
-                iconInactive: 'text-amber-600'
+                activeClass: 'bg-gradient-to-r from-amber-600 to-orange-600 text-white border-amber-400/50 shadow-sm',
+                inactiveClass: 'bg-transparent text-slate-200 border-transparent hover:text-white hover:bg-white/10',
+                iconInactive: 'text-amber-300'
               },
               ...(!isStudentOrParent
                 ? [
@@ -1724,9 +1724,9 @@ export default function ResultsManagement() {
                       id: 'rules' as const,
                       label: 'Portal & Rules',
                       icon: SlidersHorizontal,
-                      activeClass: 'bg-teal-600 text-white border-teal-600 shadow-sm',
-                      inactiveClass: 'bg-teal-50 text-teal-800 border-teal-200 hover:bg-teal-100',
-                      iconInactive: 'text-teal-600'
+                      activeClass: 'bg-gradient-to-r from-teal-600 to-emerald-600 text-white border-teal-400/50 shadow-sm',
+                      inactiveClass: 'bg-transparent text-slate-200 border-transparent hover:text-white hover:bg-white/10',
+                      iconInactive: 'text-teal-300'
                     }
                   ]
                 : [])
@@ -1739,21 +1739,21 @@ export default function ResultsManagement() {
                   type="button"
                   onClick={() => setActiveWorkspaceTab(tab.id)}
                   className={cn(
-                    'h-8 px-3.5 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer',
+                    'h-8 px-3 rounded-md border text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-all whitespace-nowrap shrink-0 cursor-pointer flex-1 sm:flex-none',
                     active ? tab.activeClass : tab.inactiveClass
                   )}
                 >
-                  <Icon className={cn('w-3.5 h-3.5', active ? 'text-white' : tab.iconInactive)} />
+                  <Icon className={cn('w-3.5 h-3.5 shrink-0', active ? 'text-white' : tab.iconInactive)} />
                   <span>{tab.label}</span>
                 </button>
               );
             })}
           </div>
 
-          <div className="flex items-center pb-2.5 sm:pb-0">
-            <div className="inline-flex items-center rounded-lg overflow-hidden border border-indigo-400/70 bg-white shadow-xs">
+          <div className="flex items-center justify-between sm:justify-end gap-2 w-full sm:w-auto shrink-0">
+            <div className="inline-flex items-center w-full sm:w-auto rounded-lg overflow-hidden border border-cyan-400/50 bg-white shadow-xs">
               <label
-                className="h-8 px-3 inline-flex items-center bg-indigo-600 text-white text-xs font-semibold whitespace-nowrap"
+                className="h-8 px-3 inline-flex items-center bg-indigo-600 text-white text-[11px] font-bold uppercase tracking-wider whitespace-nowrap shrink-0"
                 htmlFor="global-result-class"
               >
                 Class
@@ -1768,7 +1768,7 @@ export default function ResultsManagement() {
                   setSectionFilter('ALL');
                   setSelectedResultIds([]);
                 }}
-                className="h-8 px-2.5 bg-indigo-50/60 text-xs font-semibold text-indigo-950 focus:outline-none focus:bg-white transition-colors cursor-pointer"
+                className="h-8 flex-1 sm:flex-none min-w-[110px] px-2.5 bg-white text-xs font-bold text-slate-900 focus:outline-none focus:bg-cyan-50/40 transition-colors cursor-pointer"
               >
                 {uniqueClasses.map((className) => (
                   <option key={className} value={className}>
@@ -1953,54 +1953,88 @@ export default function ResultsManagement() {
 
           {/* Main Results Register Card */}
           <div className="bg-white rounded-xl border border-slate-200 overflow-hidden flex flex-col min-h-[420px] max-h-[calc(100vh-260px)]">
-            {/* Clean Two-Zone Filter Toolbar */}
-            <div className="px-4 py-2.5 border-b border-slate-200 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-2.5 bg-white">
-              {/* Calm Segmented Exam Filter */}
-              <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg overflow-x-auto scrollbar-none w-fit max-w-full">
-                {[
-                  { id: 'ALL', label: 'All Exams', count: examCounts.ALL },
-                  { id: 'Unit Test 1', label: 'Unit 1', count: examCounts.ut1 },
-                  { id: 'Unit Test 2', label: 'Unit 2', count: examCounts.ut2 },
-                  { id: 'Half Yearly Examination', label: 'Half Yearly', count: examCounts.hy },
-                  { id: 'Annual Examination', label: 'Annual', count: examCounts.annual }
-                ].map((tab) => {
-                  const isActive = selectedExamFilter === tab.id;
-                  return (
+            {/* Structured Two-Row Deep-Accented Filter Toolbar */}
+            <div className="px-3 sm:px-4 py-2.5 border-b border-indigo-200/80 bg-gradient-to-r from-slate-100 via-indigo-50/50 to-slate-100 flex flex-col gap-2">
+              {/* Row 1: Deep Recessed Segmented Exam Filter */}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1 p-1 bg-slate-900 border border-indigo-900/60 rounded-lg overflow-x-auto scrollbar-none w-full sm:w-fit max-w-full shadow-xs">
+                  {[
+                    { id: 'ALL', label: 'All Exams', count: examCounts.ALL },
+                    { id: 'Unit Test 1', label: 'Unit 1', count: examCounts.ut1 },
+                    { id: 'Unit Test 2', label: 'Unit 2', count: examCounts.ut2 },
+                    { id: 'Half Yearly Examination', label: 'Half Yearly', count: examCounts.hy },
+                    { id: 'Annual Examination', label: 'Annual', count: examCounts.annual }
+                  ].map((tab) => {
+                    const isActive = selectedExamFilter === tab.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedExamFilter(tab.id);
+                          if (tab.id !== 'ALL') {
+                            setExportExcelExam(tab.id);
+                          }
+                        }}
+                        className={cn(
+                          'h-7 px-2.5 rounded-md text-xs font-bold transition-all flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer border',
+                          isActive
+                            ? 'bg-gradient-to-r from-indigo-600 to-blue-600 text-white border-indigo-400/50 shadow-sm'
+                            : 'bg-transparent text-slate-200 border-transparent hover:text-white hover:bg-white/10'
+                        )}
+                      >
+                        <span>{tab.label}</span>
+                        <span
+                          className={cn(
+                            'px-1.5 py-0.5 rounded font-mono text-[10px] leading-none tabular-nums',
+                            isActive ? 'bg-black/25 text-white' : 'bg-white/10 text-slate-200'
+                          )}
+                        >
+                          {tab.count}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="hidden xl:flex items-center gap-2 shrink-0">
+                  {hasActiveFilters && (
                     <button
-                      key={tab.id}
                       type="button"
-                      onClick={() => {
-                        setSelectedExamFilter(tab.id);
-                        if (tab.id !== 'ALL') {
-                          setExportExcelExam(tab.id);
-                        }
-                      }}
-                      className={cn(
-                        'h-7 px-2.5 rounded-md text-xs font-medium transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer',
-                        isActive
-                          ? 'bg-white text-slate-900 shadow-xs'
-                          : 'text-slate-600 hover:text-slate-900'
-                      )}
+                      onClick={resetTableFilters}
+                      className="h-8 px-2.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                     >
-                      <span>{tab.label}</span>
-                      <span className="text-[11px] font-mono tabular-nums text-slate-400">
-                        {tab.count}
-                      </span>
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      <span>Reset</span>
                     </button>
-                  );
-                })}
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const targetExam = selectedExamFilter !== 'ALL' ? selectedExamFilter : 'ALL';
+                      handleExportClassExcel(selectedClassFilter, targetExam, sectionFilter);
+                    }}
+                    disabled={isExportingExcel}
+                    className="h-8 px-3 rounded-lg bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-50 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-xs transition-all cursor-pointer whitespace-nowrap shrink-0"
+                    title={`Export ${selectedClassFilter} result sheet to Excel`}
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>Export Excel</span>
+                  </button>
+                </div>
               </div>
 
-              {/* Search, Section, Status, Reset & Quick Export */}
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="relative flex-1 sm:flex-initial sm:w-52">
-                  <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400 pointer-events-none" />
+              {/* Row 2: Search, Section, Status & Mobile Actions */}
+              <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                <div className="relative flex-1 min-w-0 sm:max-w-xs">
+                  <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-indigo-500 pointer-events-none" />
                   <input
                     type="text"
                     placeholder="Search name, ID, or roll"
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
-                    className="w-full h-8 pl-8 pr-7 bg-white border border-slate-200 rounded-lg text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-slate-400 transition-colors"
+                    className="w-full h-8 pl-8 pr-7 bg-white border border-indigo-200/90 rounded-lg text-xs font-medium text-slate-900 placeholder:text-slate-400 shadow-xs focus:outline-none focus:ring-2 focus:ring-indigo-400/50 focus:border-indigo-500 transition-colors"
                   />
                   {searchTerm && (
                     <button
@@ -2014,57 +2048,64 @@ export default function ResultsManagement() {
                   )}
                 </div>
 
-                {availableSections.length > 0 && (
+                <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 flex-1 sm:flex-none">
+                  {availableSections.length > 0 && (
+                    <select
+                      aria-label="Filter by Section"
+                      value={sectionFilter}
+                      onChange={(e) => setSectionFilter(e.target.value)}
+                      className="h-8 w-full sm:w-auto px-2.5 bg-white border border-indigo-200/90 rounded-lg text-xs font-bold text-slate-800 shadow-xs focus:outline-none focus:ring-2 focus:ring-indigo-400/50 focus:border-indigo-500 transition-colors cursor-pointer"
+                    >
+                      <option value="ALL">All Sections</option>
+                      {availableSections.map((sec) => (
+                        <option key={sec} value={sec}>
+                          Sec {sec}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+
                   <select
-                    aria-label="Filter by Section"
-                    value={sectionFilter}
-                    onChange={(e) => setSectionFilter(e.target.value)}
-                    className="h-8 px-2.5 bg-white border border-slate-200 rounded-lg text-xs font-medium text-slate-700 focus:outline-none focus:border-slate-400 transition-colors cursor-pointer"
+                    aria-label="Filter by Status"
+                    value={statusFilter}
+                    onChange={(e) => setStatusFilter(e.target.value as 'ALL' | 'Pass' | 'Fail')}
+                    className={cn(
+                      'h-8 w-full sm:w-auto px-2.5 bg-white border border-indigo-200/90 rounded-lg text-xs font-bold text-slate-800 shadow-xs focus:outline-none focus:ring-2 focus:ring-indigo-400/50 focus:border-indigo-500 transition-colors cursor-pointer',
+                      availableSections.length === 0 && 'col-span-2'
+                    )}
                   >
-                    <option value="ALL">All Sections</option>
-                    {availableSections.map((sec) => (
-                      <option key={sec} value={sec}>
-                        Sec {sec}
-                      </option>
-                    ))}
+                    <option value="ALL">All Status</option>
+                    <option value="Pass">Passed</option>
+                    <option value="Fail">Failed</option>
                   </select>
-                )}
+                </div>
 
-                <select
-                  aria-label="Filter by Status"
-                  value={statusFilter}
-                  onChange={(e) => setStatusFilter(e.target.value as 'ALL' | 'Pass' | 'Fail')}
-                  className="h-8 px-2.5 bg-white border border-slate-200 rounded-lg text-xs font-medium text-slate-700 focus:outline-none focus:border-slate-400 transition-colors cursor-pointer"
-                >
-                  <option value="ALL">All Status</option>
-                  <option value="Pass">Passed</option>
-                  <option value="Fail">Failed</option>
-                </select>
+                <div className="flex xl:hidden items-center gap-2 sm:ml-auto">
+                  {hasActiveFilters && (
+                    <button
+                      type="button"
+                      onClick={resetTableFilters}
+                      className="h-8 flex-1 sm:flex-none justify-center px-2.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      <span>Reset</span>
+                    </button>
+                  )}
 
-                {hasActiveFilters && (
                   <button
                     type="button"
-                    onClick={resetTableFilters}
-                    className="h-8 px-2.5 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 text-xs font-medium inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                    onClick={() => {
+                      const targetExam = selectedExamFilter !== 'ALL' ? selectedExamFilter : 'ALL';
+                      handleExportClassExcel(selectedClassFilter, targetExam, sectionFilter);
+                    }}
+                    disabled={isExportingExcel}
+                    className="h-8 flex-1 sm:flex-none justify-center px-3 rounded-lg bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-50 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-xs transition-all cursor-pointer whitespace-nowrap shrink-0"
+                    title={`Export ${selectedClassFilter} result sheet to Excel`}
                   >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                    <span>Reset</span>
+                    <Download className="w-3.5 h-3.5" />
+                    <span>Export Excel</span>
                   </button>
-                )}
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    const targetExam = selectedExamFilter !== 'ALL' ? selectedExamFilter : 'ALL';
-                    handleExportClassExcel(selectedClassFilter, targetExam, sectionFilter);
-                  }}
-                  disabled={isExportingExcel}
-                  className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-50 text-slate-700 text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
-                  title={`Export ${selectedClassFilter} result sheet to Excel`}
-                >
-                  <Download className="w-3.5 h-3.5 text-slate-500" />
-                  <span>Export</span>
-                </button>
+                </div>
               </div>
             </div>
 
