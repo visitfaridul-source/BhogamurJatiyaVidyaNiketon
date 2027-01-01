@@ -89,9 +89,9 @@ const getAutoRemark = (percentage: number) => {
 const buildInitialGrid = (): string[][] => {
   const rows = Array.from({ length: 14 }, () => Array(9).fill(''));
   rows[0] = [
+    'Roll No',
     'Student Name',
     'Admission No',
-    'Roll No',
     'Class',
     'Exam Name',
     'Math [100]',
@@ -100,6 +100,22 @@ const buildInitialGrid = (): string[][] => {
     'Remarks'
   ];
   return rows;
+};
+
+const getEconomicalColClass = (headerRaw: string): string => {
+  const h = (headerRaw || '').toLowerCase().trim();
+  if (h.includes('roll')) return 'w-[60px] min-w-[54px]';
+  if (h.includes('admission') || h === 'adm no' || h.includes('id')) return 'w-[96px] min-w-[88px]';
+  if (h === 'class') return 'w-[86px] min-w-[78px]';
+  if (h.includes('exam')) return 'w-[140px] min-w-[120px]';
+  if (h.includes('name')) return 'min-w-[140px] w-[170px]';
+  if (h.includes('remark')) return 'min-w-[125px] w-[165px]';
+  const len = h.length;
+  if (len <= 8) return 'w-[66px] min-w-[60px]';
+  if (len <= 11) return 'w-[78px] min-w-[70px]';
+  if (len <= 14) return 'w-[94px] min-w-[84px]';
+  if (len <= 18) return 'w-[112px] min-w-[100px]';
+  return 'w-[130px] min-w-[116px]';
 };
 
 type DuplicateMode = 'update' | 'skip';
@@ -554,7 +570,11 @@ export default function ResultImport() {
     const matrix = lines.map((line) => line.split(delimiter).map((c) => c.trim().replace(/^"|"$/g, '')));
 
     const firstRowJoined = matrix[0].join(' ').toLowerCase();
-    const looksLikeHeader = firstRowJoined.includes('name') || firstRowJoined.includes('admission') || firstRowJoined.includes('exam');
+    const looksLikeHeader =
+      firstRowJoined.includes('roll') ||
+      firstRowJoined.includes('name') ||
+      firstRowJoined.includes('admission') ||
+      firstRowJoined.includes('exam');
 
     if (looksLikeHeader) {
       const maxCols = matrix.reduce((m, r) => Math.max(m, r.length), matrix[0].length);
@@ -1070,25 +1090,40 @@ export default function ResultImport() {
 
             {/* Excel-Style Spreadsheet Table with Live Calculated Columns */}
             <div className="overflow-auto flex-1">
-              <table className="w-full border-collapse text-[11px] border border-slate-300 [&_th]:border [&_th]:border-slate-300/70 [&_td]:border [&_td]:border-slate-300">
+              <table className="w-full table-auto border-collapse text-[11px] border border-slate-300 [&_th]:border [&_th]:border-slate-300/70 [&_td]:border [&_td]:border-slate-300">
                 <thead className="sticky top-0 z-20 bg-gradient-to-r from-indigo-900 via-blue-900 to-cyan-800 text-white">
                   <tr>
-                    <th className="w-9 px-1 py-1 text-center text-[10px] font-bold select-none">#</th>
+                    <th className="w-7 min-w-[28px] px-1 py-1 text-center text-[10px] font-bold select-none">#</th>
                     {(gridData[0] || []).map((cell, ci) => {
                       const lower = (cell || '').toLowerCase().trim();
+                      const isRollCol = lower.includes('roll');
+                      const hasFillMenu = lower === 'class' || lower === 'exam name';
                       return (
-                        <th key={`hdr-${ci}`} className="min-w-[115px] p-0 relative group text-left">
+                        <th
+                          key={`hdr-${ci}`}
+                          className={cn(
+                            'p-0 relative group text-left whitespace-nowrap',
+                            getEconomicalColClass(cell)
+                          )}
+                        >
                           <input
                             value={cell}
                             onChange={(e) => updateCell(0, ci, e.target.value)}
                             onPaste={(e) => handleGridPaste(e, 0, ci)}
                             placeholder="Header"
-                            className="w-full h-8 px-2 pr-10 bg-transparent text-white placeholder-white/50 font-bold text-[10px] uppercase tracking-wider outline-none focus:bg-white/15"
+                            className={cn(
+                              'w-full h-7 bg-transparent text-white placeholder-white/50 font-bold text-[10px] uppercase tracking-wide outline-none focus:bg-white/15',
+                              isRollCol
+                                ? 'px-1 text-center'
+                                : hasFillMenu
+                                  ? 'px-1.5 pr-5 group-hover:pr-9'
+                                  : 'px-1.5 pr-1 group-hover:pr-5'
+                            )}
                           />
 
-                          {(lower === 'class' || lower === 'exam name') && (
+                          {hasFillMenu && (
                             <div
-                              className="absolute right-5 top-1/2 -translate-y-1/2 w-4 h-4 rounded bg-white/20 hover:bg-white/30 flex items-center justify-center cursor-pointer"
+                              className="absolute right-0.5 group-hover:right-5 top-1/2 -translate-y-1/2 w-4 h-4 rounded bg-white/20 hover:bg-white/30 flex items-center justify-center cursor-pointer transition-all"
                               title={`Fill entire ${lower} column`}
                             >
                               <select
@@ -1130,10 +1165,10 @@ export default function ResultImport() {
                         </th>
                       );
                     })}
-                    <th className="w-16 px-1.5 py-1 text-right text-[10px] font-bold uppercase tracking-wider bg-slate-900/60">Total</th>
-                    <th className="w-14 px-1.5 py-1 text-right text-[10px] font-bold uppercase tracking-wider bg-slate-900/60">%</th>
-                    <th className="w-14 px-1.5 py-1 text-center text-[10px] font-bold uppercase tracking-wider bg-slate-900/60">Grade</th>
-                    <th className="w-16 px-1.5 py-1 text-center text-[10px] font-bold uppercase tracking-wider bg-slate-900/60">Status</th>
+                    <th className="w-px whitespace-nowrap px-1.5 py-1 text-right text-[10px] font-bold uppercase tracking-wide bg-slate-900/60">Total</th>
+                    <th className="w-px whitespace-nowrap px-1.5 py-1 text-right text-[10px] font-bold uppercase tracking-wide bg-slate-900/60">%</th>
+                    <th className="w-px whitespace-nowrap px-1.5 py-1 text-center text-[10px] font-bold uppercase tracking-wide bg-slate-900/60">Grade</th>
+                    <th className="w-px whitespace-nowrap px-1.5 py-1 text-center text-[10px] font-bold uppercase tracking-wide bg-slate-900/60">Status</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1158,7 +1193,8 @@ export default function ResultImport() {
                         {row.map((cell, ci) => {
                           const headerRaw = (gridData[0][ci] || '').trim();
                           const h = headerRaw.toLowerCase();
-                          const isIdentity = h.includes('name') || h.includes('admission') || h.includes('id') || h.includes('roll');
+                          const isRollCol = h.includes('roll');
+                          const isIdentity = h.includes('name') || h.includes('admission') || h.includes('id') || isRollCol;
                           const subjectInfo = headerMeta.subjectCols.find((s) => s.index === ci);
 
                           if (h === 'class') {
@@ -1167,7 +1203,7 @@ export default function ResultImport() {
                                 <select
                                   value={cell}
                                   onChange={(e) => updateCell(ri, ci, e.target.value)}
-                                  className="w-full h-7 px-1.5 bg-transparent text-teal-900 font-bold text-[11px] outline-none focus:bg-teal-100/60 cursor-pointer"
+                                  className="w-full h-7 px-1 bg-transparent text-teal-900 font-bold text-[11px] outline-none focus:bg-teal-100/60 cursor-pointer"
                                 >
                                   <option value="">Class</option>
                                   {CLASSES.map((c) => (
@@ -1185,7 +1221,7 @@ export default function ResultImport() {
                                 <select
                                   value={cell}
                                   onChange={(e) => updateCell(ri, ci, e.target.value)}
-                                  className="w-full h-7 px-1.5 bg-transparent text-violet-900 font-semibold text-[11px] outline-none focus:bg-violet-100/60 cursor-pointer"
+                                  className="w-full h-7 px-1 bg-transparent text-violet-900 font-semibold text-[11px] outline-none focus:bg-violet-100/60 cursor-pointer"
                                 >
                                   <option value="">Exam</option>
                                   {EXAMS.map((ex) => (
@@ -1215,7 +1251,8 @@ export default function ResultImport() {
                                 onPaste={(e) => handleGridPaste(e, ri, ci)}
                                 placeholder={subjectInfo ? `0-${subjectInfo.maxMarks}` : ''}
                                 className={cn(
-                                  'w-full h-7 px-2 bg-transparent outline-none focus:ring-2 focus:ring-inset focus:ring-indigo-500 text-[11px]',
+                                  'w-full h-7 bg-transparent outline-none focus:ring-2 focus:ring-inset focus:ring-indigo-500 text-[11px]',
+                                  isRollCol ? 'px-1 text-center font-mono tabular-nums' : 'px-1.5',
                                   isIdentity && 'font-bold text-indigo-950',
                                   subjectInfo && 'text-right font-mono tabular-nums'
                                 )}
@@ -1299,17 +1336,17 @@ export default function ResultImport() {
 
             <div className="overflow-auto flex-1">
               <table className="w-full text-left text-[11px] border-collapse border border-slate-300 [&_th]:border [&_th]:border-slate-300/60 [&_td]:border [&_td]:border-slate-300">
-                <thead className="sticky top-0 z-10 bg-gradient-to-r from-emerald-900 via-teal-800 to-cyan-800 text-white uppercase tracking-wider text-[10px]">
+                <thead className="sticky top-0 z-10 bg-gradient-to-r from-emerald-900 via-teal-800 to-cyan-800 text-white uppercase tracking-wide text-[10px]">
                   <tr>
-                    <th className="px-2 py-1.5 w-12 text-center">Roll</th>
-                    <th className="px-2.5 py-1.5">Student Name</th>
-                    <th className="px-2 py-1.5 w-28">Adm No</th>
-                    <th className="px-2 py-1.5">Class &amp; Exam</th>
-                    <th className="px-2 py-1.5 text-center w-20">Subjects</th>
-                    <th className="px-2 py-1.5 text-right w-28">Total / %</th>
-                    <th className="px-2 py-1.5 text-center w-20">Grade</th>
-                    <th className="px-2 py-1.5 text-center w-24">Import Mode</th>
-                    <th className="px-2.5 py-1.5">Auto-Remark</th>
+                    <th className="px-1.5 py-1 w-px whitespace-nowrap text-center">Roll No</th>
+                    <th className="px-2 py-1 whitespace-nowrap">Student Name</th>
+                    <th className="px-1.5 py-1 w-px whitespace-nowrap">Adm No</th>
+                    <th className="px-1.5 py-1 w-px whitespace-nowrap">Class &amp; Exam</th>
+                    <th className="px-1.5 py-1 w-px whitespace-nowrap text-center">Subj.</th>
+                    <th className="px-1.5 py-1 w-px whitespace-nowrap text-right">Total / %</th>
+                    <th className="px-1.5 py-1 w-px whitespace-nowrap text-center">Grade</th>
+                    <th className="px-1.5 py-1 w-px whitespace-nowrap text-center">Mode</th>
+                    <th className="px-2 py-1 whitespace-nowrap">Auto-Remark</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1321,10 +1358,10 @@ export default function ResultImport() {
                         idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/70'
                       )}
                     >
-                      <td className="px-2 py-1 text-center font-mono font-bold text-indigo-800 bg-indigo-50/35 tabular-nums">
+                      <td className="px-1.5 py-1 text-center font-mono font-bold text-indigo-800 bg-indigo-50/35 tabular-nums whitespace-nowrap">
                         {row.roll || '-'}
                       </td>
-                      <td className="px-2.5 py-1 font-bold text-slate-900">
+                      <td className="px-2 py-1 font-bold text-slate-900 whitespace-nowrap">
                         {row.studentName}
                         {!row.isMatchedStudent && (
                           <span className="ml-1.5 text-[10px] font-bold text-amber-700" title="Admission ID not found in active students list">
@@ -1332,30 +1369,30 @@ export default function ResultImport() {
                           </span>
                         )}
                       </td>
-                      <td className="px-2 py-1 font-mono font-semibold text-slate-700 tabular-nums">{row.studentId}</td>
-                      <td className="px-2 py-1 whitespace-nowrap">
+                      <td className="px-1.5 py-1 font-mono font-semibold text-slate-700 tabular-nums whitespace-nowrap">{row.studentId}</td>
+                      <td className="px-1.5 py-1 whitespace-nowrap">
                         <span className="font-bold text-teal-800">{row.className}</span>
                         <span className="mx-1 text-slate-300">·</span>
                         <span className="text-violet-700 font-semibold">{row.examName}</span>
                       </td>
                       <td
-                        className="px-2 py-1 text-center font-mono font-bold text-slate-700"
+                        className="px-1.5 py-1 text-center font-mono font-bold text-slate-700 whitespace-nowrap"
                         title={row.subjects.map((s) => `${s.subject}: ${s.obtainedMarks}/${s.maxMarks}`).join(', ')}
                       >
                         {row.subjects.length}
                       </td>
-                      <td className="px-2 py-1 text-right font-mono tabular-nums whitespace-nowrap">
+                      <td className="px-1.5 py-1 text-right font-mono tabular-nums whitespace-nowrap">
                         <span className="text-slate-600">{row.totalMarks}/{row.totalMax}</span>
                         <span className="ml-1.5 font-black text-slate-900">{row.percentage}%</span>
                       </td>
                       <td className={cn(
-                        'px-2 py-1 text-center font-black font-mono whitespace-nowrap',
+                        'px-1.5 py-1 text-center font-black font-mono whitespace-nowrap',
                         row.status === 'Pass' ? 'bg-emerald-50/85 text-emerald-800' : 'bg-rose-50/85 text-rose-700'
                       )}>
                         {row.grade} · {row.status}
                       </td>
                       <td className={cn(
-                        'px-2 py-1 text-center font-black text-[10px] uppercase tracking-wider',
+                        'px-1.5 py-1 text-center font-black text-[10px] uppercase tracking-wide whitespace-nowrap',
                         !row.isDuplicate
                           ? 'bg-cyan-50 text-cyan-800'
                           : duplicateMode === 'skip'
@@ -1370,7 +1407,7 @@ export default function ResultImport() {
                               ? 'MERGE DUP'
                               : 'UPDATE'}
                       </td>
-                      <td className="px-2.5 py-1 text-slate-600 max-w-xs truncate" title={row.remarks}>
+                      <td className="px-2 py-1 text-slate-600 max-w-xs truncate" title={row.remarks}>
                         {row.remarks}
                       </td>
                     </tr>
@@ -1445,7 +1482,7 @@ export default function ResultImport() {
               <textarea
                 value={rawPasteText}
                 onChange={(e) => setRawPasteText(e.target.value)}
-                placeholder={`Paste tab-separated (Excel/Sheets) or comma-separated (CSV) rows here...\n\nExample:\nStudent Name\tAdmission No\tRoll No\tClass\tExam Name\tMath [100]\tScience [100]\tEnglish [100]\nAarav Sharma\tADM-101\t1\tClass 10\tHalf Yearly Examination\t92\t88\t95`}
+                placeholder={`Paste tab-separated (Excel/Sheets) or comma-separated (CSV) rows here...\n\nExample:\nRoll No\tStudent Name\tAdmission No\tClass\tExam Name\tMath [100]\tScience [100]\tEnglish [100]\n1\tAarav Sharma\tADM-101\tClass 10\tHalf Yearly Examination\t92\t88\t95`}
                 className="flex-1 min-h-[260px] p-3 font-mono text-[11px] text-slate-800 outline-none resize-none bg-slate-50/40"
               />
             </div>
