@@ -12,13 +12,27 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 app.use(express.json({ limit: '1mb' }));
+app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
 registerTtsRoutes(app);
 
+// Never rewrite unknown /api/* calls to index.html
+app.all('/api/*', (_req, res) => {
+  res.status(404).json({ error: 'API route not found.' });
+});
+
 // Serve static assets from Vite's build output (dist/)
+app.use(
+  '/audio',
+  express.static(path.join(__dirname, 'dist', 'audio'), {
+    acceptRanges: true,
+    maxAge: '365d',
+    immutable: true,
+  })
+);
 app.use(express.static(path.join(__dirname, 'dist')));
 
 // Support React Router client-side routes by rewriting all fallback requests to index.html
-app.get('*', (req, res) => {
+app.get('*', (_req, res) => {
   res.sendFile(path.join(__dirname, 'dist', 'index.html'));
 });
 
