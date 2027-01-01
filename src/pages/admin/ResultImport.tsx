@@ -735,13 +735,16 @@ export default function ResultImport() {
 
       const ws = workbook.addWorksheet('Result Entry Sheet', {
         views: [{ state: 'frozen', ySplit: 4, showGridLines: false }],
+        properties: { defaultRowHeight: 16.5 },
         pageSetup: {
           orientation: 'landscape',
           paperSize: 9, // A4
           fitToPage: true,
           fitToWidth: 1,
           fitToHeight: 0,
-          margins: { left: 0.35, right: 0.35, top: 0.4, bottom: 0.4, header: 0.2, footer: 0.2 }
+          horizontalCentered: true,
+          printTitlesRow: '1:4',
+          margins: { left: 0.2, right: 0.2, top: 0.25, bottom: 0.25, header: 0.12, footer: 0.12 }
         }
       });
 
@@ -754,41 +757,41 @@ export default function ResultImport() {
         color: { argb: `FF${color}` }
       });
 
-      // Row 1: Branded School Header Banner
+      // Row 1: Compact Branded School Header Banner
       ws.mergeCells(`A1:${lastColLetter}1`);
       const r1 = ws.getCell('A1');
       r1.value = schoolTitle.toUpperCase();
-      r1.font = { name: 'Calibri', size: 16, bold: true, color: { argb: 'FFFFFFFF' } };
+      r1.font = { name: 'Calibri', size: 13.5, bold: true, color: { argb: 'FFFFFFFF' } };
       r1.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E1B4B' } };
       r1.alignment = { vertical: 'middle', horizontal: 'center' };
       r1.border = { top: medBorder('1E1B4B'), left: medBorder('1E1B4B'), right: medBorder('1E1B4B'), bottom: medBorder('F59E0B') };
-      ws.getRow(1).height = 32;
+      ws.getRow(1).height = 24;
 
       // Row 2: Sheet Subtitle Bar
       const sectionLabel = selectedSection !== 'ALL' ? ` (Sec ${selectedSection})` : '';
       ws.mergeCells(`A2:${lastColLetter}2`);
       const r2 = ws.getCell('A2');
-      r2.value = `OFFICIAL RESULT ENTRY SHEET  |  ${selectedClass}${sectionLabel}  •  ${selectedExam}  •  Max Marks: ${defaultMax}`;
-      r2.font = { name: 'Calibri', size: 10.5, bold: true, color: { argb: 'FFFFFFFF' } };
+      r2.value = `RESULT ENTRY SHEET  |  ${selectedClass}${sectionLabel}  •  ${selectedExam}  •  Max: ${defaultMax}`;
+      r2.font = { name: 'Calibri', size: 9.5, bold: true, color: { argb: 'FFFFFFFF' } };
       r2.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F766E' } };
       r2.alignment = { vertical: 'middle', horizontal: 'center' };
       r2.border = { left: medBorder('1E1B4B'), right: medBorder('1E1B4B'), bottom: thinBorder('0D9488') };
-      ws.getRow(2).height = 22;
+      ws.getRow(2).height = 17;
 
       // Row 3: Quick Metadata & Instruction Strip
       const generatedOn = new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
       ws.mergeCells(`A3:${lastColLetter}3`);
       const r3 = ws.getCell('A3');
-      r3.value = `${schoolAddress}   |   Date: ${generatedOn}   |   Enter marks in highlighted yellow cells (Total, %, Grade & Status calculate automatically)   |   Leave Remarks blank for auto-remarks`;
-      r3.font = { name: 'Calibri', size: 9, italic: true, color: { argb: 'FF1E3A8A' } };
+      r3.value = `${schoolAddress}  |  ${generatedOn}  |  Fill yellow cells only (Total, %, Grade & Status auto-calculate)  |  Blank Remarks = Auto`;
+      r3.font = { name: 'Calibri', size: 8, italic: true, color: { argb: 'FF1E3A8A' } };
       r3.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEFF6FF' } };
       r3.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
       r3.border = { left: medBorder('1E1B4B'), right: medBorder('1E1B4B'), bottom: medBorder('1E1B4B') };
-      ws.getRow(3).height = 19;
+      ws.getRow(3).height = 14;
 
-      // Row 4: Styled Color-Coded Column Headers
+      // Row 4: Economical Color-Coded Column Headers
       const headerRow = ws.getRow(4);
-      headerRow.height = 27;
+      headerRow.height = 22;
       excelHeaders.forEach((hdr, i) => {
         const colNum = i + 1;
         const cell = headerRow.getCell(colNum);
@@ -799,7 +802,7 @@ export default function ResultImport() {
         else if (i === remarksIdx) fillArgb = 'FF4C1D95'; // Remarks (Royal Violet)
         else if (isSubjectColIndex(i)) fillArgb = 'FF047857'; // Subject mark columns (Emerald)
 
-        cell.font = { name: 'Calibri', size: 9.5, bold: true, color: { argb: 'FFFFFFFF' } };
+        cell.font = { name: 'Calibri', size: 8.5, bold: true, color: { argb: 'FFFFFFFF' } };
         cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: fillArgb } };
         cell.alignment = { vertical: 'middle', horizontal: i === nameIdx || i === remarksIdx ? 'left' : 'center', wrapText: true };
         cell.border = {
@@ -849,7 +852,7 @@ export default function ResultImport() {
       dataRecords.forEach((rec, rOffset) => {
         const excelRowNum = startDataRow + rOffset;
         const row = ws.getRow(excelRowNum);
-        row.height = 20;
+        row.height = 16.5;
         const isEven = rOffset % 2 === 1;
         const baseBg = isEven ? 'FFF8FAFC' : 'FFFFFFFF';
 
@@ -912,13 +915,13 @@ export default function ResultImport() {
             hAlign = 'left';
           }
 
-          cell.font = { name: 'Calibri', size: 10, bold: isBold, color: { argb: fontColor } };
+          cell.font = { name: 'Calibri', size: 9, bold: isBold, color: { argb: fontColor } };
           cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: cellBg } };
           cell.alignment = {
             vertical: 'middle',
             horizontal: hAlign,
-            indent: hAlign === 'left' ? 1 : 0,
-            wrapText: i === remarksIdx
+            indent: hAlign === 'left' ? 0 : 0,
+            wrapText: i === nameIdx || i === examIdx || i === remarksIdx
           };
           cell.border = {
             top: thinBorder('CBD5E1'),
@@ -936,7 +939,7 @@ export default function ResultImport() {
 
         const totalCell = row.getCell(totalColIdx);
         totalCell.value = hasSubjects ? { formula: `IF(${countExpr}=0,"",${sumExpr})` } : null;
-        totalCell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF0F172A' } };
+        totalCell.font = { name: 'Calibri', size: 9, bold: true, color: { argb: 'FF0F172A' } };
         totalCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: isEven ? 'FFE2E8F0' : 'FFF1F5F9' } };
         totalCell.alignment = { vertical: 'middle', horizontal: 'center' };
         totalCell.numFmt = '0';
@@ -946,7 +949,7 @@ export default function ResultImport() {
         pctCell.value = hasSubjects
           ? { formula: `IF(${totalColL}${excelRowNum}="","",ROUND(${totalColL}${excelRowNum}/${totalPossibleMax}*100,1))` }
           : null;
-        pctCell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF3730A3' } };
+        pctCell.font = { name: 'Calibri', size: 9, bold: true, color: { argb: 'FF3730A3' } };
         pctCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: isEven ? 'FFE0E7FF' : 'FFEEF2FF' } };
         pctCell.alignment = { vertical: 'middle', horizontal: 'center' };
         pctCell.numFmt = '0.0"%"';
@@ -958,7 +961,7 @@ export default function ResultImport() {
               formula: `IF(${pctColL}${excelRowNum}="","",IF(${pctColL}${excelRowNum}>=90,"A+",IF(${pctColL}${excelRowNum}>=80,"A",IF(${pctColL}${excelRowNum}>=70,"B+",IF(${pctColL}${excelRowNum}>=60,"B",IF(${pctColL}${excelRowNum}>=50,"C",IF(${pctColL}${excelRowNum}>=40,"D","F")))))))`
             }
           : null;
-        gradeCell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF065F46' } };
+        gradeCell.font = { name: 'Calibri', size: 9, bold: true, color: { argb: 'FF065F46' } };
         gradeCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: isEven ? 'FFD1FAE5' : 'FFECFDF5' } };
         gradeCell.alignment = { vertical: 'middle', horizontal: 'center' };
         gradeCell.border = { top: thinBorder('CBD5E1'), bottom: thinBorder('CBD5E1'), left: thinBorder('CBD5E1'), right: thinBorder('CBD5E1') };
@@ -967,7 +970,7 @@ export default function ResultImport() {
         statusCell.value = hasSubjects
           ? { formula: `IF(${pctColL}${excelRowNum}="","",IF(${pctColL}${excelRowNum}>=40,"Pass","Fail"))` }
           : null;
-        statusCell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF1E293B' } };
+        statusCell.font = { name: 'Calibri', size: 9, bold: true, color: { argb: 'FF1E293B' } };
         statusCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: baseBg } };
         statusCell.alignment = { vertical: 'middle', horizontal: 'center' };
         statusCell.border = { top: thinBorder('CBD5E1'), bottom: thinBorder('CBD5E1'), left: thinBorder('CBD5E1'), right: medBorder('1E1B4B') };
@@ -978,16 +981,16 @@ export default function ResultImport() {
       // Summary Row directly below data table
       const sumRowNum = endDataRow + 1;
       const sumRow = ws.getRow(sumRowNum);
-      sumRow.height = 24;
+      sumRow.height = 19;
       const firstSubjCol = subjectIndices.length > 0 ? subjectIndices[0].idx + 1 : headers.length + 1;
       if (firstSubjCol > 2) {
         ws.mergeCells(`A${sumRowNum}:${colNumToLetter(firstSubjCol - 1)}${sumRowNum}`);
       }
       const sumLabelCell = sumRow.getCell(1);
-      sumLabelCell.value = `CLASS SUMMARY  •  AVG MARKS  (Total Rows: ${dataRecords.length})`;
-      sumLabelCell.font = { name: 'Calibri', size: 9.5, bold: true, color: { argb: 'FF1E3A8A' } };
+      sumLabelCell.value = `CLASS SUMMARY  •  AVG  (Students: ${dataRecords.length})`;
+      sumLabelCell.font = { name: 'Calibri', size: 8.5, bold: true, color: { argb: 'FF1E3A8A' } };
       sumLabelCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDBEAFE' } };
-      sumLabelCell.alignment = { vertical: 'middle', horizontal: 'right', indent: 1 };
+      sumLabelCell.alignment = { vertical: 'middle', horizontal: 'right' };
       for (let c = 1; c < firstSubjCol; c += 1) {
         sumRow.getCell(c).border = {
           top: medBorder('1E3A8A'),
@@ -1014,7 +1017,7 @@ export default function ResultImport() {
         } else {
           cell.value = '';
         }
-        cell.font = { name: 'Calibri', size: 9.5, bold: true, color: { argb: 'FF1E3A8A' } };
+        cell.font = { name: 'Calibri', size: 8.5, bold: true, color: { argb: 'FF1E3A8A' } };
         cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDBEAFE' } };
         cell.alignment = { vertical: 'middle', horizontal: 'center' };
         cell.border = {
@@ -1025,36 +1028,36 @@ export default function ResultImport() {
         };
       }
 
-      // Signature Footer Strip (print-ready)
+      // Compact Signature Footer Strip (print-ready)
       const sigRowNum = sumRowNum + 2;
       const sigRow = ws.getRow(sigRowNum);
-      sigRow.height = 28;
+      sigRow.height = 24;
       ws.mergeCells(`A${sigRowNum}:C${sigRowNum}`);
       const tSig = ws.getCell(`A${sigRowNum}`);
-      tSig.value = '___________________________\nClass Teacher Signature';
-      tSig.font = { name: 'Calibri', size: 9, bold: true, color: { argb: 'FF334155' } };
+      tSig.value = '________________________\nClass Teacher Signature';
+      tSig.font = { name: 'Calibri', size: 8.5, bold: true, color: { argb: 'FF334155' } };
       tSig.alignment = { vertical: 'bottom', horizontal: 'center', wrapText: true };
 
       const pStartCol = Math.max(4, totalCols - 2);
       ws.mergeCells(`${colNumToLetter(pStartCol)}${sigRowNum}:${lastColLetter}${sigRowNum}`);
       const pSig = ws.getCell(`${colNumToLetter(pStartCol)}${sigRowNum}`);
-      pSig.value = '___________________________\nPrincipal / Headmaster Signature';
-      pSig.font = { name: 'Calibri', size: 9, bold: true, color: { argb: 'FF334155' } };
+      pSig.value = '________________________\nPrincipal / Headmaster Signature';
+      pSig.font = { name: 'Calibri', size: 8.5, bold: true, color: { argb: 'FF334155' } };
       pSig.alignment = { vertical: 'bottom', horizontal: 'center', wrapText: true };
 
-      // Economical tailored column widths
+      // Economical A4 Landscape column widths (~125-135 total chars fits comfortably at ~100% scale)
       excelHeaders.forEach((hdr, i) => {
         const col = ws.getColumn(i + 1);
-        if (i === rollIdx) col.width = 9;
-        else if (i === nameIdx) col.width = 25;
-        else if (i === idIdx) col.width = 15;
-        else if (i === classIdx) col.width = 13;
-        else if (i === examIdx) col.width = 23;
-        else if (i === remarksIdx) col.width = 26;
+        if (i === rollIdx) col.width = 6;
+        else if (i === nameIdx) col.width = 20;
+        else if (i === idIdx) col.width = 11.5;
+        else if (i === classIdx) col.width = 9;
+        else if (i === examIdx) col.width = 16;
+        else if (i === remarksIdx) col.width = 17;
         else if (i >= headers.length) {
-          col.width = hdr === 'Total' ? 10 : hdr === '%' ? 9 : hdr === 'Grade' ? 8.5 : 9.5;
+          col.width = hdr === 'Total' ? 7 : hdr === '%' ? 6.5 : hdr === 'Grade' ? 6 : 7;
         } else {
-          col.width = Math.max(11, Math.min(18, hdr.length + 5));
+          col.width = Math.max(7.2, Math.min(12, hdr.length + 2.2));
         }
       });
 
@@ -2079,24 +2082,24 @@ export default function ResultImport() {
               }}
               onClick={() => fileInputRef.current?.click()}
               className={cn(
-                'lg:col-span-4 rounded-xl border-2 border-dashed p-6 flex flex-col items-center justify-center text-center cursor-pointer transition-all',
+                'lg:col-span-3 rounded-xl border-2 border-dashed p-4 flex flex-col items-center justify-center text-center cursor-pointer transition-all',
                 isDraggingFile
                   ? 'border-indigo-500 bg-indigo-50/80'
                   : 'border-indigo-300/80 bg-gradient-to-br from-indigo-50/50 via-white to-cyan-50/60 hover:border-indigo-500'
               )}
             >
-              <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 text-white flex items-center justify-center shadow-md mb-3">
-                <FileUp className="w-6 h-6" />
+              <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 text-white flex items-center justify-center shadow-md mb-2.5">
+                <FileUp className="w-5 h-5" />
               </div>
-              <h3 className="text-base font-black text-slate-900">Drop Excel / CSV File</h3>
-              <p className="text-[13px] text-slate-600 mt-1 mb-3">
-                Supports <span className="font-mono font-bold">.xlsx</span>, <span className="font-mono font-bold">.xls</span>, and <span className="font-mono font-bold">.csv</span>
+              <h3 className="text-base font-black text-slate-900">Drop Excel / CSV</h3>
+              <p className="text-xs text-slate-600 mt-1 mb-2.5">
+                <span className="font-mono font-bold">.xlsx</span> · <span className="font-mono font-bold">.xls</span> · <span className="font-mono font-bold">.csv</span>
               </p>
-              <span className="h-9 px-4 rounded-lg bg-gradient-to-r from-sky-500 to-blue-600 text-white text-[13px] font-bold inline-flex items-center gap-1.5 shadow-sm">
-                <Upload className="w-4 h-4" /> Browse File
+              <span className="h-8 px-3.5 rounded-lg bg-gradient-to-r from-sky-500 to-blue-600 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-sm">
+                <Upload className="w-3.5 h-3.5" /> Browse File
               </span>
-              <p className="text-xs text-slate-500 mt-4 leading-relaxed">
-                Use clean subject headers like <strong className="font-mono text-indigo-700">Math</strong>, <strong className="font-mono text-indigo-700">Science</strong>, <strong className="font-mono text-indigo-700">English</strong> (max marks use the <strong className="text-slate-700">Max</strong> setting above). Leave Remarks blank for auto-remarks.
+              <p className="text-[11px] text-slate-500 mt-3 leading-snug">
+                Clean headers: <strong className="font-mono text-indigo-700">Math</strong>, <strong className="font-mono text-indigo-700">Science</strong> (uses <strong className="text-slate-700">Max</strong> above). Blank Remarks = auto.
               </p>
               <button
                 type="button"
@@ -2104,14 +2107,14 @@ export default function ResultImport() {
                   e.stopPropagation();
                   handleDownloadTemplate();
                 }}
-                className="mt-3 h-8 px-3.5 rounded-lg bg-white hover:bg-amber-50 border border-amber-300 text-amber-800 text-xs font-bold inline-flex items-center gap-1.5 shadow-2xs cursor-pointer whitespace-nowrap"
+                className="mt-3 h-8 px-3 rounded-lg bg-white hover:bg-amber-50 border border-amber-300 text-amber-800 text-xs font-bold inline-flex items-center gap-1.5 shadow-2xs cursor-pointer whitespace-nowrap"
               >
-                <Download className="w-4 h-4" /> Download Excel Format
+                <Download className="w-3.5 h-3.5" /> A4 Landscape Format
               </button>
             </div>
 
             {/* Raw Paste Textarea + Live Header Format Guide */}
-            <div className="lg:col-span-8 bg-white rounded-xl border border-indigo-200/80 shadow-xs flex flex-col overflow-hidden">
+            <div className="lg:col-span-9 bg-white rounded-xl border border-indigo-200/80 shadow-xs flex flex-col overflow-hidden">
               <div className="px-3 py-2 bg-gradient-to-r from-amber-500 to-orange-500 text-white flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5">
                   <ClipboardPaste className="w-4 h-4" />
@@ -2127,12 +2130,15 @@ export default function ResultImport() {
                 </button>
               </div>
 
-              {/* Dynamic Excel Format Strip matching active Entry Grid headers */}
+              {/* Dynamic Economical Excel Format Strip (A4 Landscape Fit) */}
               <div className="border-b border-indigo-200/80 bg-indigo-50/50 px-2.5 py-2 space-y-1.5">
                 <div className="flex flex-wrap items-center justify-between gap-1.5">
-                  <div className="flex items-center gap-1.5 text-xs font-black uppercase tracking-wide text-indigo-900">
+                  <div className="flex flex-wrap items-center gap-1.5 text-xs font-black uppercase tracking-wide text-indigo-900">
                     <FileSpreadsheet className="w-4 h-4 text-emerald-600 shrink-0" />
-                    <span>Exact Excel Format ({excelFormatSample.headers.length} Columns)</span>
+                    <span>Excel Format ({excelFormatSample.headers.length} Cols)</span>
+                    <span className="px-1.5 py-0.5 rounded bg-emerald-100 border border-emerald-300 text-emerald-800 text-[10px] font-bold tracking-normal">
+                      A4 Landscape Fit
+                    </span>
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5">
                     <button
@@ -2166,13 +2172,13 @@ export default function ResultImport() {
                 </div>
 
                 <div className="overflow-x-auto rounded border border-indigo-200/80 bg-white">
-                  <table className="w-full table-auto border-collapse text-xs [&_th]:border [&_th]:border-slate-300/70 [&_td]:border [&_td]:border-slate-200">
+                  <table className="w-full table-auto border-collapse text-[11px] [&_th]:border [&_th]:border-slate-300/70 [&_td]:border [&_td]:border-slate-200">
                     <thead className="bg-gradient-to-r from-indigo-900 via-blue-900 to-cyan-800 text-white">
                       <tr>
                         {excelFormatSample.headers.map((hdr, idx) => (
                           <th
                             key={`fmt-h-${idx}`}
-                            className="px-2 py-1.5 w-px whitespace-nowrap font-bold uppercase tracking-wide text-left"
+                            className="px-1.5 py-1 w-px whitespace-nowrap font-bold uppercase tracking-tight text-left"
                           >
                             {hdr}
                           </th>
@@ -2184,7 +2190,7 @@ export default function ResultImport() {
                         {excelFormatSample.sampleRow.map((val, idx) => (
                           <td
                             key={`fmt-v-${idx}`}
-                            className="px-2 py-1.5 w-px whitespace-nowrap"
+                            className="px-1.5 py-1 w-px whitespace-nowrap"
                           >
                             {val || <span className="text-slate-400 italic">auto</span>}
                           </td>
