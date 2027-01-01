@@ -20,7 +20,8 @@ import {
   X,
   RotateCcw,
   FileUp,
-  ClipboardList
+  ClipboardList,
+  Copy
 } from 'lucide-react';
 import { useSchool, StudentResult, SubjectMark } from '../../context/SchoolContext';
 import { useConfirm } from '../../context/ConfirmationContext';
@@ -209,6 +210,53 @@ export default function ResultImport() {
 
     return { headers, nameIdx, idIdx, rollIdx, classIdx, examIdx, remarksIdx, subjectCols };
   }, [gridData]);
+
+  // Dynamic Excel paste format matched directly to the active grid headers
+  const excelFormatSample = useMemo(() => {
+    const activeHeaders = (gridData[0] || [])
+      .map((h) => (h || '').trim())
+      .filter(Boolean);
+    const headers =
+      activeHeaders.length > 0
+        ? activeHeaders
+        : ['Roll No', 'Student Name', 'Admission No', 'Class', 'Exam Name', 'Math [100]', 'Science [100]', 'English [100]', 'Remarks'];
+
+    const sampleRow = headers.map((header) => {
+      const h = header.toLowerCase();
+      if (h.includes('roll')) return '1';
+      if (h.includes('admission') || h === 'adm no' || h.includes('id')) return 'ADM-101';
+      if (h.includes('name')) return 'Aarav Sharma';
+      if (h === 'class') return selectedClass || 'Class 10';
+      if (h.includes('exam')) return selectedExam || 'Half Yearly Examination';
+      if (h.includes('remark')) return '';
+      const match = header.match(/\[(\d+)\]/);
+      const max = match ? Math.max(1, parseInt(match[1], 10) || 100) : 100;
+      return String(Math.round(max * 0.86));
+    });
+
+    const headerTsv = headers.join('\t');
+    const fullTsv = `${headerTsv}\n${sampleRow.join('\t')}`;
+    return { headers, sampleRow, headerTsv, fullTsv };
+  }, [gridData, selectedClass, selectedExam]);
+
+  const copyToClipboard = async (text: string, label: string) => {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(text);
+      } else {
+        const el = document.createElement('textarea');
+        el.value = text;
+        el.className = 'fixed opacity-0 pointer-events-none';
+        document.body.appendChild(el);
+        el.select();
+        document.execCommand('copy');
+        document.body.removeChild(el);
+      }
+      showNotice('success', `${label} copied! Paste directly into Excel or Google Sheets.`);
+    } catch {
+      showNotice('warning', `Could not copy automatically. Use "Fill Box" instead.`);
+    }
+  };
 
   // Live parse & duplicate audit whenever gridData, students, or results change
   useEffect(() => {
@@ -1461,9 +1509,19 @@ export default function ResultImport() {
               <p className="text-[10px] text-slate-500 mt-4 leading-relaxed">
                 Format subject headers like <strong className="font-mono text-indigo-700">Math [100]</strong> or <strong className="font-mono text-indigo-700">Science [80]</strong>. Leave Remarks blank for auto-remarks.
               </p>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleDownloadTemplate();
+                }}
+                className="mt-3 h-7 px-3 rounded-lg bg-white hover:bg-amber-50 border border-amber-300 text-amber-800 text-[11px] font-bold inline-flex items-center gap-1.5 shadow-2xs cursor-pointer whitespace-nowrap"
+              >
+                <Download className="w-3.5 h-3.5" /> Download Excel Format
+              </button>
             </div>
 
-            {/* Raw Paste Textarea */}
+            {/* Raw Paste Textarea + Live Header Format Guide */}
             <div className="lg:col-span-8 bg-white rounded-xl border border-indigo-200/80 shadow-xs flex flex-col overflow-hidden">
               <div className="px-3 py-2 bg-gradient-to-r from-amber-500 to-orange-500 text-white flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5">
@@ -1479,11 +1537,80 @@ export default function ResultImport() {
                   Parse into Preview
                 </button>
               </div>
+
+              {/* Dynamic Excel Format Strip matching active Entry Grid headers */}
+              <div className="border-b border-indigo-200/80 bg-indigo-50/50 px-2.5 py-2 space-y-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-1.5">
+                  <div className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wide text-indigo-900">
+                    <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                    <span>Exact Excel Format ({excelFormatSample.headers.length} Columns)</span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => copyToClipboard(excelFormatSample.headerTsv, 'Excel headers')}
+                      className="h-5 px-2 rounded bg-white hover:bg-indigo-100 border border-indigo-200 text-indigo-800 text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                      title="Copy tab-separated header row to paste into Excel Row 1"
+                    >
+                      <Copy className="w-2.5 h-2.5" /> Copy Headers
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => copyToClipboard(excelFormatSample.fullTsv, 'Excel header + sample row')}
+                      className="h-5 px-2 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                      title="Copy header + sample row for Excel / Sheets"
+                    >
+                      <Copy className="w-2.5 h-2.5" /> Copy Format
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRawPasteText(excelFormatSample.fullTsv);
+                        showNotice('info', 'Header + sample row inserted below. Edit or paste your Excel rows underneath.');
+                      }}
+                      className="h-5 px-2 rounded bg-amber-500 hover:bg-amber-400 text-white text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                      title="Insert this format directly into the paste box below"
+                    >
+                      <ClipboardPaste className="w-2.5 h-2.5" /> Fill Box
+                    </button>
+                  </div>
+                </div>
+
+                <div className="overflow-x-auto rounded border border-indigo-200/80 bg-white">
+                  <table className="w-full table-auto border-collapse text-[10px] [&_th]:border [&_th]:border-slate-300/70 [&_td]:border [&_td]:border-slate-200">
+                    <thead className="bg-gradient-to-r from-indigo-900 via-blue-900 to-cyan-800 text-white">
+                      <tr>
+                        {excelFormatSample.headers.map((hdr, idx) => (
+                          <th
+                            key={`fmt-h-${idx}`}
+                            className="px-1.5 py-1 w-px whitespace-nowrap font-bold uppercase tracking-wide text-left"
+                          >
+                            {hdr}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr className="bg-slate-50/70 text-slate-700 font-mono">
+                        {excelFormatSample.sampleRow.map((val, idx) => (
+                          <td
+                            key={`fmt-v-${idx}`}
+                            className="px-1.5 py-1 w-px whitespace-nowrap"
+                          >
+                            {val || <span className="text-slate-400 italic">auto</span>}
+                          </td>
+                        ))}
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
               <textarea
                 value={rawPasteText}
                 onChange={(e) => setRawPasteText(e.target.value)}
-                placeholder={`Paste tab-separated (Excel/Sheets) or comma-separated (CSV) rows here...\n\nExample:\nRoll No\tStudent Name\tAdmission No\tClass\tExam Name\tMath [100]\tScience [100]\tEnglish [100]\n1\tAarav Sharma\tADM-101\tClass 10\tHalf Yearly Examination\t92\t88\t95`}
-                className="flex-1 min-h-[260px] p-3 font-mono text-[11px] text-slate-800 outline-none resize-none bg-slate-50/40"
+                placeholder={`Paste tab-separated (Excel/Sheets) or comma-separated (CSV) rows matching the header format above...\n\nExample:\n${excelFormatSample.fullTsv}`}
+                className="flex-1 min-h-[210px] p-3 font-mono text-[11px] text-slate-800 outline-none resize-none bg-slate-50/40"
               />
             </div>
           </div>
