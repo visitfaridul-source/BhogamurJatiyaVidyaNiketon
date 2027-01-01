@@ -95,9 +95,9 @@ const buildInitialGrid = (): string[][] => {
     'Admission No',
     'Class',
     'Exam Name',
-    'Math [100]',
-    'Science [100]',
-    'English [100]',
+    'Math',
+    'Science',
+    'English',
     'Remarks'
   ];
   return rows;
@@ -199,17 +199,17 @@ export default function ResultImport() {
       }
       if (!header) return;
       let name = header;
-      let maxMarks = 100;
+      let maxMarks = Math.max(1, Number(newSubjectMax) || 100);
       const match = header.match(/(.*)\[(\d+)\]/);
       if (match) {
         name = match[1].trim();
-        maxMarks = parseInt(match[2], 10) || 100;
+        maxMarks = parseInt(match[2], 10) || maxMarks;
       }
       if (name) subjectCols.push({ index, name, maxMarks });
     });
 
     return { headers, nameIdx, idIdx, rollIdx, classIdx, examIdx, remarksIdx, subjectCols };
-  }, [gridData]);
+  }, [gridData, newSubjectMax]);
 
   // Dynamic Excel paste format matched directly to the active grid headers
   const excelFormatSample = useMemo(() => {
@@ -219,8 +219,9 @@ export default function ResultImport() {
     const headers =
       activeHeaders.length > 0
         ? activeHeaders
-        : ['Roll No', 'Student Name', 'Admission No', 'Class', 'Exam Name', 'Math [100]', 'Science [100]', 'English [100]', 'Remarks'];
+        : ['Roll No', 'Student Name', 'Admission No', 'Class', 'Exam Name', 'Math', 'Science', 'English', 'Remarks'];
 
+    const defaultMax = Math.max(1, Number(newSubjectMax) || 100);
     const sampleRow = headers.map((header) => {
       const h = header.toLowerCase();
       if (h.includes('roll')) return '1';
@@ -230,14 +231,14 @@ export default function ResultImport() {
       if (h.includes('exam')) return selectedExam || 'Half Yearly Examination';
       if (h.includes('remark')) return '';
       const match = header.match(/\[(\d+)\]/);
-      const max = match ? Math.max(1, parseInt(match[1], 10) || 100) : 100;
+      const max = match ? Math.max(1, parseInt(match[1], 10) || defaultMax) : defaultMax;
       return String(Math.round(max * 0.86));
     });
 
     const headerTsv = headers.join('\t');
     const fullTsv = `${headerTsv}\n${sampleRow.join('\t')}`;
     return { headers, sampleRow, headerTsv, fullTsv };
-  }, [gridData, selectedClass, selectedExam]);
+  }, [gridData, selectedClass, selectedExam, newSubjectMax]);
 
   const copyToClipboard = async (text: string, label: string) => {
     try {
@@ -277,7 +278,7 @@ export default function ResultImport() {
     }
 
     if (subjectCols.length === 0) {
-      setParseError('Add at least one subject column (e.g. Math [100]).');
+      setParseError('Add at least one subject column (e.g. Math, Science, English).');
       setAuditRows([]);
       return;
     }
@@ -495,7 +496,7 @@ export default function ResultImport() {
       showNotice('warning', 'Enter or select a subject name first.');
       return;
     }
-    const headerText = `${cleanName} [${Math.max(1, Number(newSubjectMax) || 100)}]`;
+    const headerText = cleanName;
     const remarksIdx = gridData[0].findIndex((h) => (h || '').toLowerCase().includes('remark'));
     const insertIdx = remarksIdx !== -1 ? remarksIdx : gridData[0].length;
     setGridData((prev) =>
@@ -1507,7 +1508,7 @@ export default function ResultImport() {
                 <Upload className="w-3.5 h-3.5" /> Browse File
               </span>
               <p className="text-[10px] text-slate-500 mt-4 leading-relaxed">
-                Format subject headers like <strong className="font-mono text-indigo-700">Math [100]</strong> or <strong className="font-mono text-indigo-700">Science [80]</strong>. Leave Remarks blank for auto-remarks.
+                Use clean subject headers like <strong className="font-mono text-indigo-700">Math</strong>, <strong className="font-mono text-indigo-700">Science</strong>, <strong className="font-mono text-indigo-700">English</strong> (max marks use the <strong className="text-slate-700">Max</strong> setting above). Leave Remarks blank for auto-remarks.
               </p>
               <button
                 type="button"
