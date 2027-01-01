@@ -29,6 +29,7 @@ import { loadAttendanceTimingConfig } from '@/lib/attendanceTiming';
 import { buildAdmissionRequestNoMap } from '@/lib/utils';
 import React, { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
+import dashboardAbstractGraphic from '@/assets/images/dashboard_abstract_gradient_1798811290756.jpg';
 
 const historicalRevenueData = [
   { name: 'Jan', total: 0 },
@@ -892,6 +893,23 @@ export default function Dashboard() {
           </div>
         </div>
 
+      </div>
+
+      {/* Bottom Abstract Gradient Graphic Banner */}
+      <div
+        aria-hidden="true"
+        className="order-5 relative overflow-hidden rounded-2xl border border-indigo-500/35 bg-gradient-to-br from-slate-950 via-indigo-950 to-violet-950 shadow-lg shadow-indigo-950/20 h-32 sm:h-40 md:h-44 select-none"
+      >
+        <img
+          src={dashboardAbstractGraphic}
+          alt=""
+          loading="lazy"
+          className="w-full h-full object-cover object-center opacity-95"
+        />
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-cyan-400 via-indigo-400 to-fuchsia-500" />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-gradient-to-r from-fuchsia-500 via-indigo-400 to-cyan-400 opacity-70" />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-slate-950/35 via-transparent to-indigo-950/35" />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950/40 via-transparent to-slate-950/15" />
       </div>
 
       {/* MODAL 1: Admission Quick Review & Status Changer Overlay */}
