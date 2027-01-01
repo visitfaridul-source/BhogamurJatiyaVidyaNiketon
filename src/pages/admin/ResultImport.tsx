@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import * as XLSX from 'xlsx';
+import ExcelJS from 'exceljs';
+import { saveAs } from 'file-saver';
 import {
   ArrowLeft,
   FileSpreadsheet,
@@ -24,6 +26,7 @@ import {
   Copy
 } from 'lucide-react';
 import { useSchool, StudentResult, SubjectMark } from '../../context/SchoolContext';
+import { useWebsite } from '../../context/WebsiteContext';
 import { useConfirm } from '../../context/ConfirmationContext';
 import {
   cn,
@@ -119,6 +122,30 @@ const getEconomicalColClass = (headerRaw: string): string => {
   return 'w-[130px] min-w-[116px]';
 };
 
+const colNumToLetter = (num: number): string => {
+  let letter = '';
+  let n = num;
+  while (n > 0) {
+    const rem = (n - 1) % 26;
+    letter = String.fromCharCode(65 + rem) + letter;
+    n = Math.floor((n - 1) / 26);
+  }
+  return letter;
+};
+
+const isSummaryHeaderLabel = (label: string): boolean => {
+  const l = (label || '').toLowerCase().trim();
+  return (
+    l === 'total' ||
+    l === '%' ||
+    l === 'percentage' ||
+    l === 'percent' ||
+    l === 'grade' ||
+    l === 'status' ||
+    l === 'result'
+  );
+};
+
 type DuplicateMode = 'update' | 'skip';
 type StudioView = 'grid' | 'preview' | 'paste';
 type PreviewFilter = 'ALL' | 'NEW' | 'DUPLICATE' | 'PASS' | 'FAIL' | 'UNMATCHED';
@@ -137,6 +164,7 @@ interface ParsedAuditRow extends StudentResult {
 export default function ResultImport() {
   const navigate = useNavigate();
   const { results, setResults, students, saveLoadedBatch } = useSchool();
+  const { settings: websiteSettings } = useWebsite();
   const { confirm } = useConfirm();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -193,7 +221,8 @@ export default function ResultImport() {
         (rollIdx !== -1 && index === rollIdx) ||
         index === classIdx ||
         index === examIdx ||
-        (remarksIdx !== -1 && index === remarksIdx)
+        (remarksIdx !== -1 && index === remarksIdx) ||
+        isSummaryHeaderLabel(header)
       ) {
         return;
       }
@@ -528,49 +557,401 @@ export default function ResultImport() {
     );
   };
 
-  const handleDownloadTemplate = () => {
-    const headers = [...gridData[0]];
-    const rawStudents = (students || []).filter(
-      (s) =>
-        (s.class || '').toLowerCase().trim() === selectedClass.toLowerCase().trim() &&
-        (s.status || '').toLowerCase() !== 'inactive' &&
-        (selectedSection === 'ALL' || (s.section || '').trim().toLowerCase() === selectedSection.trim().toLowerCase())
-    );
-    const ordered = getStudentsInResultSeries(rawStudents, rollSeriesMode, selectedSection);
-    const nameIdx = headers.findIndex((h) => h.toLowerCase().includes('name'));
-    const idIdx = headers.findIndex((h) => h.toLowerCase().includes('admission') || h.toLowerCase().includes('id'));
-    const rollIdx = headers.findIndex((h) => h.toLowerCase().includes('roll'));
-    const classIdx = headers.findIndex((h) => h.toLowerCase().includes('class'));
-    const examIdx = headers.findIndex((h) => h.toLowerCase().includes('exam'));
+  const handleDownloadTemplate = async () => {
+    try {
+      const baseHeaders = (gridData[0] || [])
+        .map((h) => (h || '').trim())
+        .filter((h) => h && !isSummaryHeaderLabel(h));
+      const headers =
+        baseHeaders.length > 0
+          ? baseHeaders
+          : ['Roll No', 'Student Name', 'Admission No', 'Class', 'Exam Name', 'Math', 'Science', 'English', 'Remarks'];
 
-    const sheetRows: string[][] = [headers];
-    if (ordered.length > 0) {
-      ordered.forEach((st) => {
-        const row = Array(headers.length).fill('');
-        if (nameIdx !== -1) row[nameIdx] = st.name || '';
-        if (idIdx !== -1) row[idIdx] = st.id || '';
-        if (rollIdx !== -1) row[rollIdx] = st.resultRoll || '';
-        if (classIdx !== -1) row[classIdx] = st.section ? `${st.class} - ${st.section}` : st.class;
-        if (examIdx !== -1) row[examIdx] = selectedExam;
-        sheetRows.push(row);
+      const rawStudents = (students || []).filter(
+        (s) =>
+          (s.class || '').toLowerCase().trim() === selectedClass.toLowerCase().trim() &&
+          (s.status || '').toLowerCase() !== 'inactive' &&
+          (selectedSection === 'ALL' || (s.section || '').trim().toLowerCase() === selectedSection.trim().toLowerCase())
+      );
+      const ordered = getStudentsInResultSeries(rawStudents, rollSeriesMode, selectedSection);
+
+      const nameIdx = headers.findIndex((h) => h.toLowerCase().includes('name'));
+      const idIdx = headers.findIndex((h) => h.toLowerCase().includes('admission') || h.toLowerCase().includes('id'));
+      const rollIdx = headers.findIndex((h) => h.toLowerCase().includes('roll'));
+      const classIdx = headers.findIndex((h) => h.toLowerCase().includes('class'));
+      const examIdx = headers.findIndex((h) => h.toLowerCase().includes('exam'));
+      const remarksIdx = headers.findIndex((h) => h.toLowerCase().includes('remark'));
+
+      const defaultMax = Math.max(1, Number(newSubjectMax) || 100);
+      const isSubjectColIndex = (idx: number) =>
+        idx !== nameIdx &&
+        idx !== idIdx &&
+        idx !== rollIdx &&
+        idx !== classIdx &&
+        idx !== examIdx &&
+        idx !== remarksIdx;
+
+      const subjectIndices = headers
+        .map((h, idx) => {
+          if (!isSubjectColIndex(idx)) return null;
+          const m = h.match(/\[(\d+)\]/);
+          const max = m ? Math.max(1, parseInt(m[1], 10) || defaultMax) : defaultMax;
+          return { idx, max, label: h };
+        })
+        .filter((x): x is { idx: number; max: number; label: string } => Boolean(x));
+
+      const totalPossibleMax = subjectIndices.reduce((s, c) => s + c.max, 0);
+
+      // Build final Excel headers including live formula summary columns
+      const excelHeaders = [...headers, 'Total', '%', 'Grade', 'Status'];
+      const totalCols = excelHeaders.length;
+      const lastColLetter = colNumToLetter(totalCols);
+
+      const workbook = new ExcelJS.Workbook();
+      const schoolTitle = (websiteSettings?.schoolName || 'Bhogamur Jatiya Vidya Niketon').trim();
+      const schoolAddress = (websiteSettings?.address || 'School Examination Cell').trim();
+      workbook.creator = schoolTitle;
+      workbook.created = new Date();
+
+      const ws = workbook.addWorksheet('Result Entry Sheet', {
+        views: [{ state: 'frozen', ySplit: 4, showGridLines: false }],
+        pageSetup: {
+          orientation: 'landscape',
+          paperSize: 9, // A4
+          fitToPage: true,
+          fitToWidth: 1,
+          fitToHeight: 0,
+          margins: { left: 0.35, right: 0.35, top: 0.4, bottom: 0.4, header: 0.2, footer: 0.2 }
+        }
       });
-    } else {
-      const sample = Array(headers.length).fill('');
-      if (nameIdx !== -1) sample[nameIdx] = 'Student Full Name';
-      if (idIdx !== -1) sample[idIdx] = 'ADM-1001';
-      if (rollIdx !== -1) sample[rollIdx] = '1';
-      if (classIdx !== -1) sample[classIdx] = selectedClass;
-      if (examIdx !== -1) sample[examIdx] = selectedExam;
-      sheetRows.push(sample);
-    }
 
-    const ws = XLSX.utils.aoa_to_sheet(sheetRows);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'Result Template');
-    const safeClass = selectedClass.replace(/\s+/g, '_');
-    const safeExam = selectedExam.replace(/\s+/g, '_');
-    XLSX.writeFile(wb, `Result_Template_${safeClass}_${safeExam}.xlsx`);
-    showNotice('success', `Template downloaded (${ordered.length || 1} row${ordered.length === 1 ? '' : 's'}).`);
+      const thinBorder = (color = 'CBD5E1'): Partial<ExcelJS.Border> => ({
+        style: 'thin',
+        color: { argb: `FF${color}` }
+      });
+      const medBorder = (color = '1E1B4B'): Partial<ExcelJS.Border> => ({
+        style: 'medium',
+        color: { argb: `FF${color}` }
+      });
+
+      // Row 1: Branded School Header Banner
+      ws.mergeCells(`A1:${lastColLetter}1`);
+      const r1 = ws.getCell('A1');
+      r1.value = schoolTitle.toUpperCase();
+      r1.font = { name: 'Calibri', size: 16, bold: true, color: { argb: 'FFFFFFFF' } };
+      r1.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E1B4B' } };
+      r1.alignment = { vertical: 'middle', horizontal: 'center' };
+      r1.border = { top: medBorder('1E1B4B'), left: medBorder('1E1B4B'), right: medBorder('1E1B4B'), bottom: medBorder('F59E0B') };
+      ws.getRow(1).height = 32;
+
+      // Row 2: Sheet Subtitle Bar
+      const sectionLabel = selectedSection !== 'ALL' ? ` (Sec ${selectedSection})` : '';
+      ws.mergeCells(`A2:${lastColLetter}2`);
+      const r2 = ws.getCell('A2');
+      r2.value = `OFFICIAL RESULT ENTRY SHEET  |  ${selectedClass}${sectionLabel}  •  ${selectedExam}  •  Max Marks: ${defaultMax}`;
+      r2.font = { name: 'Calibri', size: 10.5, bold: true, color: { argb: 'FFFFFFFF' } };
+      r2.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F766E' } };
+      r2.alignment = { vertical: 'middle', horizontal: 'center' };
+      r2.border = { left: medBorder('1E1B4B'), right: medBorder('1E1B4B'), bottom: thinBorder('0D9488') };
+      ws.getRow(2).height = 22;
+
+      // Row 3: Quick Metadata & Instruction Strip
+      const generatedOn = new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+      ws.mergeCells(`A3:${lastColLetter}3`);
+      const r3 = ws.getCell('A3');
+      r3.value = `${schoolAddress}   |   Date: ${generatedOn}   |   Enter marks in highlighted yellow cells (Total, %, Grade & Status calculate automatically)   |   Leave Remarks blank for auto-remarks`;
+      r3.font = { name: 'Calibri', size: 9, italic: true, color: { argb: 'FF1E3A8A' } };
+      r3.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEFF6FF' } };
+      r3.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+      r3.border = { left: medBorder('1E1B4B'), right: medBorder('1E1B4B'), bottom: medBorder('1E1B4B') };
+      ws.getRow(3).height = 19;
+
+      // Row 4: Styled Color-Coded Column Headers
+      const headerRow = ws.getRow(4);
+      headerRow.height = 27;
+      excelHeaders.forEach((hdr, i) => {
+        const colNum = i + 1;
+        const cell = headerRow.getCell(colNum);
+        cell.value = hdr.toUpperCase();
+
+        let fillArgb = 'FF1E3A8A'; // Identity columns (Navy Indigo)
+        if (i >= headers.length) fillArgb = 'FF1F2937'; // Auto summary columns (Charcoal)
+        else if (i === remarksIdx) fillArgb = 'FF4C1D95'; // Remarks (Royal Violet)
+        else if (isSubjectColIndex(i)) fillArgb = 'FF047857'; // Subject mark columns (Emerald)
+
+        cell.font = { name: 'Calibri', size: 9.5, bold: true, color: { argb: 'FFFFFFFF' } };
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: fillArgb } };
+        cell.alignment = { vertical: 'middle', horizontal: i === nameIdx || i === remarksIdx ? 'left' : 'center', wrapText: true };
+        cell.border = {
+          top: medBorder('1E1B4B'),
+          bottom: medBorder('1E1B4B'),
+          left: colNum === 1 ? medBorder('1E1B4B') : thinBorder('93C5FD'),
+          right: colNum === totalCols ? medBorder('1E1B4B') : thinBorder('93C5FD')
+        };
+      });
+
+      ws.autoFilter = `A4:${lastColLetter}4`;
+
+      // Prepare data rows (prefill active class students, or 1 sample + 14 entry rows)
+      const dataRecords: string[][] = [];
+      if (ordered.length > 0) {
+        ordered.forEach((st) => {
+          const row = Array(headers.length).fill('');
+          if (rollIdx !== -1) row[rollIdx] = st.resultRoll || '';
+          if (nameIdx !== -1) row[nameIdx] = st.name || '';
+          if (idIdx !== -1) row[idIdx] = st.id || '';
+          if (classIdx !== -1) row[classIdx] = st.section ? `${st.class} - ${st.section}` : st.class;
+          if (examIdx !== -1) row[examIdx] = selectedExam;
+          dataRecords.push(row);
+        });
+      } else {
+        const sample = Array(headers.length).fill('');
+        if (rollIdx !== -1) sample[rollIdx] = '1';
+        if (nameIdx !== -1) sample[nameIdx] = 'Aarav Sharma';
+        if (idIdx !== -1) sample[idIdx] = 'ADM-101';
+        if (classIdx !== -1) sample[classIdx] = selectedClass;
+        if (examIdx !== -1) sample[examIdx] = selectedExam;
+        dataRecords.push(sample);
+        for (let b = 0; b < 14; b += 1) {
+          dataRecords.push(Array(headers.length).fill(''));
+        }
+      }
+
+      const startDataRow = 5;
+      const totalColIdx = headers.length + 1;
+      const pctColIdx = headers.length + 2;
+      const gradeColIdx = headers.length + 3;
+      const statusColIdx = headers.length + 4;
+      const totalColL = colNumToLetter(totalColIdx);
+      const pctColL = colNumToLetter(pctColIdx);
+      const statusColL = colNumToLetter(statusColIdx);
+
+      dataRecords.forEach((rec, rOffset) => {
+        const excelRowNum = startDataRow + rOffset;
+        const row = ws.getRow(excelRowNum);
+        row.height = 20;
+        const isEven = rOffset % 2 === 1;
+        const baseBg = isEven ? 'FFF8FAFC' : 'FFFFFFFF';
+
+        // Input / Identity / Subject / Remarks cells
+        for (let i = 0; i < headers.length; i += 1) {
+          const colNum = i + 1;
+          const cell = row.getCell(colNum);
+          const rawVal = rec[i];
+          const isSubject = isSubjectColIndex(i);
+
+          if (i === rollIdx && rawVal !== '' && !Number.isNaN(Number(rawVal))) {
+            cell.value = Number(rawVal);
+          } else {
+            cell.value = rawVal || null;
+          }
+
+          let cellBg = baseBg;
+          let fontColor = 'FF0F172A';
+          let isBold = false;
+          let hAlign: ExcelJS.Alignment['horizontal'] = 'left';
+
+          if (i === rollIdx) {
+            cellBg = isEven ? 'FFE0E7FF' : 'FFEEF2FF';
+            fontColor = 'FF1E1B4B';
+            isBold = true;
+            hAlign = 'center';
+          } else if (i === nameIdx) {
+            isBold = true;
+            hAlign = 'left';
+          } else if (i === idIdx) {
+            fontColor = 'FF334155';
+            hAlign = 'center';
+          } else if (i === classIdx) {
+            fontColor = 'FF0F766E';
+            isBold = true;
+            hAlign = 'center';
+          } else if (i === examIdx) {
+            fontColor = 'FF5B21B6';
+            hAlign = 'center';
+          } else if (isSubject) {
+            cellBg = isEven ? 'FFFEF9C3' : 'FFFFFBEB'; // Clear visual cue for mark entry
+            fontColor = 'FF0F172A';
+            isBold = true;
+            hAlign = 'center';
+            cell.numFmt = '0';
+            const subjMeta = subjectIndices.find((s) => s.idx === i);
+            const maxVal = subjMeta ? subjMeta.max : defaultMax;
+            cell.dataValidation = {
+              type: 'whole',
+              operator: 'between',
+              allowBlank: true,
+              showInputMessage: false,
+              showErrorMessage: true,
+              errorTitle: 'Invalid Marks',
+              error: `Please enter marks between 0 and ${maxVal}.`,
+              formulae: [0, maxVal]
+            };
+          } else if (i === remarksIdx) {
+            fontColor = 'FF475569';
+            hAlign = 'left';
+          }
+
+          cell.font = { name: 'Calibri', size: 10, bold: isBold, color: { argb: fontColor } };
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: cellBg } };
+          cell.alignment = {
+            vertical: 'middle',
+            horizontal: hAlign,
+            indent: hAlign === 'left' ? 1 : 0,
+            wrapText: i === remarksIdx
+          };
+          cell.border = {
+            top: thinBorder('CBD5E1'),
+            bottom: thinBorder('CBD5E1'),
+            left: colNum === 1 ? medBorder('1E1B4B') : thinBorder('CBD5E1'),
+            right: thinBorder('CBD5E1')
+          };
+        }
+
+        // Live Formula Summary Cells (Total, %, Grade, Status)
+        const subjRefs = subjectIndices.map((s) => `${colNumToLetter(s.idx + 1)}${excelRowNum}`);
+        const hasSubjects = subjRefs.length > 0 && totalPossibleMax > 0;
+        const countExpr = hasSubjects ? `COUNT(${subjRefs.join(',')})` : '0';
+        const sumExpr = hasSubjects ? `SUM(${subjRefs.join(',')})` : '0';
+
+        const totalCell = row.getCell(totalColIdx);
+        totalCell.value = hasSubjects ? { formula: `IF(${countExpr}=0,"",${sumExpr})` } : null;
+        totalCell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF0F172A' } };
+        totalCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: isEven ? 'FFE2E8F0' : 'FFF1F5F9' } };
+        totalCell.alignment = { vertical: 'middle', horizontal: 'center' };
+        totalCell.numFmt = '0';
+        totalCell.border = { top: thinBorder('CBD5E1'), bottom: thinBorder('CBD5E1'), left: thinBorder('94A3B8'), right: thinBorder('CBD5E1') };
+
+        const pctCell = row.getCell(pctColIdx);
+        pctCell.value = hasSubjects
+          ? { formula: `IF(${totalColL}${excelRowNum}="","",ROUND(${totalColL}${excelRowNum}/${totalPossibleMax}*100,1))` }
+          : null;
+        pctCell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF3730A3' } };
+        pctCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: isEven ? 'FFE0E7FF' : 'FFEEF2FF' } };
+        pctCell.alignment = { vertical: 'middle', horizontal: 'center' };
+        pctCell.numFmt = '0.0"%"';
+        pctCell.border = { top: thinBorder('CBD5E1'), bottom: thinBorder('CBD5E1'), left: thinBorder('CBD5E1'), right: thinBorder('CBD5E1') };
+
+        const gradeCell = row.getCell(gradeColIdx);
+        gradeCell.value = hasSubjects
+          ? {
+              formula: `IF(${pctColL}${excelRowNum}="","",IF(${pctColL}${excelRowNum}>=90,"A+",IF(${pctColL}${excelRowNum}>=80,"A",IF(${pctColL}${excelRowNum}>=70,"B+",IF(${pctColL}${excelRowNum}>=60,"B",IF(${pctColL}${excelRowNum}>=50,"C",IF(${pctColL}${excelRowNum}>=40,"D","F")))))))`
+            }
+          : null;
+        gradeCell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF065F46' } };
+        gradeCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: isEven ? 'FFD1FAE5' : 'FFECFDF5' } };
+        gradeCell.alignment = { vertical: 'middle', horizontal: 'center' };
+        gradeCell.border = { top: thinBorder('CBD5E1'), bottom: thinBorder('CBD5E1'), left: thinBorder('CBD5E1'), right: thinBorder('CBD5E1') };
+
+        const statusCell = row.getCell(statusColIdx);
+        statusCell.value = hasSubjects
+          ? { formula: `IF(${pctColL}${excelRowNum}="","",IF(${pctColL}${excelRowNum}>=40,"Pass","Fail"))` }
+          : null;
+        statusCell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF1E293B' } };
+        statusCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: baseBg } };
+        statusCell.alignment = { vertical: 'middle', horizontal: 'center' };
+        statusCell.border = { top: thinBorder('CBD5E1'), bottom: thinBorder('CBD5E1'), left: thinBorder('CBD5E1'), right: medBorder('1E1B4B') };
+      });
+
+      const endDataRow = startDataRow + dataRecords.length - 1;
+
+      // Summary Row directly below data table
+      const sumRowNum = endDataRow + 1;
+      const sumRow = ws.getRow(sumRowNum);
+      sumRow.height = 24;
+      const firstSubjCol = subjectIndices.length > 0 ? subjectIndices[0].idx + 1 : headers.length + 1;
+      if (firstSubjCol > 2) {
+        ws.mergeCells(`A${sumRowNum}:${colNumToLetter(firstSubjCol - 1)}${sumRowNum}`);
+      }
+      const sumLabelCell = sumRow.getCell(1);
+      sumLabelCell.value = `CLASS SUMMARY  •  AVG MARKS  (Total Rows: ${dataRecords.length})`;
+      sumLabelCell.font = { name: 'Calibri', size: 9.5, bold: true, color: { argb: 'FF1E3A8A' } };
+      sumLabelCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDBEAFE' } };
+      sumLabelCell.alignment = { vertical: 'middle', horizontal: 'right', indent: 1 };
+      for (let c = 1; c < firstSubjCol; c += 1) {
+        sumRow.getCell(c).border = {
+          top: medBorder('1E3A8A'),
+          bottom: medBorder('1E1B4B'),
+          left: c === 1 ? medBorder('1E1B4B') : undefined,
+          right: thinBorder('93C5FD')
+        };
+        sumRow.getCell(c).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDBEAFE' } };
+      }
+
+      for (let i = firstSubjCol - 1; i < totalCols; i += 1) {
+        const colNum = i + 1;
+        const colL = colNumToLetter(colNum);
+        const cell = sumRow.getCell(colNum);
+        if (i < headers.length && isSubjectColIndex(i)) {
+          cell.value = { formula: `IFERROR(ROUND(AVERAGE(${colL}${startDataRow}:${colL}${endDataRow}),1),"-")` };
+        } else if (colNum === totalColIdx || colNum === pctColIdx) {
+          cell.value = { formula: `IFERROR(ROUND(AVERAGE(${colL}${startDataRow}:${colL}${endDataRow}),1),"-")` };
+          if (colNum === pctColIdx) cell.numFmt = '0.0"%"';
+        } else if (colNum === gradeColIdx) {
+          cell.value = { formula: `COUNTIF(${statusColL}${startDataRow}:${statusColL}${endDataRow},"Pass")&" P"` };
+        } else if (colNum === statusColIdx) {
+          cell.value = { formula: `COUNTIF(${statusColL}${startDataRow}:${statusColL}${endDataRow},"Fail")&" F"` };
+        } else {
+          cell.value = '';
+        }
+        cell.font = { name: 'Calibri', size: 9.5, bold: true, color: { argb: 'FF1E3A8A' } };
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDBEAFE' } };
+        cell.alignment = { vertical: 'middle', horizontal: 'center' };
+        cell.border = {
+          top: medBorder('1E3A8A'),
+          bottom: medBorder('1E1B4B'),
+          left: thinBorder('93C5FD'),
+          right: colNum === totalCols ? medBorder('1E1B4B') : thinBorder('93C5FD')
+        };
+      }
+
+      // Signature Footer Strip (print-ready)
+      const sigRowNum = sumRowNum + 2;
+      const sigRow = ws.getRow(sigRowNum);
+      sigRow.height = 28;
+      ws.mergeCells(`A${sigRowNum}:C${sigRowNum}`);
+      const tSig = ws.getCell(`A${sigRowNum}`);
+      tSig.value = '___________________________\nClass Teacher Signature';
+      tSig.font = { name: 'Calibri', size: 9, bold: true, color: { argb: 'FF334155' } };
+      tSig.alignment = { vertical: 'bottom', horizontal: 'center', wrapText: true };
+
+      const pStartCol = Math.max(4, totalCols - 2);
+      ws.mergeCells(`${colNumToLetter(pStartCol)}${sigRowNum}:${lastColLetter}${sigRowNum}`);
+      const pSig = ws.getCell(`${colNumToLetter(pStartCol)}${sigRowNum}`);
+      pSig.value = '___________________________\nPrincipal / Headmaster Signature';
+      pSig.font = { name: 'Calibri', size: 9, bold: true, color: { argb: 'FF334155' } };
+      pSig.alignment = { vertical: 'bottom', horizontal: 'center', wrapText: true };
+
+      // Economical tailored column widths
+      excelHeaders.forEach((hdr, i) => {
+        const col = ws.getColumn(i + 1);
+        if (i === rollIdx) col.width = 9;
+        else if (i === nameIdx) col.width = 25;
+        else if (i === idIdx) col.width = 15;
+        else if (i === classIdx) col.width = 13;
+        else if (i === examIdx) col.width = 23;
+        else if (i === remarksIdx) col.width = 26;
+        else if (i >= headers.length) {
+          col.width = hdr === 'Total' ? 10 : hdr === '%' ? 9 : hdr === 'Grade' ? 8.5 : 9.5;
+        } else {
+          col.width = Math.max(11, Math.min(18, hdr.length + 5));
+        }
+      });
+
+      const buffer = await workbook.xlsx.writeBuffer();
+      const blob = new Blob([buffer], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+      });
+      const safeClass = selectedClass.replace(/\s+/g, '_');
+      const safeExam = selectedExam.replace(/\s+/g, '_');
+      saveAs(blob, `Result_Sheet_${safeClass}_${safeExam}.xlsx`);
+      showNotice(
+        'success',
+        `Styled Excel sheet downloaded (${ordered.length > 0 ? `${ordered.length} students` : 'sample + blank rows'}) with borders, formulas & print layout.`
+      );
+    } catch {
+      showNotice('error', 'Could not generate styled Excel file. Please try again.');
+    }
   };
 
   const handleFileUpload = (file: File | null | undefined) => {
@@ -583,16 +964,57 @@ export default function ResultImport() {
         const sheetName = workbook.SheetNames[0];
         const sheet = workbook.Sheets[sheetName];
         const aoa: any[][] = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
-        const cleaned = aoa
+        const cleanedRaw = aoa
           .filter((r) => r.some((cell) => String(cell ?? '').trim() !== ''))
           .map((r) => r.map((cell) => String(cell ?? '').trim()));
 
-        if (cleaned.length < 1) {
+        if (cleanedRaw.length < 1) {
           showNotice('error', 'The uploaded file appears to be empty.');
           return;
         }
-        const maxCols = cleaned.reduce((m, r) => Math.max(m, r.length), cleaned[0].length);
-        const normalized = cleaned.map((r) => {
+
+        // Smart header detection: skip banner/title rows from styled Excel templates
+        let headerRowIdx = 0;
+        for (let i = 0; i < Math.min(cleanedRaw.length, 10); i += 1) {
+          const joined = cleanedRaw[i].join(' ').toLowerCase();
+          const score =
+            (joined.includes('roll') ? 1 : 0) +
+            (joined.includes('name') ? 1 : 0) +
+            (joined.includes('admission') || joined.includes('adm') ? 1 : 0) +
+            (joined.includes('exam') ? 1 : 0) +
+            (joined.includes('class') ? 1 : 0);
+          if (score >= 2) {
+            headerRowIdx = i;
+            break;
+          }
+        }
+
+        const headerRowFull = cleanedRaw[headerRowIdx];
+        // Drop trailing summary formula columns (Total, %, Grade, Status) if present
+        const keepIndices = headerRowFull
+          .map((h, idx) => ({ h, idx }))
+          .filter(({ h }) => h !== '' && !isSummaryHeaderLabel(h))
+          .map(({ idx }) => idx);
+
+        const filteredRows = cleanedRaw
+          .slice(headerRowIdx)
+          .filter((row, ri) => {
+            if (ri === 0) return true;
+            const joined = row.join(' ').toLowerCase();
+            if (
+              joined.includes('class summary') ||
+              joined.includes('class teacher signature') ||
+              joined.includes('principal signature') ||
+              joined.includes('________________')
+            ) {
+              return false;
+            }
+            return true;
+          })
+          .map((row) => keepIndices.map((ci) => row[ci] ?? ''));
+
+        const maxCols = keepIndices.length || headerRowFull.length;
+        const normalized = filteredRows.map((r) => {
           const copy = [...r];
           while (copy.length < maxCols) copy.push('');
           return copy;
@@ -600,7 +1022,7 @@ export default function ResultImport() {
         while (normalized.length < 10) normalized.push(Array(maxCols).fill(''));
         setGridData(normalized);
         setView('preview');
-        showNotice('success', `Loaded "${file.name}" (${cleaned.length - 1} data rows). Review and click Import.`);
+        showNotice('success', `Loaded "${file.name}" (${Math.max(0, filteredRows.length - 1)} data rows). Review and click Import.`);
       } catch {
         showNotice('error', 'Could not read that file. Use a valid .xlsx, .xls, or .csv sheet.');
       }
