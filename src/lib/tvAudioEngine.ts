@@ -303,6 +303,13 @@ const BUNDLED_GREETING_AUDIO = new Map<string, { url: string; voice: string }>([
   ],
   [
     normalizeAnnouncementMatchKey(
+      'স্বাগতম — ছাত্ৰ-ছাত্ৰী আৰু শিক্ষক-শিক্ষয়িত্ৰীলৈ এটি শৃংখলাবদ্ধ আৰু ফলপ্ৰসূ দিনৰ শুভেচ্ছা জনালোঁ।',
+      'as'
+    ),
+    { url: '/audio/welcome-as-short.wav', voice: 'Kore' },
+  ],
+  [
+    normalizeAnnouncementMatchKey(
       'স্বাগতম — সকলো ছাত্ৰ-ছাত্ৰী আৰু শিক্ষক-শিক্ষয়িত্ৰীলৈ শৃংখলাবদ্ধ আৰু ফলপ্ৰসূ দিনৰ শুভেচ্ছা।',
       'as'
     ),

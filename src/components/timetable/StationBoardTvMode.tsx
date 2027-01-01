@@ -37,6 +37,8 @@ import {
   stopTvAudio,
   unlockTvAudio,
 } from '@/lib/tvAudioEngine';
+import { loadAnnouncementAudioEntry } from '@/lib/announcementAudioStore';
+import type { AnnouncementAudioItem } from '@/context/WebsiteContext';
 
 const TEACHING_ROWS_PER_PAGE = 8;
 const FREE_ROWS_PER_PAGE = 8;
@@ -267,6 +269,7 @@ export function StationBoardTvMode({
   principalAnnouncementAutoSound = true,
   principalAnnouncementTitle = 'Announcement',
   principalAnnouncements = [],
+  announcementItems,
   principalAnnouncementIntervalSec = 10,
   onExitTv,
   onBack,
@@ -284,6 +287,7 @@ export function StationBoardTvMode({
   principalAnnouncementAutoSound?: boolean;
   principalAnnouncementTitle?: string;
   principalAnnouncements?: string[];
+  announcementItems?: AnnouncementAudioItem[];
   principalAnnouncementIntervalSec?: number;
   onExitTv: () => void;
   onBack: () => void;
@@ -353,13 +357,22 @@ export function StationBoardTvMode({
   const freeTotalPages = Math.max(1, Math.ceil(freeTeacherEntries.length / FREE_ROWS_PER_PAGE));
   const absentCount = analysis.absentTeachers.length;
 
-  const cleanAnnouncements = useMemo(
-    () =>
-      (principalAnnouncements || [])
-        .map((m) => (typeof m === 'string' ? m.trim() : ''))
-        .filter(Boolean),
-    [principalAnnouncements]
-  );
+  const activeAnnouncementItems = useMemo<AnnouncementAudioItem[]>(() => {
+    if (Array.isArray(announcementItems)) {
+      return announcementItems
+        .filter((item) => !!item && item.enabled !== false)
+        .filter((item) => (item.text || '').trim().length > 0 || item.audioMode === 'custom');
+    }
+    return (principalAnnouncements || [])
+      .map((m) => (typeof m === 'string' ? m.trim() : ''))
+      .filter(Boolean)
+      .map((text, idx) => ({
+        id: `legacy-${idx}`,
+        text,
+        enabled: true,
+        audioMode: 'none' as const,
+      }));
+  }, [announcementItems, principalAnnouncements]);
 
   const cleanAnnouncementLabel = useMemo(
     () => formatAnnouncementLabel(principalAnnouncementTitle),
@@ -375,15 +388,25 @@ export function StationBoardTvMode({
       label: string;
       text: string;
       isAssamese?: boolean;
+      audioItem?: AnnouncementAudioItem;
     }[] = [];
 
-    cleanAnnouncements.forEach((msg, idx) => {
+    activeAnnouncementItems.forEach((item, idx) => {
+      const displayText =
+        (item.text || '').trim() ||
+        (item.source === 'recorded' ? 'Voice Announcement' : 'Audio Announcement');
       slides.push({
-        id: `msg-${idx}`,
+        id: `msg-${item.id || idx}`,
         kind: 'announcement',
-        label: cleanAnnouncementLabel,
-        text: msg,
-        isAssamese: isAssameseScript(msg),
+        label:
+          item.audioMode === 'custom'
+            ? item.source === 'recorded'
+              ? `${cleanAnnouncementLabel} · Recorded`
+              : `${cleanAnnouncementLabel} · Audio`
+            : cleanAnnouncementLabel,
+        text: displayText,
+        isAssamese: isAssameseScript(displayText),
+        audioItem: item,
       });
     });
 
@@ -429,7 +452,7 @@ export function StationBoardTvMode({
 
     return slides;
   }, [
-    cleanAnnouncements,
+    activeAnnouncementItems,
     cleanAnnouncementLabel,
     schoolName,
     analysis.dayName,
@@ -443,9 +466,17 @@ export function StationBoardTvMode({
   const currentSlide =
     announcementCount > 0 ? announcementSlides[announcementIndex % announcementCount] : null;
   const showAnnouncementPanel = principalAnnouncementEnabled && !!currentSlide;
+  const baseAnnouncementSec = Math.max(3, principalAnnouncementIntervalSec || 10);
   const currentSlideDurationSec =
     currentSlide?.kind === 'announcement'
-      ? Math.max(3, principalAnnouncementIntervalSec || 10)
+      ? Math.max(
+          baseAnnouncementSec,
+          currentSlide.audioItem?.audioMode === 'custom' &&
+            currentSlide.audioItem.audioDurationSec &&
+            currentSlide.audioItem.audioDurationSec > 0
+            ? Math.min(180, Math.ceil(currentSlide.audioItem.audioDurationSec) + 2)
+            : 0
+        )
       : 5;
 
   useEffect(() => {
@@ -535,9 +566,13 @@ export function StationBoardTvMode({
     const run = async () => {
       setIsLoadingSpeech(true);
       const resolvedLang: 'en' | 'as' = currentSlide.isAssamese ? 'as' : 'en';
+      const customItem =
+        currentSlide.audioItem?.audioMode === 'custom' ? currentSlide.audioItem : null;
 
-      // Kick off binary WAV fetch immediately in parallel with the chime
-      const ttsPromise = prefetchAnnouncementTts(currentSlide.text, resolvedLang);
+      // Kick off custom uploaded/recorded audio OR studio TTS fetch in parallel with chime
+      const ttsPromise = customItem
+        ? loadAnnouncementAudioEntry(customItem, resolvedLang)
+        : prefetchAnnouncementTts(currentSlide.text, resolvedLang);
 
       const chimePlayed = await playTvChime('announcement');
       if (isCancelled()) return;
@@ -577,6 +612,14 @@ export function StationBoardTvMode({
         if (!isCancelled() && status === 'played') {
           return;
         }
+      }
+
+      if (customItem) {
+        if (!isCancelled()) {
+          setTtsError(error || 'Custom audio unavailable — tap to retry');
+          setIsSpeaking(false);
+        }
+        return;
       }
 
       // Never use browser speechSynthesis for Assamese (every browser substitutes a non-Assamese accent)

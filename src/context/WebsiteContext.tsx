@@ -54,6 +54,20 @@ export interface TimetableSlot {
   type: string;
 }
 
+export interface AnnouncementAudioItem {
+  id: string;
+  text: string;
+  enabled: boolean;
+  audioMode?: 'none' | 'custom';
+  audioMimeType?: string;
+  audioFileName?: string;
+  audioChunks?: number;
+  audioSizeBytes?: number;
+  audioDurationSec?: number;
+  audioUpdatedAt?: number;
+  source?: 'upload' | 'recorded';
+}
+
 export interface SubstituteDisplayConfig {
   autoAssignSubstitute: boolean;
   preferSameSubject: boolean;
@@ -72,6 +86,7 @@ export interface SubstituteDisplayConfig {
   principalAnnouncementAutoSound: boolean;
   principalAnnouncementTitle: string;
   principalAnnouncements: string[];
+  announcementItems?: AnnouncementAudioItem[];
   principalAnnouncementIntervalSec: number;
 }
 
@@ -83,6 +98,21 @@ export const DEFAULT_UPPER_BLOCKED_CLASSES = [
   'Class 10',
   'Class 11',
   'Class 12',
+];
+
+export const DEFAULT_ANNOUNCEMENT_ITEMS: AnnouncementAudioItem[] = [
+  {
+    id: 'default-en-welcome',
+    text: 'Welcome — Wishing all students and teachers a disciplined and productive day.',
+    enabled: true,
+    audioMode: 'none',
+  },
+  {
+    id: 'default-as-welcome',
+    text: 'স্বাগতম — ছাত্ৰ-ছাত্ৰী আৰু শিক্ষক-শিক্ষয়িত্ৰীলৈ এটি শৃংখলাবদ্ধ আৰু ফলপ্ৰসূ দিনৰ শুভেচ্ছা জনালোঁ।',
+    enabled: true,
+    audioMode: 'none',
+  },
 ];
 
 export const DEFAULT_SUBSTITUTE_DISPLAY_CONFIG: SubstituteDisplayConfig = {
@@ -102,10 +132,8 @@ export const DEFAULT_SUBSTITUTE_DISPLAY_CONFIG: SubstituteDisplayConfig = {
   principalAnnouncementEnabled: true,
   principalAnnouncementAutoSound: true,
   principalAnnouncementTitle: 'Announcement',
-  principalAnnouncements: [
-    'Welcome — Wishing all students and teachers a disciplined and productive day.',
-    'স্বাগতম — সকলো ছাত্ৰ-ছাত্ৰী আৰু শিক্ষক-শিক্ষয়িত্ৰীলৈ এটি শৃংখলাবদ্ধ আৰু ফলপ্ৰসূ দিনৰ শুভেচ্ছা জনালোঁ।',
-  ],
+  principalAnnouncements: DEFAULT_ANNOUNCEMENT_ITEMS.map((item) => item.text),
+  announcementItems: DEFAULT_ANNOUNCEMENT_ITEMS,
   principalAnnouncementIntervalSec: 10,
 };
 

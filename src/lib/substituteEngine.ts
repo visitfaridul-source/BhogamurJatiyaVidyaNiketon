@@ -2,6 +2,8 @@ import { format } from 'date-fns';
 import {
   TimetableSlot,
   SubstituteDisplayConfig,
+  AnnouncementAudioItem,
+  DEFAULT_ANNOUNCEMENT_ITEMS,
   DEFAULT_SUBSTITUTE_DISPLAY_CONFIG,
   DEFAULT_UPPER_BLOCKED_CLASSES,
 } from '@/context/WebsiteContext';
@@ -137,6 +139,36 @@ export function getEffectiveSubstituteConfig(
     principalAnnouncements: Array.isArray(cfg?.principalAnnouncements)
       ? cfg.principalAnnouncements.filter((x) => typeof x === 'string')
       : DEFAULT_SUBSTITUTE_DISPLAY_CONFIG.principalAnnouncements,
+    announcementItems: (() => {
+      if (Array.isArray(cfg?.announcementItems)) {
+        return cfg.announcementItems
+          .filter((item): item is AnnouncementAudioItem => !!item && typeof item === 'object' && typeof item.id === 'string')
+          .map((item) => ({
+            id: item.id,
+            text: typeof item.text === 'string' ? item.text : '',
+            enabled: typeof item.enabled === 'boolean' ? item.enabled : true,
+            audioMode: item.audioMode === 'custom' ? ('custom' as const) : ('none' as const),
+            audioMimeType: typeof item.audioMimeType === 'string' ? item.audioMimeType : undefined,
+            audioFileName: typeof item.audioFileName === 'string' ? item.audioFileName : undefined,
+            audioChunks: typeof item.audioChunks === 'number' && item.audioChunks >= 1 ? Math.round(item.audioChunks) : undefined,
+            audioSizeBytes: typeof item.audioSizeBytes === 'number' && item.audioSizeBytes >= 0 ? item.audioSizeBytes : undefined,
+            audioDurationSec: typeof item.audioDurationSec === 'number' && item.audioDurationSec >= 0 ? item.audioDurationSec : undefined,
+            audioUpdatedAt: typeof item.audioUpdatedAt === 'number' ? item.audioUpdatedAt : undefined,
+            source: item.source === 'recorded' ? ('recorded' as const) : item.source === 'upload' ? ('upload' as const) : undefined,
+          }));
+      }
+      if (Array.isArray(cfg?.principalAnnouncements)) {
+        return cfg.principalAnnouncements
+          .filter((x) => typeof x === 'string' && x.trim().length > 0)
+          .map((text, idx) => ({
+            id: `legacy-${idx}-${text.slice(0, 12).replace(/[^a-zA-Z0-9]/g, '') || 'msg'}`,
+            text,
+            enabled: true,
+            audioMode: 'none' as const,
+          }));
+      }
+      return DEFAULT_ANNOUNCEMENT_ITEMS;
+    })(),
     principalAnnouncementIntervalSec:
       typeof cfg?.principalAnnouncementIntervalSec === 'number' &&
       Number.isFinite(cfg.principalAnnouncementIntervalSec) &&

@@ -196,6 +196,7 @@ export default function TimetablePage() {
         principalAnnouncementAutoSound={subConfig.principalAnnouncementAutoSound}
         principalAnnouncementTitle={subConfig.principalAnnouncementTitle}
         principalAnnouncements={subConfig.principalAnnouncements}
+        announcementItems={subConfig.announcementItems}
         principalAnnouncementIntervalSec={subConfig.principalAnnouncementIntervalSec}
         onExitTv={() => setSearchParams({})}
         onBack={handleBack}

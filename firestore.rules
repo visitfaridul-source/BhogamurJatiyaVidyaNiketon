@@ -56,6 +56,31 @@ service cloud.firestore {
       allow write: if request.auth != null;
     }
 
+    // 4. Announcement audio clips - public get by exact doc ID for TV Mode, validated authenticated writes
+    match /announcementAudio/{docId} {
+      function isValidAudioChunkId(id) {
+        return id is string && id.size() >= 3 && id.size() <= 100 && id.matches('^[a-zA-Z0-9_\\-]+$');
+      }
+      function isValidAnnouncementAudioChunk(data) {
+        return data.keys().hasAll(['itemId', 'chunkIndex', 'totalChunks', 'mimeType', 'data', 'updatedAt'])
+          && data.keys().hasOnly(['itemId', 'chunkIndex', 'totalChunks', 'mimeType', 'fileName', 'durationSec', 'sizeBytes', 'source', 'data', 'updatedAt'])
+          && data.itemId is string && data.itemId.size() >= 1 && data.itemId.size() <= 80
+          && data.chunkIndex is int && data.chunkIndex >= 0 && data.chunkIndex < 16
+          && data.totalChunks is int && data.totalChunks >= 1 && data.totalChunks <= 16
+          && data.mimeType is string && data.mimeType.size() >= 5 && data.mimeType.size() <= 64
+          && data.data is string && data.data.size() >= 1 && data.data.size() <= 500000
+          && data.updatedAt is number
+          && (!('fileName' in data) || (data.fileName is string && data.fileName.size() <= 200))
+          && (!('durationSec' in data) || data.durationSec is number)
+          && (!('sizeBytes' in data) || data.sizeBytes is number)
+          && (!('source' in data) || data.source in ['upload', 'recorded']);
+      }
+      allow get: if isValidAudioChunkId(docId);
+      allow list: if request.auth != null;
+      allow create, update: if request.auth != null && isValidAudioChunkId(docId) && isValidAnnouncementAudioChunk(request.resource.data);
+      allow delete: if request.auth != null && isValidAudioChunkId(docId);
+    }
+
     // Global fallback
     match /{document=**} {
       allow read, write: if request.auth != null;

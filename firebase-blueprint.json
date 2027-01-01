@@ -199,6 +199,24 @@
         "updatedAt": { "type": "string" }
       },
       "required": ["id", "name", "savedAt"]
+    },
+    "AnnouncementAudioChunk": {
+      "title": "AnnouncementAudioChunk",
+      "description": "A chunked uploaded or recorded announcement audio clip for TV Mode playback",
+      "type": "object",
+      "properties": {
+        "itemId": { "type": "string", "maxLength": 80 },
+        "chunkIndex": { "type": "number" },
+        "totalChunks": { "type": "number" },
+        "mimeType": { "type": "string", "maxLength": 64 },
+        "fileName": { "type": "string", "maxLength": 200 },
+        "durationSec": { "type": "number" },
+        "sizeBytes": { "type": "number" },
+        "source": { "type": "string", "enum": ["upload", "recorded"] },
+        "data": { "type": "string", "maxLength": 500000 },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["itemId", "chunkIndex", "totalChunks", "mimeType", "data", "updatedAt"]
     }
   },
   "firestore": {
@@ -253,6 +271,10 @@
     "savedResultBatches": {
       "schema": "SavedResultBatch",
       "description": "Persistently saved unique loaded/imported student result batches"
+    },
+    "announcementAudio": {
+      "schema": "AnnouncementAudioChunk",
+      "description": "Chunked announcement audio clips (public read for TV displays, authenticated write for admins)"
     }
   }
 }

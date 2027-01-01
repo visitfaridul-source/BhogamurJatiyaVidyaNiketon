@@ -175,6 +175,10 @@ const BUNDLED_GREETING_FILES = new Map([
     { file: 'welcome-as.wav', voice: 'Kore', lang: 'as' },
   ],
   [
+    normalizeMatchKey('স্বাগতম — ছাত্ৰ-ছাত্ৰী আৰু শিক্ষক-শিক্ষয়িত্ৰীলৈ এটি শৃংখলাবদ্ধ আৰু ফলপ্ৰসূ দিনৰ শুভেচ্ছা জনালোঁ।', 'as'),
+    { file: 'welcome-as-short.wav', voice: 'Kore', lang: 'as' },
+  ],
+  [
     normalizeMatchKey('স্বাগতম — সকলো ছাত্ৰ-ছাত্ৰী আৰু শিক্ষক-শিক্ষয়িত্ৰীলৈ শৃংখলাবদ্ধ আৰু ফলপ্ৰসূ দিনৰ শুভেচ্ছা।', 'as'),
     { file: 'welcome-as.wav', voice: 'Kore', lang: 'as' },
   ],
