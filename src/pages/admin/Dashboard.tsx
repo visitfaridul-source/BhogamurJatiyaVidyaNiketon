@@ -357,91 +357,112 @@ export default function Dashboard() {
     }));
   }, [transactions, selectedChartPeriod]);
 
+  // Normalize Roman/Arabic class names so Class I and Class 1 never duplicate on the chart
+  const normalizeClassLabel = (raw?: string): string => {
+    const cleaned = String(raw || 'Class 1').trim().replace(/\s+/g, ' ');
+    const romanMap: Record<string, string> = {
+      i: '1', ii: '2', iii: '3', iv: '4', v: '5', vi: '6',
+      vii: '7', viii: '8', ix: '9', x: '10', xi: '11', xii: '12'
+    };
+    const match = cleaned.match(/^(?:class|cls|std\.?|grade)\s*([ivx]+|\d+)$/i);
+    if (match) {
+      const token = match[1].toLowerCase();
+      const num = romanMap[token] || token;
+      return `Class ${num}`;
+    }
+    const lower = cleaned.toLowerCase();
+    if (lower === 'nursery' || lower === 'nur') return 'Nursery';
+    if (lower === 'lkg') return 'LKG';
+    if (lower === 'ukg') return 'UKG';
+    return cleaned;
+  };
+
   // Dynamic 3D Class-Wise Attendance calculation (Daily, Monthly, Yearly)
   const classWiseAttendanceData = useMemo(() => {
-    // Define baseline of all standard classes to guarantee all classes are covered
     const baseClasses = [
       'Nursery', 'LKG', 'UKG',
-      'Class I', 'Class II', 'Class III', 'Class IV', 'Class V', 
-      'Class VI', 'Class VII', 'Class VIII', 'Class IX', 'Class X'
+      'Class 1', 'Class 2', 'Class 3', 'Class 4', 'Class 5',
+      'Class 6', 'Class 7', 'Class 8', 'Class 9', 'Class 10',
+      'Class 11', 'Class 12'
     ];
-    // Collect and sort unique classes from students list naturally
-    const foundClasses = Array.from(new Set(filteredStudents.map(s => (s.class || 'Class I') as string))) as string[];
-    const extraClasses = foundClasses.filter(c => !baseClasses.includes(c)).sort((a, b) => a.localeCompare(b, undefined, {numeric: true, sensitivity: 'base'}));
-    const classes = [...baseClasses, ...extraClasses];
 
-    const classStudentCount: Record<string, number> = {};
+    const normalizedStudentMap = new Map<string, string>();
+    const foundClassesSet = new Set<string>();
     filteredStudents.forEach(s => {
-      const c = (s.class || 'Class I') as string;
-      classStudentCount[c] = (classStudentCount[c] || 0) + 1;
+      const norm = normalizeClassLabel(s.class);
+      normalizedStudentMap.set(s.id, norm);
+      foundClassesSet.add(norm);
     });
 
-    return classes.map(clsName => {
-      let present = 0;
-      let absent = 0;
-      const totalStudentsInClass = classStudentCount[clsName as string] || 0;
+    const extraClasses = Array.from(foundClassesSet)
+      .filter(c => !baseClasses.includes(c))
+      .sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
 
-      if (attendancePeriod === 'Daily') {
-        filteredStudents.forEach(student => {
-          if ((student.class || 'Class I') === clsName) {
-            const record = attendanceMap[`${attendanceDate}:${student.id}`];
-            if (record) {
-              if (record.status === 'Present' || record.status === 'Late') {
-                present++;
-              } else if (record.status === 'Absent') {
-                absent++;
-              }
-            }
-          }
-        });
-      } else if (attendancePeriod === 'Monthly') {
-        const monthPrefix = attendanceDate.substring(0, 7); // yyyy-MM
-        Object.keys(attendanceMap).forEach(key => {
-          if (key.startsWith(monthPrefix)) {
-            const parts = key.split(':');
-            if (parts.length >= 2) {
-              const studentId = parts[1];
-              const student = filteredStudents.find(s => s.id === studentId);
-              if (student && (student.class || 'Class I') === clsName) {
-                const record = attendanceMap[key];
-                if (record.status === 'Present' || record.status === 'Late') {
-                  present++;
-                } else if (record.status === 'Absent') {
-                  absent++;
-                }
-              }
-            }
-          }
-        });
-      } else { // Yearly
-        const yearPrefix = attendanceDate.substring(0, 4); // yyyy
-        Object.keys(attendanceMap).forEach(key => {
-          if (key.startsWith(yearPrefix)) {
-            const parts = key.split(':');
-            if (parts.length >= 2) {
-              const studentId = parts[1];
-              const student = filteredStudents.find(s => s.id === studentId);
-              if (student && (student.class || 'Class I') === clsName) {
-                const record = attendanceMap[key];
-                if (record.status === 'Present' || record.status === 'Late') {
-                  present++;
-                } else if (record.status === 'Absent') {
-                  absent++;
-                }
-              }
-            }
-          }
-        });
-      }
+    // Keep standard classes that either belong to Nursery..Class 10 or actually have students
+    const classes = [
+      ...baseClasses.filter(c => c !== 'Class 11' && c !== 'Class 12' || foundClassesSet.has(c)),
+      ...extraClasses
+    ];
 
-      // Note: Removed old mock data fallback so chart only shows real data.
-      return {
-        name: clsName,
-        Present: present,
-        Absent: absent,
-      };
+    const counts: Record<string, { present: number; absent: number }> = {};
+    classes.forEach(c => {
+      counts[c] = { present: 0, absent: 0 };
     });
+
+    if (attendancePeriod === 'Daily') {
+      filteredStudents.forEach(student => {
+        const clsName = normalizedStudentMap.get(student.id) || normalizeClassLabel(student.class);
+        const bucket = counts[clsName];
+        if (!bucket) return;
+        const record = attendanceMap[`${attendanceDate}:${student.id}`];
+        if (record) {
+          if (record.status === 'Present' || record.status === 'Late') {
+            bucket.present++;
+          } else if (record.status === 'Absent') {
+            bucket.absent++;
+          }
+        }
+      });
+    } else {
+      const prefix = attendancePeriod === 'Monthly'
+        ? attendanceDate.substring(0, 7)
+        : attendanceDate.substring(0, 4);
+      Object.keys(attendanceMap).forEach(key => {
+        if (!key.startsWith(prefix)) return;
+        const parts = key.split(':');
+        if (parts.length < 2) return;
+        const clsName = normalizedStudentMap.get(parts[1]);
+        if (!clsName || !counts[clsName]) return;
+        const record = attendanceMap[key];
+        if (record.status === 'Present' || record.status === 'Late') {
+          counts[clsName].present++;
+        } else if (record.status === 'Absent') {
+          counts[clsName].absent++;
+        }
+      });
+    }
+
+    return classes.map(clsName => ({
+      name: clsName.replace(/^Class\s+/i, 'C'),
+      fullLabel: clsName,
+      Present: counts[clsName]?.present || 0,
+      Absent: counts[clsName]?.absent || 0,
+    }));
   }, [filteredStudents, attendanceMap, attendancePeriod, attendanceDate]);
+
+  const classWiseSummary = useMemo(() => {
+    const present = classWiseAttendanceData.reduce((sum, item) => sum + item.Present, 0);
+    const absent = classWiseAttendanceData.reduce((sum, item) => sum + item.Absent, 0);
+    const total = present + absent;
+    const rate = total > 0 ? Math.round((present / total) * 100) : 0;
+    return { present, absent, total, rate };
+  }, [classWiseAttendanceData]);
+
+  const weeklyRatioSummary = useMemo(() => {
+    const present = dynamicAttendanceData.reduce((sum, item) => sum + item.present, 0);
+    const absent = dynamicAttendanceData.reduce((sum, item) => sum + item.absent, 0);
+    return { present, absent };
+  }, [dynamicAttendanceData]);
 
   const admissionRequestNoMap = useMemo(
     () => buildAdmissionRequestNoMap(onlineAdmissions),
@@ -646,108 +667,192 @@ export default function Dashboard() {
         />
       </div>
 
-      {/* Charts Grid — Ordered cleanly below Quick Actions on Mobile, Priority Row on Desktop */}
-      <div className="order-4 lg:order-3 grid grid-cols-1 lg:grid-cols-3 gap-3 sm:gap-4">
-        {/* Class-Wise Student Attendance 3D Chart */}
-        <div className="lg:col-span-2 relative overflow-hidden rounded-2xl border border-indigo-200/80 bg-white p-3.5 sm:p-4 shadow-sm animate-fade-in">
-          <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-cyan-500 via-indigo-500 to-fuchsia-500" />
-          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2.5 mb-3 sm:mb-4 pt-1">
-            <div className="flex items-center justify-between w-full sm:w-auto gap-2">
-              <h2 className="text-sm sm:text-base font-bold text-slate-900 flex items-center gap-2">
-                <span className="w-1.5 h-5 rounded-full bg-gradient-to-b from-cyan-500 to-indigo-600 shrink-0"></span>
-                <span>Class-wise Attendance Analysis (3D View)</span>
-              </h2>
-              <span className="sm:hidden text-[10px] font-bold text-indigo-600 shrink-0">Swipe →</span>
-            </div>
-            
-            {/* Range Selectors & Date picker */}
-            <div className="flex items-center justify-between sm:justify-end gap-2 w-full sm:w-auto">
-              {/* Daily / Monthly / Yearly Tabs */}
-              <div className="flex rounded-xl bg-slate-100 p-0.5 border border-slate-200/80 font-medium">
-                {(['Daily', 'Monthly', 'Yearly'] as const).map((period) => (
-                  <button
-                    key={period}
-                    type="button"
-                    onClick={() => setAttendancePeriod(period)}
-                    className={`px-2.5 sm:px-3 min-h-[34px] text-[11px] sm:text-xs font-bold rounded-lg transition-all whitespace-nowrap cursor-pointer ${
-                      attendancePeriod === period 
-                        ? 'bg-gradient-to-r from-indigo-600 to-cyan-600 text-white shadow-sm' 
-                        : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    {period}
-                  </button>
-                ))}
+      {/* Redesigned Attendance Analytics Stage + Abstract Gradient Graphic Underneath */}
+      <div className="order-4 lg:order-3 relative overflow-hidden rounded-2xl border border-indigo-500/35 bg-gradient-to-br from-slate-950 via-indigo-950 to-slate-950 shadow-xl shadow-indigo-950/25">
+        {/* Ambient Abstract Gradient Background Layer */}
+        <img
+          src={dashboardAbstractGraphic}
+          alt=""
+          aria-hidden="true"
+          loading="lazy"
+          className="pointer-events-none absolute inset-0 w-full h-full object-cover object-bottom opacity-35 select-none"
+        />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-slate-950/90 via-indigo-950/75 to-slate-950/50" />
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-cyan-400 via-indigo-400 to-fuchsia-500" />
+
+        {/* Charts Grid */}
+        <div className="relative z-10 p-3 sm:p-4 lg:p-5 grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4">
+          {/* Left: Class-Wise Student Attendance 3D Chart */}
+          <div className="lg:col-span-8 relative overflow-hidden rounded-xl border border-white/12 bg-slate-950/65 backdrop-blur-md p-3.5 sm:p-4 flex flex-col">
+            <div className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-cyan-400 via-blue-500 to-indigo-500" />
+
+            {/* Structured Header Row */}
+            <div className="flex flex-col gap-2.5 mb-3 pt-0.5">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <h2 className="text-sm sm:text-base font-extrabold text-white flex items-center gap-2 tracking-tight">
+                    <span className="w-1.5 h-5 rounded-full bg-gradient-to-b from-cyan-400 to-indigo-500 shrink-0" />
+                    <span className="truncate">Class-wise Attendance Analysis</span>
+                  </h2>
+                  <p className="text-[11px] font-medium text-indigo-200/80 mt-0.5 pl-3.5">
+                    3D View · {attendancePeriod} breakdown across classes
+                  </p>
+                </div>
+
+                {/* Live Compact Summary Numbers */}
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <div className="px-2 py-1 rounded-lg bg-emerald-500/20 border border-emerald-400/35 text-[11px] font-bold text-emerald-200 tabular-nums whitespace-nowrap">
+                    P: <span className="text-white">{classWiseSummary.present}</span>
+                  </div>
+                  <div className="px-2 py-1 rounded-lg bg-rose-500/20 border border-rose-400/35 text-[11px] font-bold text-rose-200 tabular-nums whitespace-nowrap">
+                    A: <span className="text-white">{classWiseSummary.absent}</span>
+                  </div>
+                  <div className="px-2 py-1 rounded-lg bg-cyan-500/20 border border-cyan-400/35 text-[11px] font-bold text-cyan-200 tabular-nums whitespace-nowrap">
+                    {classWiseSummary.rate}%
+                  </div>
+                </div>
               </div>
-              
-              {/* Calendar Date Reference */}
-              <input 
-                type="date"
-                value={attendanceDate}
-                onChange={(e) => setAttendanceDate(e.target.value)}
-                className="bg-indigo-50/70 border border-indigo-200/80 text-indigo-950 text-[11px] sm:text-xs rounded-xl px-2 sm:px-2.5 min-h-[36px] outline-none font-bold cursor-pointer focus:ring-2 focus:ring-indigo-500/30 tabular-nums"
-              />
+
+              {/* Clean Controls Bar */}
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/10">
+                <div className="flex items-center gap-1 rounded-lg bg-slate-900/90 p-1 border border-white/15">
+                  {(['Daily', 'Monthly', 'Yearly'] as const).map((period) => (
+                    <button
+                      key={period}
+                      type="button"
+                      onClick={() => setAttendancePeriod(period)}
+                      className={`h-7 px-2.5 sm:px-3 text-[11px] sm:text-xs font-bold rounded-md transition-all whitespace-nowrap cursor-pointer ${
+                        attendancePeriod === period
+                          ? 'bg-gradient-to-r from-cyan-500 to-indigo-600 text-white shadow-sm'
+                          : 'text-slate-200 hover:text-white hover:bg-white/10'
+                      }`}
+                    >
+                      {period}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="flex items-center gap-2 ml-auto">
+                  <span className="sm:hidden text-[10px] font-bold text-cyan-300 whitespace-nowrap">Swipe →</span>
+                  <input
+                    type="date"
+                    aria-label="Attendance analysis date"
+                    value={attendanceDate}
+                    onChange={(e) => setAttendanceDate(e.target.value)}
+                    className="h-8 bg-white text-slate-900 border border-cyan-300/70 text-[11px] sm:text-xs rounded-lg px-2.5 outline-none font-bold cursor-pointer shadow-xs focus:ring-2 focus:ring-cyan-400 tabular-nums"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="w-full overflow-x-auto pb-1 scrollbar-thin scrollbar-thumb-indigo-400/40 scrollbar-track-transparent flex-1">
+              <div className="h-[210px] sm:h-[235px] min-w-[640px] pr-2">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={classWiseAttendanceData} margin={{ top: 14, right: 10, left: -18, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(148, 163, 184, 0.16)" />
+                    <XAxis dataKey="name" stroke="#cbd5e1" fontSize={11} fontWeight={700} tickLine={false} axisLine={false} />
+                    <YAxis stroke="#cbd5e1" fontSize={11} fontWeight={600} tickLine={false} axisLine={false} allowDecimals={false} />
+                    <Tooltip
+                      cursor={{ fill: 'rgba(99, 102, 241, 0.14)' }}
+                      labelFormatter={(_label, payload) => payload?.[0]?.payload?.fullLabel || _label}
+                      contentStyle={{
+                        backgroundColor: '#0f172a',
+                        color: '#ffffff',
+                        borderRadius: '12px',
+                        border: '1px solid rgba(56, 189, 248, 0.45)',
+                        boxShadow: '0 12px 28px -6px rgb(2 6 23 / 0.7)'
+                      }}
+                      itemStyle={{ fontWeight: 700, color: '#f8fafc', fontSize: '12px' }}
+                      labelStyle={{ fontWeight: 800, color: '#38bdf8', fontSize: '12px', marginBottom: '2px' }}
+                    />
+                    <Legend iconType="circle" wrapperStyle={{ fontSize: '11px', color: '#e2e8f0', paddingTop: '6px' }} />
+                    <Bar
+                      dataKey="Present"
+                      name="Present"
+                      fill="#10b981"
+                      shape={<Render3DBar />}
+                      barSize={16}
+                    />
+                    <Bar
+                      dataKey="Absent"
+                      name="Absent"
+                      fill="#f43f5e"
+                      shape={<Render3DBar />}
+                      barSize={16}
+                    />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
             </div>
           </div>
-          
-          <div className="w-full overflow-x-auto pb-1 scrollbar-thin scrollbar-thumb-indigo-200 scrollbar-track-transparent">
-            <div className="h-[195px] sm:h-[220px] min-w-[1000px] sm:min-w-[1100px] pr-4">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={classWiseAttendanceData} margin={{ top: 15, right: 10, left: -10, bottom: 0 }}>
-                  <XAxis dataKey="name" stroke="#64748b" fontSize={11} fontWeight={600} tickLine={false} axisLine={false} />
-                  <YAxis stroke="#64748b" fontSize={11} fontWeight={600} tickLine={false} axisLine={false} />
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-                  <Tooltip 
-                    cursor={{fill: 'rgba(99, 102, 241, 0.06)'}}
-                    contentStyle={{ backgroundColor: '#0f172a', color: '#ffffff', borderRadius: '12px', border: '1px solid rgba(99, 102, 241, 0.4)', boxShadow: '0 10px 25px -5px rgb(15 23 42 / 0.35)' }}
-                    itemStyle={{ fontWeight: 700, color: '#f8fafc' }}
-                    labelStyle={{ fontWeight: 700, color: '#38bdf8' }}
-                  />
-                  <Legend iconType="circle" wrapperStyle={{ fontSize: '11px', marginTop: '5px' }} />
-                  <Bar 
-                    dataKey="Present" 
-                    name="Present" 
-                    fill="#10b981" 
-                    shape={<Render3DBar />}
-                    barSize={18} 
-                  />
-                  <Bar 
-                    dataKey="Absent" 
-                    name="Absent" 
-                    fill="#f43f5e" 
-                    shape={<Render3DBar />}
-                    barSize={18} 
-                  />
-                </BarChart>
-              </ResponsiveContainer>
+
+          {/* Right: Weekly Attendance Ratio Chart */}
+          <div className="lg:col-span-4 relative overflow-hidden rounded-xl border border-white/12 bg-slate-950/65 backdrop-blur-md p-3.5 sm:p-4 flex flex-col">
+            <div className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-violet-400 via-fuchsia-500 to-pink-500" />
+
+            <div className="flex items-start justify-between gap-2 mb-3 pt-0.5">
+              <div className="min-w-0">
+                <h2 className="text-sm sm:text-base font-extrabold text-white flex items-center gap-2 tracking-tight">
+                  <span className="w-1.5 h-5 rounded-full bg-gradient-to-b from-violet-400 to-fuchsia-500 shrink-0" />
+                  <span className="truncate">Attendance Ratio</span>
+                </h2>
+                <p className="text-[11px] font-medium text-indigo-200/80 mt-0.5 pl-3.5">
+                  Mon – Fri weekly trend
+                </p>
+              </div>
+              <div className="flex items-center gap-1 shrink-0">
+                <span className="px-2 py-1 rounded-lg bg-emerald-500/20 border border-emerald-400/35 text-[11px] font-bold text-emerald-200 tabular-nums">
+                  {weeklyRatioSummary.present}
+                </span>
+                <span className="px-2 py-1 rounded-lg bg-rose-500/20 border border-rose-400/35 text-[11px] font-bold text-rose-200 tabular-nums">
+                  {weeklyRatioSummary.absent}
+                </span>
+              </div>
+            </div>
+
+            <div className="pt-2 border-t border-white/10 flex-1 flex flex-col justify-end">
+              <div className="h-[210px] sm:h-[235px] w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={dynamicAttendanceData} margin={{ top: 14, right: 6, left: -24, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(148, 163, 184, 0.16)" />
+                    <XAxis dataKey="name" stroke="#cbd5e1" fontSize={11} fontWeight={700} tickLine={false} axisLine={false} />
+                    <YAxis stroke="#cbd5e1" fontSize={11} fontWeight={600} tickLine={false} axisLine={false} allowDecimals={false} />
+                    <Tooltip
+                      cursor={{ fill: 'rgba(168, 85, 247, 0.14)' }}
+                      contentStyle={{
+                        backgroundColor: '#0f172a',
+                        color: '#ffffff',
+                        borderRadius: '12px',
+                        border: '1px solid rgba(232, 121, 249, 0.45)',
+                        boxShadow: '0 12px 28px -6px rgb(2 6 23 / 0.7)'
+                      }}
+                      itemStyle={{ fontWeight: 700, color: '#f8fafc', fontSize: '12px' }}
+                      labelStyle={{ fontWeight: 800, color: '#e879f9', fontSize: '12px', marginBottom: '2px' }}
+                    />
+                    <Legend iconType="circle" wrapperStyle={{ fontSize: '11px', color: '#e2e8f0', paddingTop: '6px' }} />
+                    <Bar dataKey="present" name="Present" fill="#10b981" radius={[6, 6, 0, 0]} barSize={18} />
+                    <Bar dataKey="absent" name="Absent" fill="#f43f5e" radius={[6, 6, 0, 0]} barSize={18} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
             </div>
           </div>
         </div>
 
-        {/* Attendance Chart */}
-        <div className="relative overflow-hidden rounded-2xl border border-violet-200/80 bg-white p-3.5 sm:p-4 shadow-sm">
-          <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-violet-500 via-fuchsia-500 to-pink-500" />
-          <h2 className="text-sm sm:text-base font-bold text-slate-900 mb-3 sm:mb-4 pt-1 flex items-center gap-2">
-            <span className="w-1.5 h-5 rounded-full bg-gradient-to-b from-violet-500 to-fuchsia-500 shrink-0"></span>
-            Attendance Ratio
-          </h2>
-          <div className="h-[195px] sm:h-[210px] w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={dynamicAttendanceData} margin={{ top: 5, right: 5, left: -25, bottom: 0 }}>
-                <XAxis dataKey="name" stroke="#94a3b8" fontSize={11} tickLine={false} axisLine={false} />
-                <YAxis stroke="#94a3b8" fontSize={11} tickLine={false} axisLine={false} />
-                <Tooltip 
-                  cursor={{fill: 'rgba(139, 92, 246, 0.08)'}}
-                  contentStyle={{ backgroundColor: '#0f172a', color: '#ffffff', borderRadius: '12px', border: '1px solid rgba(168, 85, 247, 0.4)' }}
-                  itemStyle={{ fontWeight: 700, color: '#f8fafc' }}
-                  labelStyle={{ fontWeight: 700, color: '#e879f9' }}
-                />
-                <Legend iconType="circle" wrapperStyle={{ fontSize: '11px', marginTop: '5px' }} />
-                <Bar dataKey="present" name="Present" fill="#10b981" radius={[6, 6, 0, 0]} barSize={16} />
-                <Bar dataKey="absent" name="Absent" fill="#f43f5e" radius={[6, 6, 0, 0]} barSize={16} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
+        {/* Abstract Gradient Graphic Strip directly beneath the Charts */}
+        <div
+          aria-hidden="true"
+          className="relative z-10 h-16 sm:h-20 md:h-24 overflow-hidden border-t border-white/10 select-none"
+        >
+          <img
+            src={dashboardAbstractGraphic}
+            alt=""
+            loading="lazy"
+            className="w-full h-full object-cover object-center opacity-95"
+          />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-slate-950/30 via-transparent to-indigo-950/30" />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950/40 via-transparent to-slate-950/35" />
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-gradient-to-r from-fuchsia-500 via-indigo-400 to-cyan-400 opacity-85" />
         </div>
       </div>
 
@@ -893,23 +998,6 @@ export default function Dashboard() {
           </div>
         </div>
 
-      </div>
-
-      {/* Bottom Abstract Gradient Graphic Banner */}
-      <div
-        aria-hidden="true"
-        className="order-5 relative overflow-hidden rounded-2xl border border-indigo-500/35 bg-gradient-to-br from-slate-950 via-indigo-950 to-violet-950 shadow-lg shadow-indigo-950/20 h-32 sm:h-40 md:h-44 select-none"
-      >
-        <img
-          src={dashboardAbstractGraphic}
-          alt=""
-          loading="lazy"
-          className="w-full h-full object-cover object-center opacity-95"
-        />
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-cyan-400 via-indigo-400 to-fuchsia-500" />
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-gradient-to-r from-fuchsia-500 via-indigo-400 to-cyan-400 opacity-70" />
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-slate-950/35 via-transparent to-indigo-950/35" />
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950/40 via-transparent to-slate-950/15" />
       </div>
 
       {/* MODAL 1: Admission Quick Review & Status Changer Overlay */}
