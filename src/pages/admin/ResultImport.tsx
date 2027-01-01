@@ -1479,138 +1479,175 @@ export default function ResultImport() {
 
       {/* Main Unified Economical Workspace */}
       <div className="bg-white rounded-xl border border-indigo-200/80 shadow-sm overflow-hidden flex flex-col h-[calc(100vh-140px)]">
-        {/* Band 2: Single-Row Smart Setup + Mode Switcher */}
-        <div className="px-2 py-1.5 border-b border-indigo-200/80 bg-gradient-to-r from-slate-50 via-indigo-50/50 to-cyan-50/50 flex flex-wrap items-center justify-between gap-1.5">
-          {/* Class / Section / Exam / Roll / Duplicate Controls */}
-          <div className="flex flex-wrap items-center gap-1.5">
-            <select
-              value={selectedClass}
-              onChange={(e) => {
-                setSelectedClass(e.target.value);
-                setSelectedSection('ALL');
-              }}
-              className="h-8 px-2.5 rounded-lg bg-white border border-indigo-200 text-xs font-bold text-indigo-800 outline-none focus:border-indigo-500 cursor-pointer"
-              title="Class"
-            >
-              {CLASSES.map((c) => (
-                <option key={c} value={c}>{c}</option>
-              ))}
-            </select>
+        {/* Band 2: Deep Structured Setup Grid + Workflow Actions & Mode Switcher */}
+        <div className="px-3 py-2.5 border-b-2 border-indigo-500/40 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 space-y-2.5">
+          {/* Row A: Uniform Labeled Setup Fields */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+            <label className="flex flex-col gap-0.5 min-w-0">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-cyan-200 leading-none truncate">
+                Class
+              </span>
+              <select
+                value={selectedClass}
+                onChange={(e) => {
+                  setSelectedClass(e.target.value);
+                  setSelectedSection('ALL');
+                }}
+                className="h-8 w-full px-2 rounded-lg bg-white text-slate-900 border border-indigo-300/80 text-xs font-bold shadow-xs outline-none focus:ring-2 focus:ring-cyan-400 focus:border-cyan-400 cursor-pointer"
+                title="Class"
+              >
+                {CLASSES.map((c) => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
+              </select>
+            </label>
 
-            <select
-              value={selectedSection}
-              onChange={(e) => setSelectedSection(e.target.value)}
-              className="h-8 px-2.5 rounded-lg bg-white border border-teal-200 text-xs font-bold text-teal-800 outline-none focus:border-teal-500 cursor-pointer"
-              title="Section"
-            >
-              <option value="ALL">All Sections</option>
-              {availableSections.map((s) => (
-                <option key={s} value={s}>Sec {s}</option>
-              ))}
-            </select>
+            <label className="flex flex-col gap-0.5 min-w-0">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-cyan-200 leading-none truncate">
+                Section
+              </span>
+              <select
+                value={selectedSection}
+                onChange={(e) => setSelectedSection(e.target.value)}
+                className="h-8 w-full px-2 rounded-lg bg-white text-slate-900 border border-indigo-300/80 text-xs font-bold shadow-xs outline-none focus:ring-2 focus:ring-cyan-400 focus:border-cyan-400 cursor-pointer"
+                title="Section"
+              >
+                <option value="ALL">All Sections</option>
+                {availableSections.map((s) => (
+                  <option key={s} value={s}>Sec {s}</option>
+                ))}
+              </select>
+            </label>
 
-            <select
-              value={selectedExam}
-              onChange={(e) => setSelectedExam(e.target.value)}
-              className="h-8 px-2.5 rounded-lg bg-white border border-violet-200 text-xs font-bold text-violet-800 outline-none focus:border-violet-500 cursor-pointer"
-              title="Exam"
-            >
-              {EXAMS.map((ex) => (
-                <option key={ex} value={ex}>{ex}</option>
-              ))}
-            </select>
+            <label className="flex flex-col gap-0.5 min-w-0">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-cyan-200 leading-none truncate">
+                Exam
+              </span>
+              <select
+                value={selectedExam}
+                onChange={(e) => setSelectedExam(e.target.value)}
+                className="h-8 w-full px-2 rounded-lg bg-white text-slate-900 border border-indigo-300/80 text-xs font-bold shadow-xs outline-none focus:ring-2 focus:ring-cyan-400 focus:border-cyan-400 cursor-pointer"
+                title="Exam"
+              >
+                {EXAMS.map((ex) => (
+                  <option key={ex} value={ex}>{ex}</option>
+                ))}
+              </select>
+            </label>
 
-            <select
-              value={rollSeriesMode}
-              onChange={(e) => setRollSeriesMode(e.target.value as 'consecutive' | 'preserve_if_numeric')}
-              className="h-8 px-2.5 rounded-lg bg-white border border-amber-200 text-xs font-bold text-amber-800 outline-none focus:border-amber-500 cursor-pointer"
-              title="Roll numbering mode"
-            >
-              <option value="preserve_if_numeric">Keep Reg. Roll</option>
-              <option value="consecutive">Series 1,2,3...</option>
-            </select>
+            <label className="flex flex-col gap-0.5 min-w-0">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-cyan-200 leading-none truncate">
+                Roll Series
+              </span>
+              <select
+                value={rollSeriesMode}
+                onChange={(e) => setRollSeriesMode(e.target.value as 'consecutive' | 'preserve_if_numeric')}
+                className="h-8 w-full px-2 rounded-lg bg-white text-slate-900 border border-indigo-300/80 text-xs font-bold shadow-xs outline-none focus:ring-2 focus:ring-cyan-400 focus:border-cyan-400 cursor-pointer"
+                title="Roll numbering mode"
+              >
+                <option value="preserve_if_numeric">Keep Reg. Roll</option>
+                <option value="consecutive">Series 1,2,3...</option>
+              </select>
+            </label>
 
-            <select
-              value={duplicateMode}
-              onChange={(e) => setDuplicateMode(e.target.value as DuplicateMode)}
-              className="h-8 px-2.5 rounded-lg bg-white border border-fuchsia-200 text-xs font-bold text-fuchsia-800 outline-none focus:border-fuchsia-500 cursor-pointer"
-              title="Strict unique mode: same class + same ID/Adm No never duplicates"
-            >
-              <option value="update">Unique: Update Existing</option>
-              <option value="skip">Unique: Skip Duplicate</option>
-            </select>
+            <label className="flex flex-col gap-0.5 min-w-0">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-cyan-200 leading-none truncate">
+                Duplicate Rule
+              </span>
+              <select
+                value={duplicateMode}
+                onChange={(e) => setDuplicateMode(e.target.value as DuplicateMode)}
+                className="h-8 w-full px-2 rounded-lg bg-white text-slate-900 border border-indigo-300/80 text-xs font-bold shadow-xs outline-none focus:ring-2 focus:ring-cyan-400 focus:border-cyan-400 cursor-pointer"
+                title="Strict unique mode: same class + same ID/Adm No never duplicates"
+              >
+                <option value="update">Unique: Update Existing</option>
+                <option value="skip">Unique: Skip Duplicate</option>
+              </select>
+            </label>
 
-            <input
-              type="text"
-              value={batchName}
-              onChange={(e) => setBatchName(e.target.value)}
-              placeholder="Save Batch Name (optional)"
-              className="h-8 w-44 px-2.5 rounded-lg bg-white border border-emerald-200 text-xs font-semibold text-slate-800 outline-none focus:border-emerald-500"
-              title="Name to save this loaded batch persistently"
-            />
-
-            <button
-              type="button"
-              onClick={handlePopulateStudents}
-              className="h-8 px-3 rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm cursor-pointer whitespace-nowrap shrink-0"
-            >
-              <Users className="w-3.5 h-3.5" />
-              <span>Load Students</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handleExecuteImport}
-              disabled={isImporting || stats.actionable === 0}
-              className="h-8 px-3 rounded-lg bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-45 disabled:cursor-not-allowed text-white text-xs font-bold flex items-center gap-1.5 shadow-sm cursor-pointer whitespace-nowrap shrink-0"
-            >
-              <CheckCircle2 className="w-3.5 h-3.5" />
-              <span>{isImporting ? 'Importing...' : `Confirm Import (${stats.actionable})`}</span>
-            </button>
+            <label className="flex flex-col gap-0.5 min-w-0">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-cyan-200 leading-none truncate">
+                Batch Name
+              </span>
+              <input
+                type="text"
+                value={batchName}
+                onChange={(e) => setBatchName(e.target.value)}
+                placeholder="Optional save name"
+                className="h-8 w-full px-2.5 rounded-lg bg-white text-slate-900 placeholder:text-slate-400 placeholder:font-medium border border-indigo-300/80 text-xs font-semibold shadow-xs outline-none focus:ring-2 focus:ring-cyan-400 focus:border-cyan-400"
+                title="Name to save this loaded batch persistently"
+              />
+            </label>
           </div>
 
-          {/* 3-Mode Workspace Switcher */}
-          <div className="flex items-center gap-1 shrink-0">
-            <button
-              type="button"
-              onClick={() => setView('grid')}
-              className={cn(
-                'h-8 px-3 rounded-lg border text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-all',
-                view === 'grid'
-                  ? 'bg-gradient-to-r from-indigo-600 to-blue-600 text-white border-indigo-600 shadow-sm'
-                  : 'bg-white text-indigo-700 border-indigo-200 hover:bg-indigo-50'
-              )}
-            >
-              <Table2 className="w-3.5 h-3.5" />
-              <span>Entry Grid</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setView('preview')}
-              className={cn(
-                'h-8 px-3 rounded-lg border text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-all',
-                view === 'preview'
-                  ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white border-emerald-600 shadow-sm'
-                  : 'bg-white text-emerald-700 border-emerald-200 hover:bg-emerald-50'
-              )}
-            >
-              <Eye className="w-3.5 h-3.5" />
-              <span>Preview</span>
-              <span className="font-mono text-[11px] tabular-nums opacity-85">{stats.valid}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setView('paste')}
-              className={cn(
-                'h-8 px-3 rounded-lg border text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-all',
-                view === 'paste'
-                  ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-white border-amber-500 shadow-sm'
-                  : 'bg-white text-amber-800 border-amber-200 hover:bg-amber-50'
-              )}
-            >
-              <ClipboardPaste className="w-3.5 h-3.5" />
-              <span>Paste / Drop</span>
-            </button>
+          {/* Row B: Primary Workflow Actions + Recessed 3-Mode Workspace Switcher */}
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/15">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={handlePopulateStudents}
+                className="h-8 px-3.5 rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 border border-indigo-300/45 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm cursor-pointer whitespace-nowrap shrink-0 transition-all"
+              >
+                <Users className="w-3.5 h-3.5" />
+                <span>Load Students</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleExecuteImport}
+                disabled={isImporting || stats.actionable === 0}
+                className="h-8 px-3.5 rounded-lg bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 border border-emerald-300/45 disabled:opacity-45 disabled:cursor-not-allowed text-white text-xs font-bold flex items-center gap-1.5 shadow-sm cursor-pointer whitespace-nowrap shrink-0 transition-all"
+              >
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                <span>{isImporting ? 'Importing...' : `Confirm Import (${stats.actionable})`}</span>
+              </button>
+            </div>
+
+            {/* 3-Mode Segmented Workspace Switcher */}
+            <div className="bg-slate-950/80 p-1 rounded-lg border border-white/15 flex items-center gap-1 w-full sm:w-auto overflow-x-auto shrink-0">
+              <button
+                type="button"
+                onClick={() => setView('grid')}
+                className={cn(
+                  'h-7 flex-1 sm:flex-none justify-center px-3 rounded-md border text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-all',
+                  view === 'grid'
+                    ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white border-blue-400/50 shadow-sm'
+                    : 'bg-transparent text-slate-200 border-transparent hover:text-white hover:bg-white/10'
+                )}
+              >
+                <Table2 className="w-3.5 h-3.5" />
+                <span>Entry Grid</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setView('preview')}
+                className={cn(
+                  'h-7 flex-1 sm:flex-none justify-center px-3 rounded-md border text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-all',
+                  view === 'preview'
+                    ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white border-emerald-400/50 shadow-sm'
+                    : 'bg-transparent text-slate-200 border-transparent hover:text-white hover:bg-white/10'
+                )}
+              >
+                <Eye className="w-3.5 h-3.5" />
+                <span>Preview</span>
+                <span className="px-1.5 py-0.5 rounded bg-black/25 font-mono text-[10px] leading-none tabular-nums text-white">
+                  {stats.valid}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setView('paste')}
+                className={cn(
+                  'h-7 flex-1 sm:flex-none justify-center px-3 rounded-md border text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-all',
+                  view === 'paste'
+                    ? 'bg-gradient-to-r from-amber-600 to-orange-600 text-white border-amber-400/50 shadow-sm'
+                    : 'bg-transparent text-slate-200 border-transparent hover:text-white hover:bg-white/10'
+                )}
+              >
+                <ClipboardPaste className="w-3.5 h-3.5" />
+                <span>Paste / Drop</span>
+              </button>
+            </div>
           </div>
         </div>
 
