@@ -11,9 +11,11 @@ const SILENT_WAV_DATA_URI =
 
 let sharedCtx: AudioContext | null = null;
 let sharedAudioEl: HTMLAudioElement | null = null;
+let unlockAudioEl: HTMLAudioElement | null = null;
 let sharedAudioUnlocked = false;
 let activeSource: AudioBufferSourceNode | null = null;
 let activeEndTimer: number | null = null;
+let activePlayGen = 0;
 let speechSynthActive = false;
 
 export interface CachedAudioEntry {
@@ -104,25 +106,36 @@ export function unlockTvAudio(): Promise<boolean> {
   const ctx = getSharedAudioContext();
   const el = getSharedAudioElement();
 
-  // Synchronously unlock HTMLAudioElement inside user gesture stack (crucial for Chrome/iOS/iframes)
-  if (el && !sharedAudioUnlocked) {
+  // Unlock using a dedicated silent audio element so real announcement playback is NEVER muted or paused
+  if (!sharedAudioUnlocked && typeof window !== 'undefined') {
     try {
-      el.src = SILENT_WAV_DATA_URI;
-      el.muted = true;
-      const p = el.play();
+      if (!unlockAudioEl) {
+        unlockAudioEl = new Audio();
+        unlockAudioEl.preload = 'auto';
+        unlockAudioEl.src = SILENT_WAV_DATA_URI;
+      }
+      unlockAudioEl.muted = true;
+      const p = unlockAudioEl.play();
       if (p && typeof p.then === 'function') {
         p.then(() => {
-          el.pause();
-          el.currentTime = 0;
-          el.muted = false;
+          try {
+            unlockAudioEl?.pause();
+          } catch {
+            // Ignore
+          }
           sharedAudioUnlocked = true;
         }).catch(() => {
-          el.muted = false;
+          // Will retry on next user gesture
         });
       }
     } catch {
-      el.muted = false;
+      // Ignore unlock failure
     }
+  }
+  // Ensure the real playback element is always unmuted and ready
+  if (el) {
+    el.muted = false;
+    el.volume = 1.0;
   }
 
   if (!ctx) return Promise.resolve(sharedAudioUnlocked);
@@ -153,6 +166,7 @@ function clearEndTimer(): void {
 }
 
 export function stopTvAudio(): void {
+  activePlayGen += 1;
   clearEndTimer();
   if (activeSource) {
     try {
@@ -170,7 +184,7 @@ export function stopTvAudio(): void {
       sharedAudioEl.onerror = null;
       sharedAudioEl.onplay = null;
       sharedAudioEl.pause();
-      sharedAudioEl.currentTime = 0;
+      if (sharedAudioEl.readyState >= 1) sharedAudioEl.currentTime = 0;
     } catch {
       // Ignore cleanup errors
     }
@@ -329,18 +343,36 @@ export async function prefetchAnnouncementTts(
   const promise = (async (): Promise<{ entry: CachedAudioEntry | null; error: string | null }> => {
     try {
       const fetchAudioUrl = async (url: string) => {
-        const res = await fetch(url, { method: 'GET' });
-        if (!res.ok) return { ok: false as const, res };
-        const ct = res.headers.get('content-type') || '';
-        if (!ct.includes('audio') && !url.endsWith('.wav')) return { ok: false as const, res };
-        const bytes = await res.arrayBuffer();
-        if (!bytes || bytes.byteLength < 100) return { ok: false as const, res };
-        return {
-          ok: true as const,
-          bytes,
-          contentType: ct.includes('audio') ? ct : 'audio/wav',
-          voice: res.headers.get('x-tts-voice') || bundled?.voice || undefined,
-        };
+        const controller = new AbortController();
+        const timeoutId = window.setTimeout(() => controller.abort(), 16000);
+        try {
+          const isImmutable = url.includes('/api/tts/audio') && url.includes('v=');
+          const res = await fetch(url, {
+            method: 'GET',
+            cache: isImmutable ? 'force-cache' : 'default',
+            signal: controller.signal,
+          });
+          if (!res.ok) return { ok: false as const, res, htmlFallback: false };
+          const ct = (res.headers.get('content-type') || '').toLowerCase();
+          if (ct.includes('text/html')) {
+            return { ok: false as const, res, htmlFallback: true };
+          }
+          if (!ct.includes('audio') && !url.endsWith('.wav')) {
+            return { ok: false as const, res, htmlFallback: false };
+          }
+          const bytes = await res.arrayBuffer();
+          if (!bytes || bytes.byteLength < 100) {
+            return { ok: false as const, res, htmlFallback: false };
+          }
+          return {
+            ok: true as const,
+            bytes,
+            contentType: ct.includes('audio') ? ct : 'audio/wav',
+            voice: res.headers.get('x-tts-voice') || bundled?.voice || undefined,
+          };
+        } finally {
+          window.clearTimeout(timeoutId);
+        }
       };
 
       // Try exact bundled studio WAV first (identical across AI Studio, Shared URL, and every browser)
@@ -348,7 +380,7 @@ export async function prefetchAnnouncementTts(
       let resolvedUrl = streamUrl;
 
       // Retry transient failures so pure Assamese studio audio always wins over falling back
-      if (!result.ok && !bundled) {
+      if (!result.ok && !bundled && !result.htmlFallback) {
         await new Promise((r) => window.setTimeout(r, 450));
         result = await fetchAudioUrl(streamUrl);
       }
@@ -365,6 +397,12 @@ export async function prefetchAnnouncementTts(
       }
 
       if (!result.ok) {
+        if (result.htmlFallback) {
+          return {
+            entry: null,
+            error: 'TTS backend server is not active on this host. Use the live server URL or default greeting.',
+          };
+        }
         const errJson = await result.res.json().catch(() => ({}));
         return {
           entry: null,
@@ -405,12 +443,13 @@ async function tryHtmlAudioPlay(
     onEnd?: () => void;
     isCancelled?: () => boolean;
   },
-  finish: () => void
+  finish: () => void,
+  gen: number
 ): Promise<'played' | 'blocked' | 'error'> {
   const el = getSharedAudioElement();
   if (!el) return 'error';
   try {
-    if (callbacks.isCancelled?.()) return 'error';
+    if (callbacks.isCancelled?.() || gen !== activePlayGen) return 'error';
     el.muted = false;
     el.volume = 1.0;
     el.defaultPlaybackRate = 1.0;
@@ -424,6 +463,7 @@ async function tryHtmlAudioPlay(
     }
 
     el.onplay = () => {
+      if (gen !== activePlayGen) return;
       sharedAudioUnlocked = true;
       callbacks.onStart?.();
       clearEndTimer();
@@ -432,16 +472,21 @@ async function tryHtmlAudioPlay(
           ? Math.round(el.duration * 1000)
           : estimatedDurationMs;
       activeEndTimer = window.setTimeout(() => {
-        finish();
+        if (gen === activePlayGen) finish();
       }, realDurationMs + 1400);
     };
-    el.onended = () => finish();
-    el.onerror = () => finish();
+    el.onended = () => {
+      if (gen === activePlayGen) finish();
+    };
+    el.onerror = () => {
+      if (gen === activePlayGen) finish();
+    };
 
     await el.play();
     sharedAudioUnlocked = true;
     return 'played';
   } catch (err) {
+    if (gen !== activePlayGen) return 'error';
     clearEndTimer();
     const name = (err as { name?: string })?.name;
     if (name === 'NotAllowedError') return 'blocked';
@@ -550,6 +595,7 @@ export async function playCachedTts(
         if (callbacks.isCancelled?.()) return 'error';
 
         stopTvAudio();
+        const myGen = activePlayGen;
         const source = ctx.createBufferSource();
         source.buffer = entry.decoded;
         source.playbackRate.value = 1.0;
@@ -558,13 +604,17 @@ export async function playCachedTts(
 
         const durationMs = Math.max(800, Math.round(entry.decoded.duration * 1000));
         activeEndTimer = window.setTimeout(() => {
-          if (activeSource === source) activeSource = null;
-          finish();
+          if (activePlayGen === myGen) {
+            if (activeSource === source) activeSource = null;
+            finish();
+          }
         }, durationMs + 700);
 
         source.onended = () => {
-          if (activeSource === source) activeSource = null;
-          finish();
+          if (activePlayGen === myGen) {
+            if (activeSource === source) activeSource = null;
+            finish();
+          }
         };
 
         callbacks.onStart?.();
@@ -578,12 +628,25 @@ export async function playCachedTts(
 
   // Tier 2A: persistent HTMLAudioElement via Blob URL
   stopTvAudio();
-  const blobResult = await tryHtmlAudioPlay(entry.blobUrl, entry.estimatedDurationMs, callbacks, finish);
+  const htmlGen = activePlayGen;
+  const blobResult = await tryHtmlAudioPlay(
+    entry.blobUrl,
+    entry.estimatedDurationMs,
+    callbacks,
+    finish,
+    htmlGen
+  );
   if (blobResult === 'played' || blobResult === 'blocked') return blobResult;
 
   // Tier 2B: persistent HTMLAudioElement via direct binary WAV endpoint URL
   if (callbacks.isCancelled?.()) return 'error';
-  return tryHtmlAudioPlay(entry.streamUrl, entry.estimatedDurationMs, callbacks, finish);
+  return tryHtmlAudioPlay(
+    entry.streamUrl,
+    entry.estimatedDurationMs,
+    callbacks,
+    finish,
+    htmlGen
+  );
 }
 
 export async function previewAnnouncementVoice(
