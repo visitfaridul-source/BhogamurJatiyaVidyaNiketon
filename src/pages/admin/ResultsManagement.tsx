@@ -1476,7 +1476,7 @@ export default function ResultsManagement() {
       {/* Colorized Institutional Command Header + Workspace Tabs */}
       <div className="rounded-xl border border-indigo-200/80 bg-white shadow-xs print:hidden">
         {/* Top Gradient Header Band */}
-        <div className="rounded-t-xl bg-gradient-to-r from-indigo-950 via-indigo-900 to-blue-900 px-5 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div className="rounded-t-xl bg-gradient-to-r from-indigo-950 via-indigo-900 to-blue-900 px-4 sm:px-5 py-3.5 sm:py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2.5">
               <h1 className="text-xl font-semibold text-white tracking-tight leading-tight">
@@ -1522,7 +1522,7 @@ export default function ResultsManagement() {
           </div>
 
           {/* Colorized Action Zone */}
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto sm:shrink-0">
             <div className="relative" ref={toolsMenuRef}>
               <button
                 type="button"
@@ -1538,7 +1538,7 @@ export default function ResultsManagement() {
               {showToolsMenu && (
                 <div
                   role="menu"
-                  className="absolute right-0 mt-1.5 w-60 rounded-xl border border-slate-200 bg-white shadow-lg py-1.5 z-50"
+                  className="absolute left-0 sm:left-auto sm:right-0 mt-1.5 w-[min(16rem,calc(100vw-2.5rem))] sm:w-60 max-h-[70vh] overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-xl py-1.5 z-50"
                 >
                   <div className="px-3 py-1 text-[11px] font-medium text-slate-400">
                     Documents &amp; Reports
