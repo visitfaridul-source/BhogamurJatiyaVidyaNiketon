@@ -579,7 +579,16 @@ export function StationBoardTvMode({
         }
       }
 
-      // If /api/tts failed or audio element couldn't play, use natural browser speech fallback
+      // Never use browser speechSynthesis for Assamese (every browser substitutes a non-Assamese accent)
+      if (resolvedLang === 'as') {
+        if (!isCancelled()) {
+          setTtsError(error || 'Pure Assamese voice temporarily unavailable — tap to retry');
+          setIsSpeaking(false);
+        }
+        return;
+      }
+
+      // If /api/tts failed or audio element couldn't play for English, use browser speech fallback
       const fallbackStatus = await playBrowserSpeechFallback(currentSlide.text, resolvedLang, {
         isCancelled,
         onStart: () => {

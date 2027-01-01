@@ -232,11 +232,26 @@ function estimateAudioDurationMs(bytes: ArrayBuffer, contentType: string): numbe
       const view = new DataView(bytes);
       const byteRate = view.getUint32(28, true);
       if (byteRate > 0) {
-        return Math.max(1000, Math.round(((bytes.byteLength - 44) / byteRate) * 1000));
+        // Walk RIFF chunks so extra metadata chunks never skew duration estimates
+        let offset = 12;
+        let dataBytes = bytes.byteLength - 44;
+        while (offset + 8 <= bytes.byteLength) {
+          const id =
+            String.fromCharCode(view.getUint8(offset)) +
+            String.fromCharCode(view.getUint8(offset + 1)) +
+            String.fromCharCode(view.getUint8(offset + 2)) +
+            String.fromCharCode(view.getUint8(offset + 3));
+          const sz = view.getUint32(offset + 4, true);
+          if (id === 'data') {
+            dataBytes = sz;
+            break;
+          }
+          offset += 8 + sz + (sz % 2);
+        }
+        return Math.max(1000, Math.round((dataBytes / byteRate) * 1000));
       }
     }
     if (contentType.includes('mpeg') || contentType.includes('mp3')) {
-      // ~32–48 kbps mono MP3 fallback stream
       return Math.min(30000, Math.max(1500, Math.round((bytes.byteLength / 4000) * 1000)));
     }
   } catch {
@@ -246,7 +261,8 @@ function estimateAudioDurationMs(bytes: ArrayBuffer, contentType: string): numbe
 }
 
 function normalizeAnnouncementMatchKey(text: string, lang: 'en' | 'as'): string {
-  let out = text
+  const out = String(text || '')
+    .normalize('NFC')
     .replace(/[\u200B-\u200D\uFEFF]/g, '')
     .replace(/\u09B0/g, '\u09F0')
     .replace(/\u09AF\u09BC/g, '\u09DF')
@@ -283,7 +299,11 @@ const BUNDLED_GREETING_AUDIO = new Map<string, { url: string; voice: string }>([
 export function buildTtsStreamUrl(text: string, lang: 'en' | 'as'): string {
   const bundled = BUNDLED_GREETING_AUDIO.get(normalizeAnnouncementMatchKey(text, lang));
   if (bundled) return bundled.url;
-  const params = new URLSearchParams({ text: text.trim(), lang, v: lang === 'as' ? '5' : '4' });
+  const params = new URLSearchParams({
+    text: text.normalize('NFC').trim(),
+    lang,
+    v: lang === 'as' ? '6' : '4',
+  });
   return `/api/tts/audio?${params.toString()}`;
 }
 
@@ -323,16 +343,22 @@ export async function prefetchAnnouncementTts(
         };
       };
 
-      // Try exact bundled studio WAV first (identical across AI Studio, Shared URL, and live hosting)
+      // Try exact bundled studio WAV first (identical across AI Studio, Shared URL, and every browser)
       let result = await fetchAudioUrl(streamUrl);
       let resolvedUrl = streamUrl;
+
+      // Retry transient failures so pure Assamese studio audio always wins over falling back
+      if (!result.ok && !bundled) {
+        await new Promise((r) => window.setTimeout(r, 450));
+        result = await fetchAudioUrl(streamUrl);
+      }
 
       // Only fall back to dynamic /api/tts/audio if the bundled file itself failed to load
       if (!result.ok && bundled) {
         const apiUrl = `/api/tts/audio?${new URLSearchParams({
-          text: clean,
+          text: clean.normalize('NFC'),
           lang: resolvedLang,
-          v: resolvedLang === 'as' ? '5' : '4',
+          v: resolvedLang === 'as' ? '6' : '4',
         }).toString()}`;
         result = await fetchAudioUrl(apiUrl);
         resolvedUrl = apiUrl;
@@ -387,8 +413,15 @@ async function tryHtmlAudioPlay(
     if (callbacks.isCancelled?.()) return 'error';
     el.muted = false;
     el.volume = 1.0;
+    el.defaultPlaybackRate = 1.0;
+    el.playbackRate = 1.0;
     el.src = url;
-    el.currentTime = 0;
+    try {
+      // Safari/iOS throws InvalidStateError if currentTime is written before metadata loads
+      if (el.readyState >= 1) el.currentTime = 0;
+    } catch {
+      // Safe to ignore on fresh src assignment
+    }
 
     el.onplay = () => {
       sharedAudioUnlocked = true;
@@ -425,6 +458,10 @@ export function playBrowserSpeechFallback(
     isCancelled?: () => boolean;
   }
 ): Promise<'played' | 'blocked' | 'error'> {
+  // NEVER use browser speechSynthesis for Assamese — every browser substitutes Bengali/Hindi/robotic voices
+  if (lang === 'as') {
+    return Promise.resolve('error');
+  }
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
     return Promise.resolve('error');
   }
@@ -437,33 +474,18 @@ export function playBrowserSpeechFallback(
       const utter = new SpeechSynthesisUtterance(text.trim());
       const voices = synth.getVoices();
 
-      if (lang === 'as') {
-        utter.lang = 'as-IN';
-        const match =
-          voices.find((v) => /as[-_]?in|assamese/i.test(`${v.lang} ${v.name}`)) ||
-          voices.find((v) => /bn[-_]?in|bengali/i.test(`${v.lang} ${v.name}`) && /female|google|tanishaa|bashkar/i.test(v.name)) ||
-          voices.find((v) => /bn/i.test(v.lang)) ||
-          voices.find((v) => /hi[-_]?in/i.test(v.lang));
-        if (match) {
-          utter.voice = match;
-          utter.lang = match.lang;
-        }
-        utter.rate = 0.94;
-        utter.pitch = 1.05;
-      } else {
-        utter.lang = 'en-IN';
-        const match =
-          voices.find((v) => /en[-_]?in/i.test(v.lang) && /male|prabhat|rishi|google/i.test(v.name)) ||
-          voices.find((v) => /en[-_]?in/i.test(v.lang)) ||
-          voices.find((v) => /en[-_]?(us|gb)/i.test(v.lang) && /male|daniel|david|alex|google/i.test(v.name)) ||
-          voices.find((v) => /en/i.test(v.lang));
-        if (match) {
-          utter.voice = match;
-          utter.lang = match.lang;
-        }
-        utter.rate = 0.96;
-        utter.pitch = 0.96;
+      utter.lang = 'en-IN';
+      const match =
+        voices.find((v) => /en[-_]?in/i.test(v.lang) && /male|prabhat|rishi|google/i.test(v.name)) ||
+        voices.find((v) => /en[-_]?in/i.test(v.lang)) ||
+        voices.find((v) => /en[-_]?(us|gb)/i.test(v.lang) && /male|daniel|david|alex|google/i.test(v.name)) ||
+        voices.find((v) => /en/i.test(v.lang));
+      if (match) {
+        utter.voice = match;
+        utter.lang = match.lang;
       }
+      utter.rate = 0.96;
+      utter.pitch = 0.96;
 
       let started = false;
       utter.onstart = () => {
@@ -530,6 +552,7 @@ export async function playCachedTts(
         stopTvAudio();
         const source = ctx.createBufferSource();
         source.buffer = entry.decoded;
+        source.playbackRate.value = 1.0;
         source.connect(ctx.destination);
         activeSource = source;
 
@@ -585,7 +608,15 @@ export async function previewAnnouncementVoice(
     }
   }
 
-  // Fallback directly to browser speechSynthesis so admin still gets voice if /api/tts fails
+  // Never substitute browser speechSynthesis for Assamese (guarantees pure studio Axomiya voice on every browser)
+  if (resolvedLang === 'as') {
+    return {
+      status: 'error',
+      error: error || 'Pure Assamese studio voice is temporarily busy. Please tap Test again.',
+    };
+  }
+
+  // Fallback to browser speechSynthesis only for English if /api/tts fails
   const fallbackStatus = await playBrowserSpeechFallback(clean, resolvedLang, {});
   if (fallbackStatus === 'played') {
     return { status: 'played', error: null, usedFallback: true };

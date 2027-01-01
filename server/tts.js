@@ -25,11 +25,12 @@ const audioAi = new GoogleGenAI({
 const ASSAMESE_SCRIPT_RE = /[\u0980-\u09FF]/;
 const MAX_TEXT_LENGTH = 600;
 const MAX_CACHE_ENTRIES = 80;
-// Keep English cache untouched on v4; upgrade Assamese ONLY to v5
+// Keep English cache untouched on v4; upgrade Assamese ONLY to v6 (pure canonical WAV, zero Bengali fallback)
 const EN_CACHE_VERSION = 'v4';
-const AS_CACHE_VERSION = 'v5';
-const EN_CACHE_DIR = path.join(os.tmpdir(), `bjvn-tts-cache-${EN_CACHE_VERSION}`);
-const AS_CACHE_DIR = path.join(os.tmpdir(), `bjvn-tts-cache-${AS_CACHE_VERSION}`);
+const AS_CACHE_VERSION = 'v6';
+const PERSISTENT_CACHE_ROOT = path.join(__ttsDirname, '..', '.tts-cache');
+const EN_CACHE_DIR = path.join(PERSISTENT_CACHE_ROOT, `bjvn-tts-cache-${EN_CACHE_VERSION}`);
+const AS_CACHE_DIR = path.join(PERSISTENT_CACHE_ROOT, `bjvn-tts-cache-${AS_CACHE_VERSION}`);
 const GEMINI_MODELS = ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts'];
 const FALLBACK_TTL_MS = 5 * 60 * 1000;
 
@@ -62,8 +63,40 @@ function getDiskCachePath(cacheKey, lang) {
   return path.join(getCacheDir(lang), `${hash}.wav`);
 }
 
+// Strip trailing non-audio metadata chunks (e.g. C2PA) so Safari, Firefox, Edge, Chrome & Smart TVs decode identical PCM16 WAVs
+function stripNonAudioWavChunks(buffer) {
+  if (!buffer || buffer.length < 44) return buffer;
+  if (buffer.toString('ascii', 0, 4) !== 'RIFF' || buffer.toString('ascii', 8, 12) !== 'WAVE') {
+    return buffer;
+  }
+  const kept = [];
+  let off = 12;
+  let total = 4; // 'WAVE'
+  while (off + 8 <= buffer.length) {
+    const id = buffer.toString('ascii', off, off + 4);
+    const sz = buffer.readUInt32LE(off + 4);
+    const end = off + 8 + sz;
+    if (end > buffer.length) break;
+    if (id === 'fmt ' || id === 'data') {
+      const paddedLen = 8 + sz + (sz % 2);
+      const chunk = Buffer.alloc(paddedLen);
+      buffer.copy(chunk, 0, off, Math.min(end, buffer.length));
+      kept.push(chunk);
+      total += chunk.length;
+    }
+    off += 8 + sz + (sz % 2);
+  }
+  if (kept.length < 2) return buffer;
+  const header = Buffer.alloc(12);
+  header.write('RIFF', 0, 'ascii');
+  header.writeUInt32LE(total, 4);
+  header.write('WAVE', 8, 'ascii');
+  return Buffer.concat([header, ...kept]);
+}
+
 function normalizeTextForSpeech(text, isAssamese) {
-  let out = text
+  let out = String(text || '')
+    .normalize('NFC')
     .replace(/[\u200B-\u200D\uFEFF]/g, '')
     .replace(/\s*[—–]\s*/g, isAssamese ? '। ' : ', ')
     .replace(/\s+/g, ' ')
@@ -122,6 +155,7 @@ function buildStylePrompt(isAssamese, phoneticGuide) {
 
 function normalizeMatchKey(text, lang) {
   const out = String(text || '')
+    .normalize('NFC')
     .replace(/[\u200B-\u200D\uFEFF]/g, '')
     .replace(/\u09B0/g, '\u09F0')
     .replace(/\u09AF\u09BC/g, '\u09DF')
@@ -138,6 +172,10 @@ const BUNDLED_GREETING_FILES = new Map([
   ],
   [
     normalizeMatchKey('স্বাগতম — সকলো ছাত্ৰ-ছাত্ৰী আৰু শিক্ষক-শিক্ষয়িত্ৰীলৈ এটি শৃংখলাবদ্ধ আৰু ফলপ্ৰসূ দিনৰ শুভেচ্ছা জনালোঁ।', 'as'),
+    { file: 'welcome-as.wav', voice: 'Kore', lang: 'as' },
+  ],
+  [
+    normalizeMatchKey('স্বাগতম — সকলো ছাত্ৰ-ছাত্ৰী আৰু শিক্ষক-শিক্ষয়িত্ৰীলৈ শৃংখলাবদ্ধ আৰু ফলপ্ৰসূ দিনৰ শুভেচ্ছা।', 'as'),
     { file: 'welcome-as.wav', voice: 'Kore', lang: 'as' },
   ],
 ]);
@@ -383,60 +421,76 @@ async function getOrSynthesizeTts(rawText, requestedLang) {
         const cooldown = modelCooldownUntil.get(model) || 0;
         if (Date.now() < cooldown) continue;
 
-        try {
-          let interaction;
+        // Retry once on transient errors so Assamese always stays pure Kore (as-IN)
+        const maxAttempts = isAssamese ? 2 : 1;
+        for (let attempt = 0; attempt < maxAttempts; attempt++) {
           try {
-            interaction = await synthesizeWithGeminiModel({
-              model,
-              speechText,
-              isAssamese,
-              phoneticGuide,
-              includeLanguageTag: true,
-            });
-          } catch (firstErr) {
-            const status = extractHttpStatus(firstErr);
-            if (status === 429) {
-              modelCooldownUntil.set(model, Date.now() + parseCooldownMs(firstErr));
-              throw firstErr;
-            }
-            if (status === 400 || /language/i.test(String(firstErr?.message || ''))) {
+            let interaction;
+            try {
               interaction = await synthesizeWithGeminiModel({
                 model,
                 speechText,
                 isAssamese,
                 phoneticGuide,
-                includeLanguageTag: false,
+                includeLanguageTag: true,
               });
-            } else {
-              throw firstErr;
+            } catch (firstErr) {
+              const status = extractHttpStatus(firstErr);
+              if (status === 429) {
+                modelCooldownUntil.set(model, Date.now() + parseCooldownMs(firstErr));
+                throw firstErr;
+              }
+              if (!isAssamese && (status === 400 || /language/i.test(String(firstErr?.message || '')))) {
+                interaction = await synthesizeWithGeminiModel({
+                  model,
+                  speechText,
+                  isAssamese,
+                  phoneticGuide,
+                  includeLanguageTag: false,
+                });
+              } else {
+                throw firstErr;
+              }
             }
-          }
 
-          const audio = interaction?.output_audio;
-          if (audio?.data) {
-            const mimeType = audio.mime_type || 'audio/wav';
-            const buffer = Buffer.from(audio.data, 'base64');
-            const entry = {
-              buffer,
-              audioBase64: audio.data,
-              mimeType,
-              voice,
-              lang,
-              provider: model,
-            };
-            saveGeminiCache(cacheKey, entry, lang);
-            return entry;
-          }
-        } catch (err) {
-          const status = extractHttpStatus(err);
-          if (status === 429) {
-            modelCooldownUntil.set(model, Date.now() + parseCooldownMs(err));
+            const audio = interaction?.output_audio;
+            if (audio?.data) {
+              const mimeType = audio.mime_type || 'audio/wav';
+              const rawBuffer = Buffer.from(audio.data, 'base64');
+              const buffer = mimeType.includes('wav') ? stripNonAudioWavChunks(rawBuffer) : rawBuffer;
+              const entry = {
+                buffer,
+                audioBase64: buffer.toString('base64'),
+                mimeType: mimeType.includes('wav') ? 'audio/wav' : mimeType,
+                voice,
+                lang,
+                provider: model,
+              };
+              saveGeminiCache(cacheKey, entry, lang);
+              return entry;
+            }
+          } catch (err) {
+            const status = extractHttpStatus(err);
+            if (status === 429) {
+              modelCooldownUntil.set(model, Date.now() + parseCooldownMs(err));
+              break;
+            }
+            if (attempt + 1 < maxAttempts) {
+              await new Promise((r) => setTimeout(r, 600));
+            }
           }
         }
       }
     }
 
-    const fallbackEntry = await synthesizeWithGoogleFallback(speechText, isAssamese);
+    // NEVER fall back to Bengali/Google Translate TTS for Assamese — guarantees 100% pure Axomiya accent across all browsers
+    if (isAssamese) {
+      const err = new Error('Pure Assamese studio voice is temporarily busy. Please try again in a moment.');
+      err.status = 503;
+      throw err;
+    }
+
+    const fallbackEntry = await synthesizeWithGoogleFallback(speechText, false);
     saveToMemoryCache(cacheKey, fallbackEntry);
     return fallbackEntry;
   });
@@ -465,7 +519,10 @@ export function registerTtsRoutes(app) {
       res.setHeader('Content-Type', entry.mimeType);
       res.setHeader('Content-Length', String(entry.buffer.length));
       res.setHeader('Accept-Ranges', 'bytes');
-      res.setHeader('Cache-Control', entry.expiresAt ? 'public, max-age=300' : 'public, max-age=86400');
+      res.setHeader(
+        'Cache-Control',
+        entry.expiresAt ? 'no-store' : 'public, max-age=31536000, immutable'
+      );
       res.setHeader('X-TTS-Voice', entry.voice);
       res.setHeader('X-TTS-Lang', entry.lang);
       res.setHeader('X-TTS-Provider', entry.provider || 'gemini');
