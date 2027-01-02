@@ -19,6 +19,7 @@ import {
   Building2,
   Calendar,
   Clock,
+  BellRing,
 } from 'lucide-react';
 import {
   normalizeTeacherKey,
@@ -28,14 +29,17 @@ import {
 } from '@/lib/substituteEngine';
 import { TeacherAvatar } from '@/components/timetable/LiveScheduleWidgets';
 import {
+  buildProxyPeriodAnnouncementText,
   isAssameseScript,
   isAudioUnlocked,
+  playAirportProxyAnnouncement,
   playBrowserSpeechFallback,
   playCachedTts,
   playTvChime,
   prefetchAnnouncementTts,
   stopTvAudio,
   unlockTvAudio,
+  type ProxyCalloutEntry,
 } from '@/lib/tvAudioEngine';
 import { loadAnnouncementAudioEntry } from '@/lib/announcementAudioStore';
 import type { AnnouncementAudioItem } from '@/context/WebsiteContext';
@@ -306,8 +310,16 @@ export function StationBoardTvMode({
   const [audioBlocked, setAudioBlocked] = useState(false);
   const [ttsError, setTtsError] = useState<string | null>(null);
   const [speechTrigger, setSpeechTrigger] = useState(0);
+  const [activeProxyPa, setActiveProxyPa] = useState<{
+    text: string;
+    periodLabel: string;
+    entries: ProxyCalloutEntry[];
+    phase: 'chime' | 'speaking';
+  } | null>(null);
   const lastPeriodKeyRef = useRef<string>('');
   const speechTokenRef = useRef(0);
+  const proxyPaTokenRef = useRef(0);
+  const proxyPaClearTimerRef = useRef<number | null>(null);
 
   // Sync live whenever admin toggles Auto Sound / Pause Sound in Custom Pages
   useEffect(() => {
@@ -495,6 +507,118 @@ export function StationBoardTvMode({
     if (announcementIndex >= announcementCount) setAnnouncementIndex(0);
   }, [announcementCount, announcementIndex]);
 
+  const clearProxyPaTimer = useCallback(() => {
+    if (proxyPaClearTimerRef.current !== null) {
+      window.clearTimeout(proxyPaClearTimerRef.current);
+      proxyPaClearTimerRef.current = null;
+    }
+  }, []);
+
+  const stopProxyPa = useCallback(() => {
+    proxyPaTokenRef.current += 1;
+    clearProxyPaTimer();
+    setActiveProxyPa(null);
+  }, [clearProxyPaTimer]);
+
+  const stopCurrentAudio = useCallback(() => {
+    speechTokenRef.current += 1;
+    stopTvAudio();
+    setIsSpeaking(false);
+    setIsLoadingSpeech(false);
+  }, []);
+
+  const triggerProxyPeriodPa = useCallback(
+    async (periodLabel: string | undefined, slots: ResolvedScheduleSlot[]) => {
+      const entries: ProxyCalloutEntry[] = [];
+      for (const slot of slots || []) {
+        if (slot.isBreak) continue;
+        const isProxy =
+          slot.isSubstitute ||
+          slot.isManualOverride ||
+          slot.substituteStatus === 'assigned' ||
+          slot.substituteStatus === 'override';
+        if (!isProxy) continue;
+        const teacherName = String(slot.effectiveTeacherName || '').trim();
+        const className = String(slot.classId || '').trim();
+        if (!teacherName || !className) continue;
+        entries.push({
+          teacherName,
+          className,
+          subject: slot.subject ? String(slot.subject).trim() : undefined,
+        });
+      }
+
+      const label = (periodLabel || analysis.activePeriodLabel || 'Next').trim();
+      const text = buildProxyPeriodAnnouncementText(label, entries);
+
+      // Pause any competing announcement slide speech so voices never overlap
+      stopCurrentAudio();
+      clearProxyPaTimer();
+      proxyPaTokenRef.current += 1;
+      const myToken = proxyPaTokenRef.current;
+      const isCancelled = () => proxyPaTokenRef.current !== myToken;
+
+      setActiveProxyPa({
+        text,
+        periodLabel: label,
+        entries,
+        phase: 'chime',
+      });
+      setTtsError(null);
+
+      // Safety clear so the banner never gets stuck if a browser drops speech events
+      proxyPaClearTimerRef.current = window.setTimeout(() => {
+        if (!isCancelled()) {
+          setActiveProxyPa(null);
+          setIsSpeaking(false);
+        }
+      }, 28000);
+
+      const status = await playAirportProxyAnnouncement(text, {
+        isCancelled,
+        onChimeStart: () => {
+          if (!isCancelled()) {
+            setActiveProxyPa((cur) => (cur ? { ...cur, phase: 'chime' } : cur));
+          }
+        },
+        onStart: () => {
+          if (!isCancelled()) {
+            setIsSpeaking(true);
+            setAudioBlocked(false);
+            setActiveProxyPa((cur) => (cur ? { ...cur, phase: 'speaking' } : cur));
+          }
+        },
+        onEnd: () => {
+          if (!isCancelled()) {
+            setIsSpeaking(false);
+            clearProxyPaTimer();
+            proxyPaClearTimerRef.current = window.setTimeout(() => {
+              if (!isCancelled()) setActiveProxyPa(null);
+            }, 1400);
+          }
+        },
+      });
+
+      if (isCancelled()) return;
+      if (status === 'blocked') {
+        setAudioBlocked(true);
+        setIsSpeaking(false);
+        clearProxyPaTimer();
+        proxyPaClearTimerRef.current = window.setTimeout(() => {
+          if (!isCancelled()) setActiveProxyPa(null);
+        }, 3500);
+      } else if (status === 'error') {
+        setIsSpeaking(false);
+        clearProxyPaTimer();
+        proxyPaClearTimerRef.current = window.setTimeout(() => {
+          if (!isCancelled()) setActiveProxyPa(null);
+        }, 2500);
+      }
+    },
+    [analysis.activePeriodLabel, clearProxyPaTimer, stopCurrentAudio]
+  );
+
+  // Automatically sound the Airport PA chime & announce proxy teachers in pure American English at the start of every period
   useEffect(() => {
     const key = `${analysis.liveMode}:${analysis.activePeriodLabel}:${analysis.activePeriodTime}`;
     if (
@@ -503,10 +627,17 @@ export function StationBoardTvMode({
       chimeEnabled &&
       analysis.liveMode === 'live'
     ) {
-      playTvChime('bell').catch(() => {});
+      void triggerProxyPeriodPa(analysis.activePeriodLabel, analysis.activePeriodSlots);
     }
     lastPeriodKeyRef.current = key;
-  }, [analysis.liveMode, analysis.activePeriodLabel, analysis.activePeriodTime, chimeEnabled]);
+  }, [
+    analysis.liveMode,
+    analysis.activePeriodLabel,
+    analysis.activePeriodTime,
+    analysis.activePeriodSlots,
+    chimeEnabled,
+    triggerProxyPeriodPa,
+  ]);
 
   useEffect(() => {
     if (!isAutoPlay || shouldReduceMotion) return;
@@ -534,13 +665,6 @@ export function StationBoardTvMode({
     return () => window.clearInterval(id);
   }, [isAutoPlay, absentCount, absentSlideIntervalSec, shouldReduceMotion]);
 
-  const stopCurrentAudio = useCallback(() => {
-    speechTokenRef.current += 1;
-    stopTvAudio();
-    setIsSpeaking(false);
-    setIsLoadingSpeech(false);
-  }, []);
-
   // Attempt unlocking AudioContext & HTMLAudioElement immediately on mount
   useEffect(() => {
     if (chimeEnabled) {
@@ -550,6 +674,7 @@ export function StationBoardTvMode({
 
   // Play chime sound + auto Gemini speech whenever announcement slide appears
   useEffect(() => {
+    if (activeProxyPa) return;
     stopCurrentAudio();
     if (!showAnnouncementPanel || !currentSlide || !chimeEnabled) return;
     if (currentSlide.kind !== 'announcement') return;
@@ -668,6 +793,7 @@ export function StationBoardTvMode({
     };
   }, [
     showAnnouncementPanel,
+    activeProxyPa,
     currentSlide?.id,
     currentSlide?.text,
     currentSlide?.kind,
@@ -704,8 +830,11 @@ export function StationBoardTvMode({
   }, [audioBlocked, chimeEnabled]);
 
   useEffect(() => {
-    return () => stopCurrentAudio();
-  }, [stopCurrentAudio]);
+    return () => {
+      stopProxyPa();
+      stopCurrentAudio();
+    };
+  }, [stopCurrentAudio, stopProxyPa]);
 
   // Keep slide on screen until timer finishes AND speech loading/playback ends (never cut off mid-sentence)
   useEffect(() => {
@@ -937,6 +1066,29 @@ export function StationBoardTvMode({
               type="button"
               data-tv-audio-control="true"
               onClick={() => {
+                if (activeProxyPa) {
+                  stopProxyPa();
+                  stopCurrentAudio();
+                } else {
+                  setChimeEnabled(true);
+                  void triggerProxyPeriodPa(analysis.activePeriodLabel, analysis.activePeriodSlots);
+                }
+              }}
+              title="Play Airport PA Chime & Announce Proxy Teachers (US English)"
+              className={`inline-flex items-center gap-1.5 px-2.5 py-2.5 rounded-lg border text-xs font-extrabold transition cursor-pointer shrink-0 whitespace-nowrap ${
+                activeProxyPa
+                  ? 'bg-sky-500/25 border-sky-400 text-sky-200 shadow-[0_0_16px_rgba(56,189,248,0.4)] animate-pulse'
+                  : 'bg-slate-900/90 border-sky-400/35 text-sky-300 hover:bg-sky-500/20'
+              }`}
+            >
+              <BellRing className="w-4 h-4" />
+              <span className="hidden md:inline">{activeProxyPa ? 'Stop PA' : 'Proxy PA'}</span>
+            </button>
+
+            <button
+              type="button"
+              data-tv-audio-control="true"
+              onClick={() => {
                 const next = !chimeEnabled;
                 setChimeEnabled(next);
                 if (next) {
@@ -945,6 +1097,7 @@ export function StationBoardTvMode({
                   setTtsError(null);
                   setSpeechTrigger((n) => n + 1);
                 } else {
+                  stopProxyPa();
                   stopCurrentAudio();
                 }
               }}
@@ -987,6 +1140,59 @@ export function StationBoardTvMode({
 
       {/* 2. Main Futuristic Dual-Board Deck */}
       <main className="relative z-10 flex-1 max-w-[1920px] w-full mx-auto px-3 sm:px-5 py-2.5 flex flex-col gap-2.5">
+        {/* Live Airport PA Proxy Broadcast Banner */}
+        <AnimatePresence>
+          {activeProxyPa && (
+            <motion.div
+              key="airport-proxy-pa-banner"
+              initial={{ opacity: 0, y: -10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              transition={{ duration: 0.25 }}
+              className="relative overflow-hidden rounded-xl border border-sky-400/60 bg-gradient-to-r from-[#071B38] via-[#0C2D59] to-[#081F40] px-4 py-3 shadow-[0_0_28px_rgba(56,189,248,0.28)]"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-9 h-9 rounded-lg bg-sky-400/20 border border-sky-300/40 flex items-center justify-center shrink-0">
+                    <BellRing className="w-5 h-5 text-sky-300 animate-pulse" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="font-mono text-[10px] font-black uppercase tracking-[0.18em] px-2 py-0.5 rounded bg-sky-400 text-slate-950">
+                        {activeProxyPa.phase === 'chime' ? 'PA Chime' : 'Proxy Broadcast'}
+                      </span>
+                      <span className="text-xs font-extrabold text-amber-300 uppercase tracking-wider">
+                        {activeProxyPa.periodLabel} Period
+                      </span>
+                      <span className="text-[11px] font-semibold text-sky-200/80">
+                        · US English PA
+                      </span>
+                    </div>
+                    <p className="text-xs sm:text-sm font-semibold text-white mt-0.5 leading-snug">
+                      {activeProxyPa.text}
+                    </p>
+                  </div>
+                </div>
+
+                {activeProxyPa.entries.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                    {activeProxyPa.entries.slice(0, 6).map((entry, idx) => (
+                      <span
+                        key={`${entry.teacherName}-${entry.className}-${idx}`}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-950/60 border border-amber-400/40 text-xs font-bold text-white"
+                      >
+                        <span className="text-sky-200">{entry.teacherName}</span>
+                        <span className="text-amber-300 font-black">→</span>
+                        <span className="text-emerald-300">{entry.className}</span>
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
         {/* Holographic Telemetry & Period Jump Deck */}
         <div className="relative flex flex-wrap items-center justify-between gap-2.5 bg-[#091122]/85 backdrop-blur-md border border-cyan-400/20 rounded-xl px-4 py-2">
           <div className="flex flex-wrap items-center gap-x-5 lg:gap-x-7 gap-y-1 font-mono tabular-nums">

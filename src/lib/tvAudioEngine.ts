@@ -25,7 +25,7 @@ export interface CachedAudioEntry {
   decoded: AudioBuffer | null;
   estimatedDurationMs: number;
   voice?: string;
-  lang: 'en' | 'as';
+  lang: 'en' | 'as' | 'en-us';
 }
 
 const audioCache = new Map<string, CachedAudioEntry>();
@@ -199,7 +199,7 @@ export function stopTvAudio(): void {
   }
 }
 
-export async function playTvChime(tone: 'announcement' | 'bell' = 'announcement'): Promise<boolean> {
+export async function playTvChime(tone: 'announcement' | 'bell' | 'airport' = 'announcement'): Promise<boolean> {
   const ctx = getSharedAudioContext();
   if (!ctx) return false;
 
@@ -211,21 +211,43 @@ export async function playTvChime(tone: 'announcement' | 'bell' = 'announcement'
   return new Promise((resolve) => {
     try {
       const now = ctx.currentTime;
-      const playTone = (freq: number, offset: number, dur: number, vol: number) => {
+      const playTone = (
+        freq: number,
+        offset: number,
+        dur: number,
+        vol: number,
+        type: OscillatorType = 'sine',
+        attack = 0.025
+      ) => {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
-        osc.type = 'sine';
+        osc.type = type;
         osc.frequency.setValueAtTime(freq, now + offset);
-        gain.gain.setValueAtTime(0.001, now + offset);
-        gain.gain.exponentialRampToValueAtTime(vol, now + offset + 0.025);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + offset + dur);
+        gain.gain.setValueAtTime(0.0008, now + offset);
+        gain.gain.exponentialRampToValueAtTime(vol, now + offset + attack);
+        gain.gain.exponentialRampToValueAtTime(0.0008, now + offset + dur);
         osc.connect(gain);
         gain.connect(ctx.destination);
         osc.start(now + offset);
-        osc.stop(now + offset + dur + 0.02);
+        osc.stop(now + offset + dur + 0.04);
       };
 
-      if (tone === 'bell') {
+      if (tone === 'airport') {
+        // Classic warm ascending 4-note international airport terminal PA chime (F4 -> A4 -> C5 -> F5)
+        // Each bell blends fundamental sine + soft octave shimmer for authentic terminal resonance
+        const notes: [number, number, number][] = [
+          [349.23, 0.0, 1.05],  // F4
+          [440.0, 0.34, 1.05],  // A4
+          [523.25, 0.68, 1.1],  // C5
+          [698.46, 1.02, 1.55], // F5 (held resonant top chime)
+        ];
+        notes.forEach(([freq, offset, dur]) => {
+          playTone(freq, offset, dur, 0.16, 'sine', 0.018);
+          playTone(freq * 2, offset, dur * 0.7, 0.045, 'triangle', 0.012);
+          playTone(freq * 3, offset, dur * 0.35, 0.012, 'sine', 0.01);
+        });
+        window.setTimeout(() => resolve(true), 2150);
+      } else if (tone === 'bell') {
         playTone(659.25, 0, 0.45, 0.16);
         playTone(523.25, 0.34, 0.6, 0.14);
         window.setTimeout(() => resolve(true), 920);
@@ -274,7 +296,7 @@ function estimateAudioDurationMs(bytes: ArrayBuffer, contentType: string): numbe
   return 6000;
 }
 
-function normalizeAnnouncementMatchKey(text: string, lang: 'en' | 'as'): string {
+function normalizeAnnouncementMatchKey(text: string, lang: 'en' | 'as' | 'en-us'): string {
   const out = String(text || '')
     .normalize('NFC')
     .replace(/[\u200B-\u200D\uFEFF]/g, '')
@@ -283,7 +305,7 @@ function normalizeAnnouncementMatchKey(text: string, lang: 'en' | 'as'): string 
     .replace(/[\s—–,.;:!?।-]+/g, ' ')
     .trim()
     .toLowerCase();
-  return `${lang}:${out}`;
+  return `${lang === 'en-us' ? 'en' : lang}:${out}`;
 }
 
 const BUNDLED_GREETING_AUDIO = new Map<string, { url: string; voice: string }>([
@@ -324,26 +346,28 @@ const BUNDLED_GREETING_AUDIO = new Map<string, { url: string; voice: string }>([
   ],
 ]);
 
-export function buildTtsStreamUrl(text: string, lang: 'en' | 'as'): string {
+export function buildTtsStreamUrl(text: string, lang: 'en' | 'as' | 'en-us'): string {
   const bundled = BUNDLED_GREETING_AUDIO.get(normalizeAnnouncementMatchKey(text, lang));
-  if (bundled) return bundled.url;
+  if (bundled && (lang !== 'en-us' || bundled.voice === 'Puck')) return bundled.url;
   const params = new URLSearchParams({
     text: text.normalize('NFC').trim(),
     lang,
-    v: lang === 'as' ? '6' : '4',
+    v: lang === 'as' ? '6' : lang === 'en-us' ? '1' : '4',
   });
   return `/api/tts/audio?${params.toString()}`;
 }
 
 export async function prefetchAnnouncementTts(
   text: string,
-  lang?: 'en' | 'as'
+  lang?: 'en' | 'as' | 'en-us',
+  options?: { timeoutMs?: number; skipRetry?: boolean }
 ): Promise<{ entry: CachedAudioEntry | null; error: string | null }> {
   const clean = text.trim();
   if (!clean) return { entry: null, error: null };
 
-  const resolvedLang: 'en' | 'as' = lang || (isAssameseScript(clean) ? 'as' : 'en');
-  const bundled = BUNDLED_GREETING_AUDIO.get(normalizeAnnouncementMatchKey(clean, resolvedLang));
+  const resolvedLang: 'en' | 'as' | 'en-us' = lang || (isAssameseScript(clean) ? 'as' : 'en');
+  const bundledMatch = BUNDLED_GREETING_AUDIO.get(normalizeAnnouncementMatchKey(clean, resolvedLang));
+  const bundled = bundledMatch && (resolvedLang !== 'en-us' || bundledMatch.voice === 'Puck') ? bundledMatch : undefined;
   const cacheKey = bundled ? `bundled:${bundled.url}` : `${resolvedLang}:${clean}`;
 
   const existing = audioCache.get(cacheKey);
@@ -353,12 +377,13 @@ export async function prefetchAnnouncementTts(
   if (inflight) return inflight;
 
   const streamUrl = bundled ? bundled.url : buildTtsStreamUrl(clean, resolvedLang);
+  const fetchTimeoutMs = options?.timeoutMs || 16000;
 
   const promise = (async (): Promise<{ entry: CachedAudioEntry | null; error: string | null }> => {
     try {
       const fetchAudioUrl = async (url: string) => {
         const controller = new AbortController();
-        const timeoutId = window.setTimeout(() => controller.abort(), 16000);
+        const timeoutId = window.setTimeout(() => controller.abort(), fetchTimeoutMs);
         try {
           const isImmutable = url.includes('/api/tts/audio') && url.includes('v=');
           const res = await fetch(url, {
@@ -393,8 +418,8 @@ export async function prefetchAnnouncementTts(
       let result = await fetchAudioUrl(streamUrl);
       let resolvedUrl = streamUrl;
 
-      // Retry transient failures so pure Assamese studio audio always wins over falling back
-      if (!result.ok && !bundled && !result.htmlFallback) {
+      // Retry transient failures so pure studio audio always wins over falling back
+      if (!result.ok && !bundled && !result.htmlFallback && !options?.skipRetry) {
         await new Promise((r) => window.setTimeout(r, 450));
         result = await fetchAudioUrl(streamUrl);
       }
@@ -404,7 +429,7 @@ export async function prefetchAnnouncementTts(
         const apiUrl = `/api/tts/audio?${new URLSearchParams({
           text: clean.normalize('NFC'),
           lang: resolvedLang,
-          v: resolvedLang === 'as' ? '6' : '4',
+          v: resolvedLang === 'as' ? '6' : resolvedLang === 'en-us' ? '1' : '4',
         }).toString()}`;
         result = await fetchAudioUrl(apiUrl);
         resolvedUrl = apiUrl;
@@ -510,7 +535,7 @@ async function tryHtmlAudioPlay(
 
 export function playBrowserSpeechFallback(
   text: string,
-  lang: 'en' | 'as',
+  lang: 'en' | 'as' | 'en-us',
   callbacks: {
     onStart?: () => void;
     onEnd?: () => void;
@@ -533,18 +558,35 @@ export function playBrowserSpeechFallback(
       const utter = new SpeechSynthesisUtterance(text.trim());
       const voices = synth.getVoices();
 
-      utter.lang = 'en-IN';
-      const match =
-        voices.find((v) => /en[-_]?in/i.test(v.lang) && /male|prabhat|rishi|google/i.test(v.name)) ||
-        voices.find((v) => /en[-_]?in/i.test(v.lang)) ||
-        voices.find((v) => /en[-_]?(us|gb)/i.test(v.lang) && /male|daniel|david|alex|google/i.test(v.name)) ||
-        voices.find((v) => /en/i.test(v.lang));
-      if (match) {
-        utter.voice = match;
-        utter.lang = match.lang;
+      if (lang === 'en-us') {
+        utter.lang = 'en-US';
+        const usVoices = voices.filter((v) => /en[-_]?us/i.test(v.lang));
+        const match =
+          usVoices.find((v) => /google us english/i.test(v.name)) ||
+          usVoices.find((v) => /aria|jenny|ava|andrew|guy|allison|samantha|nicky|aaron|alex|enhanced|premium|natural/i.test(v.name)) ||
+          usVoices.find((v) => /zira|david|mark/i.test(v.name)) ||
+          usVoices[0] ||
+          voices.find((v) => /en/i.test(v.lang));
+        if (match) {
+          utter.voice = match;
+          utter.lang = match.lang || 'en-US';
+        }
+        utter.rate = 0.93;
+        utter.pitch = 1.0;
+      } else {
+        utter.lang = 'en-IN';
+        const match =
+          voices.find((v) => /en[-_]?in/i.test(v.lang) && /male|prabhat|rishi|google/i.test(v.name)) ||
+          voices.find((v) => /en[-_]?in/i.test(v.lang)) ||
+          voices.find((v) => /en[-_]?(us|gb)/i.test(v.lang) && /male|daniel|david|alex|google/i.test(v.name)) ||
+          voices.find((v) => /en/i.test(v.lang));
+        if (match) {
+          utter.voice = match;
+          utter.lang = match.lang;
+        }
+        utter.rate = 0.96;
+        utter.pitch = 0.96;
       }
-      utter.rate = 0.96;
-      utter.pitch = 0.96;
 
       let started = false;
       utter.onstart = () => {
@@ -569,7 +611,7 @@ export function playBrowserSpeechFallback(
 
       window.setTimeout(() => {
         if (!started) resolve('blocked');
-      }, 600);
+      }, 900);
     } catch {
       resolve('error');
     }
@@ -699,4 +741,114 @@ export async function previewAnnouncementVoice(
     return { status: 'played', error: null, usedFallback: true };
   }
   return { status: fallbackStatus, error: error || 'Unable to play voice' };
+}
+
+export interface ProxyCalloutEntry {
+  teacherName: string;
+  className: string;
+  section?: string;
+  subject?: string;
+}
+
+function formatClassForPa(className: string, section?: string): string {
+  const cleanClass = String(className || '')
+    .replace(/\bXI\b/g, '11')
+    .replace(/\bXII\b/g, '12')
+    .replace(/\bIX\b/g, '9')
+    .replace(/\bVIII\b/g, '8')
+    .replace(/\bVII\b/g, '7')
+    .replace(/\bVI\b/g, '6')
+    .replace(/\bIV\b/g, '4')
+    .replace(/\bV\b/g, '5')
+    .replace(/\bIII\b/g, '3')
+    .replace(/\bII\b/g, '2')
+    .replace(/\bI\b/g, '1')
+    .trim();
+  const label = /^class\b/i.test(cleanClass) || /^(nursery|lkg|ukg|kg)/i.test(cleanClass)
+    ? cleanClass
+    : `Class ${cleanClass}`;
+  const sec = String(section || '').trim();
+  return sec ? `${label}, Section ${sec}` : label;
+}
+
+function formatPeriodLabelForPa(periodLabel?: string): string {
+  const raw = String(periodLabel || '').trim();
+  if (!raw) return 'next';
+  return raw.replace(/\s*period$/i, '').trim();
+}
+
+export function buildProxyPeriodAnnouncementText(
+  periodLabel: string | undefined,
+  proxyEntries: ProxyCalloutEntry[]
+): string {
+  const p = formatPeriodLabelForPa(periodLabel);
+  const intro = `Attention please. The ${p} period is now beginning.`;
+
+  const valid = (proxyEntries || []).filter(
+    (e) => e && e.teacherName && e.teacherName.trim() && e.className && e.className.trim()
+  );
+
+  if (valid.length === 0) {
+    return `${intro} All teachers, please proceed to your scheduled classes. Thank you.`;
+  }
+
+  if (valid.length === 1) {
+    const entry = valid[0];
+    const cls = formatClassForPa(entry.className, entry.section);
+    const subj = entry.subject && entry.subject.trim() ? ` for ${entry.subject.trim()}` : '';
+    return `${intro} ${entry.teacherName.trim()}, please proceed to ${cls}${subj} for your proxy class. Thank you.`;
+  }
+
+  const lines = valid.slice(0, 6).map((entry) => {
+    const cls = formatClassForPa(entry.className, entry.section);
+    const subj = entry.subject && entry.subject.trim() ? ` (${entry.subject.trim()})` : '';
+    return `${entry.teacherName.trim()}, please proceed to ${cls}${subj}.`;
+  });
+  return `${intro} Proxy assignments: ${lines.join(' ')} Thank you for your cooperation.`;
+}
+
+export async function playAirportProxyAnnouncement(
+  text: string,
+  callbacks: {
+    onChimeStart?: () => void;
+    onStart?: () => void;
+    onEnd?: () => void;
+    isCancelled?: () => boolean;
+  }
+): Promise<'played' | 'blocked' | 'error'> {
+  const clean = text.trim();
+  if (!clean) return 'error';
+  if (callbacks.isCancelled?.()) return 'error';
+
+  const unlockPromise = unlockTvAudio();
+  // Kick off pure American English (en-US) studio TTS fetch in parallel with the 2.1s airport chime
+  const ttsPromise = prefetchAnnouncementTts(clean, 'en-us', { timeoutMs: 8000, skipRetry: true });
+  await unlockPromise;
+  if (callbacks.isCancelled?.()) return 'error';
+
+  callbacks.onChimeStart?.();
+  const chimePlayed = await playTvChime('airport');
+  if (callbacks.isCancelled?.()) return 'error';
+
+  // Prefer pure American English Gemini studio WAV (`Puck`, en-US) when live backend is active
+  const { entry } = await ttsPromise;
+  if (callbacks.isCancelled?.()) return 'error';
+
+  if (entry) {
+    const status = await playCachedTts(entry, {
+      isCancelled: callbacks.isCancelled,
+      onStart: callbacks.onStart,
+      onEnd: callbacks.onEnd,
+    });
+    if (status === 'played' || status === 'blocked') return status;
+  }
+
+  // Fallback for static Render hosts (no /api/tts server): cleanest available en-US voice
+  const fallback = await playBrowserSpeechFallback(clean, 'en-us', {
+    isCancelled: callbacks.isCancelled,
+    onStart: callbacks.onStart,
+    onEnd: callbacks.onEnd,
+  });
+  if (fallback === 'error' && !chimePlayed) return 'blocked';
+  return fallback;
 }

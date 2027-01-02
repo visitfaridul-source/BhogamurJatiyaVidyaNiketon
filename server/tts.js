@@ -27,14 +27,16 @@ const MAX_TEXT_LENGTH = 600;
 const MAX_CACHE_ENTRIES = 80;
 // Keep English cache untouched on v4; upgrade Assamese ONLY to v6 (pure canonical WAV, zero Bengali fallback)
 const EN_CACHE_VERSION = 'v4';
+const EN_US_CACHE_VERSION = 'v1';
 const AS_CACHE_VERSION = 'v6';
 const PERSISTENT_CACHE_ROOT = path.join(__ttsDirname, '..', '.tts-cache');
 const EN_CACHE_DIR = path.join(PERSISTENT_CACHE_ROOT, `bjvn-tts-cache-${EN_CACHE_VERSION}`);
+const EN_US_CACHE_DIR = path.join(PERSISTENT_CACHE_ROOT, `bjvn-tts-cache-en-us-${EN_US_CACHE_VERSION}`);
 const AS_CACHE_DIR = path.join(PERSISTENT_CACHE_ROOT, `bjvn-tts-cache-${AS_CACHE_VERSION}`);
 const GEMINI_MODELS = ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts'];
 const FALLBACK_TTL_MS = 5 * 60 * 1000;
 
-for (const dir of [EN_CACHE_DIR, AS_CACHE_DIR]) {
+for (const dir of [EN_CACHE_DIR, EN_US_CACHE_DIR, AS_CACHE_DIR]) {
   try {
     fs.mkdirSync(dir, { recursive: true });
   } catch {
@@ -51,11 +53,15 @@ const modelCooldownUntil = new Map();
 let synthesisQueue = Promise.resolve();
 
 function getCacheDir(lang) {
-  return lang === 'as' ? AS_CACHE_DIR : EN_CACHE_DIR;
+  if (lang === 'as') return AS_CACHE_DIR;
+  if (lang === 'en-us') return EN_US_CACHE_DIR;
+  return EN_CACHE_DIR;
 }
 
 function getCacheVersion(lang) {
-  return lang === 'as' ? AS_CACHE_VERSION : EN_CACHE_VERSION;
+  if (lang === 'as') return AS_CACHE_VERSION;
+  if (lang === 'en-us') return EN_US_CACHE_VERSION;
+  return EN_CACHE_VERSION;
 }
 
 function getDiskCachePath(cacheKey, lang) {
@@ -142,9 +148,13 @@ async function generatePhoneticGuide(normalizedText, isAssamese) {
   }
 }
 
-function buildStylePrompt(isAssamese, phoneticGuide) {
-  if (isAssamese) {
+function buildStylePrompt(lang, phoneticGuide) {
+  if (lang === 'as') {
     return 'Speak effortlessly in pure native Assamese (অসমীয়া) like a warm, gentle local woman from Golaghat/Jorhat, Upper Assam who has never spoken Bengali. Every single শ, ষ, স (including the very first syllable) is pronounced in the back of the throat as the soft Assamese velar fricative /x/ (like Scottish loch or German Bach — never sh, never s, never r, never hard h). Every চ, ছ is pure crisp /s/ (never ch). Every জ, ঝ, য is soft /z/ (never j). Keep gentle, natural Assamese vowel rounding (/ɔ/ for অ), warm relaxed melody, unhurried pace around compound words, with soft natural pauses like real human speech.';
+  }
+
+  if (lang === 'en-us') {
+    return 'Speak in pure, crisp, warm, natural General American English (en-US) like a calm, friendly, articulate American airport terminal or school PA announcer. Clear studio microphone diction, smooth unhurried cadence, polite welcoming warmth, distinct natural pauses between names and class numbers. Zero robotic cadence, zero British or Indian accent, 100% clean human American English.';
   }
 
   const guide = phoneticGuide
@@ -287,17 +297,17 @@ function parseCooldownMs(err) {
 async function synthesizeWithGeminiModel({
   model,
   speechText,
-  isAssamese,
+  lang,
   phoneticGuide,
   includeLanguageTag,
 }) {
-  // Kore (as-IN) scored 10/10 native Upper Assam Axomiya; Charon (en-IN) scored 9/10 Indian English
-  const voice = isAssamese ? 'Kore' : 'Charon';
-  const style = buildStylePrompt(isAssamese, phoneticGuide);
+  // Kore (as-IN) = native Upper Assam Axomiya; Puck (en-US) = clean General American English; Charon (en-IN) = Indian English
+  const voice = lang === 'as' ? 'Kore' : lang === 'en-us' ? 'Puck' : 'Charon';
+  const style = buildStylePrompt(lang, phoneticGuide);
 
   const speechConfigEntry = { voice };
   if (includeLanguageTag) {
-    speechConfigEntry.language = isAssamese ? 'as-IN' : 'en-IN';
+    speechConfigEntry.language = lang === 'as' ? 'as-IN' : lang === 'en-us' ? 'en-US' : 'en-IN';
   }
 
   return audioAi.interactions.create({
@@ -357,9 +367,11 @@ function splitTextForTts(text, maxChunk = 175) {
   return chunks.length > 0 ? chunks : [normalized.slice(0, maxChunk)];
 }
 
-async function synthesizeWithGoogleFallback(speechText, isAssamese) {
+async function synthesizeWithGoogleFallback(speechText, lang) {
+  const isAssamese = lang === 'as';
+  const isUs = lang === 'en-us';
   const chunks = splitTextForTts(speechText, 175);
-  const langCandidates = isAssamese ? ['as', 'bn'] : ['en-IN', 'en'];
+  const langCandidates = isAssamese ? ['as'] : isUs ? ['en-US', 'en'] : ['en-IN', 'en'];
 
   for (const tl of langCandidates) {
     try {
@@ -382,8 +394,8 @@ async function synthesizeWithGoogleFallback(speechText, isAssamese) {
         buffer: combined,
         audioBase64: combined.toString('base64'),
         mimeType: 'audio/mpeg',
-        voice: isAssamese ? `backup-${tl}` : 'backup-en-IN',
-        lang: isAssamese ? 'as' : 'en',
+        voice: isAssamese ? `backup-${tl}` : isUs ? 'backup-en-US' : 'backup-en-IN',
+        lang,
         provider: `fallback-${tl}`,
         expiresAt: Date.now() + FALLBACK_TTL_MS,
       };
@@ -402,12 +414,14 @@ function runInSerialQueue(fn) {
 }
 
 async function getOrSynthesizeTts(rawText, requestedLang) {
-  const isAssamese = requestedLang === 'as' || ASSAMESE_SCRIPT_RE.test(rawText);
-  const lang = isAssamese ? 'as' : 'en';
-  const voice = isAssamese ? 'Kore' : 'Charon';
+  const reqNorm = String(requestedLang || '').toLowerCase().replace(/_/g, '-');
+  const isAssamese = reqNorm === 'as' || ASSAMESE_SCRIPT_RE.test(rawText);
+  const isUs = !isAssamese && (reqNorm === 'en-us' || reqNorm === 'us');
+  const lang = isAssamese ? 'as' : isUs ? 'en-us' : 'en';
+  const voice = isAssamese ? 'Kore' : isUs ? 'Puck' : 'Charon';
   const speechText = normalizeTextForSpeech(rawText, isAssamese);
-  const bundled = loadBundledAudio(rawText, lang);
-  if (bundled) return bundled;
+  const bundled = loadBundledAudio(rawText, isUs ? 'en' : lang);
+  if (bundled && (!isUs || bundled.voice === 'Puck')) return bundled;
 
   const cacheKey = `${getCacheVersion(lang)}:${lang}:${speechText}`;
 
@@ -422,14 +436,13 @@ async function getOrSynthesizeTts(rawText, requestedLang) {
     if (cachedAfterWait) return cachedAfterWait;
 
     if (process.env.GEMINI_API_KEY) {
-      // Keep Indian English phonetic guide exactly as-is; Assamese uses pure natural Golaghat/Jorhat style (no stiff IPA list)
-      const phoneticGuide = isAssamese ? null : await generatePhoneticGuide(speechText, false);
+      // Only Indian English uses phonetic IPA guide; Assamese and American English use clean native style metadata
+      const phoneticGuide = lang === 'en' ? await generatePhoneticGuide(speechText, false) : null;
 
       for (const model of GEMINI_MODELS) {
         const cooldown = modelCooldownUntil.get(model) || 0;
         if (Date.now() < cooldown) continue;
 
-        // Retry once on transient errors so Assamese always stays pure Kore (as-IN)
         const maxAttempts = isAssamese ? 2 : 1;
         for (let attempt = 0; attempt < maxAttempts; attempt++) {
           try {
@@ -438,7 +451,7 @@ async function getOrSynthesizeTts(rawText, requestedLang) {
               interaction = await synthesizeWithGeminiModel({
                 model,
                 speechText,
-                isAssamese,
+                lang,
                 phoneticGuide,
                 includeLanguageTag: true,
               });
@@ -452,7 +465,7 @@ async function getOrSynthesizeTts(rawText, requestedLang) {
                 interaction = await synthesizeWithGeminiModel({
                   model,
                   speechText,
-                  isAssamese,
+                  lang,
                   phoneticGuide,
                   includeLanguageTag: false,
                 });
@@ -498,7 +511,7 @@ async function getOrSynthesizeTts(rawText, requestedLang) {
       throw err;
     }
 
-    const fallbackEntry = await synthesizeWithGoogleFallback(speechText, false);
+    const fallbackEntry = await synthesizeWithGoogleFallback(speechText, lang);
     saveToMemoryCache(cacheKey, fallbackEntry);
     return fallbackEntry;
   });
