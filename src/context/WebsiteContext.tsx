@@ -103,7 +103,7 @@ export const DEFAULT_UPPER_BLOCKED_CLASSES = [
 export const DEFAULT_ANNOUNCEMENT_ITEMS: AnnouncementAudioItem[] = [
   {
     id: 'default-en-welcome',
-    text: 'Welcome — Wishing all students and teachers a disciplined and productive day.',
+    text: 'Welcome — wishing the students and teachers a disciplined and productive day.',
     enabled: true,
     audioMode: 'none',
   },
