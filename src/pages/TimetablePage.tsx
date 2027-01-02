@@ -198,6 +198,15 @@ export default function TimetablePage() {
         principalAnnouncements={subConfig.principalAnnouncements}
         announcementItems={subConfig.announcementItems}
         principalAnnouncementIntervalSec={subConfig.principalAnnouncementIntervalSec}
+        proxyPaEnabled={subConfig.proxyPaEnabled}
+        proxyPaRepeatCount={subConfig.proxyPaRepeatCount}
+        proxyPaChime={subConfig.proxyPaChime}
+        proxyPaAccent={subConfig.proxyPaAccent}
+        proxyPaShowPopup={subConfig.proxyPaShowPopup}
+        morningAssemblyEnabled={subConfig.morningAssemblyEnabled}
+        morningAssemblyTime={subConfig.morningAssemblyTime}
+        morningAssemblyChime={subConfig.morningAssemblyChime}
+        morningAssemblyText={subConfig.morningAssemblyText}
         onExitTv={() => setSearchParams({})}
         onBack={handleBack}
       />

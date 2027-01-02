@@ -344,6 +344,13 @@ const BUNDLED_GREETING_AUDIO = new Map<string, { url: string; voice: string }>([
     ),
     { url: '/audio/welcome-as.wav', voice: 'Kore' },
   ],
+  [
+    normalizeAnnouncementMatchKey(
+      'সুপ্ৰভাত, সকলোকে। মৰমৰ ছাত্ৰ-ছাত্ৰীসকল, অনুগ্ৰহ কৰি অলপ মনোযোগ দিবা। পুৱাৰ প্ৰাৰ্থনা সভা আৰম্ভ কৰাৰ পূৰ্বে আমি সকলোৱে কথা-বতৰা বন্ধ কৰি নিজৰ মনটোক স্থিৰ কৰোঁ আহা। মই সকলো ছাত্ৰ-ছাত্ৰীক বিনম্ৰ অনুৰোধ জনাইছোঁ যে তোমালোকে পোন হৈ থিয় হোৱা, কান্ধ দুটা চিধা কৰা আৰু নিজৰ মাজৰ ব্যৱধানটো ঠিক কৰি প্ৰতিটো শাৰী সুন্দৰ, শৃংখলাবদ্ধ আৰু সমানকৈ সজাই লোৱা। সন্মুখৰ শাৰীৰ পৰা একেবাৰে শেষৰ শাৰীলৈকে গোটেই খেলপথাৰখনত এক শান্ত নিস্তব্ধতা বিৰাজ কৰক। শৃংখলা আৰু শ্ৰদ্ধাৰেহে উৎকৰ্ষতাৰ আৰম্ভণি হয়—গতিকে আহা, আমি সকলোৱে নিৰৱতা বজাই ৰাখি একাগ্র মন আৰু কৃতজ্ঞ হৃদয়েৰে আমাৰ পুৱাৰ প্ৰাৰ্থনা আৰম্ভ কৰোঁ।',
+      'as'
+    ),
+    { url: '/audio/morning-assembly-as.wav', voice: 'Kore' },
+  ],
 ]);
 
 export function buildTtsStreamUrl(text: string, lang: 'en' | 'as' | 'en-us'): string {
@@ -810,6 +817,8 @@ export function buildProxyPeriodAnnouncementText(
 export async function playAirportProxyAnnouncement(
   text: string,
   callbacks: {
+    chime?: 'airport' | 'bell' | 'announcement';
+    lang?: 'en-us' | 'en';
     onChimeStart?: () => void;
     onStart?: () => void;
     onEnd?: () => void;
@@ -820,17 +829,20 @@ export async function playAirportProxyAnnouncement(
   if (!clean) return 'error';
   if (callbacks.isCancelled?.()) return 'error';
 
+  const chimeTone = callbacks.chime || 'airport';
+  const targetLang = callbacks.lang || 'en-us';
+
   const unlockPromise = unlockTvAudio();
-  // Kick off pure American English (en-US) studio TTS fetch in parallel with the 2.1s airport chime
-  const ttsPromise = prefetchAnnouncementTts(clean, 'en-us', { timeoutMs: 8000, skipRetry: true });
+  // Kick off studio TTS fetch in parallel with the chime
+  const ttsPromise = prefetchAnnouncementTts(clean, targetLang, { timeoutMs: 8000, skipRetry: true });
   await unlockPromise;
   if (callbacks.isCancelled?.()) return 'error';
 
   callbacks.onChimeStart?.();
-  const chimePlayed = await playTvChime('airport');
+  const chimePlayed = await playTvChime(chimeTone);
   if (callbacks.isCancelled?.()) return 'error';
 
-  // Prefer pure American English Gemini studio WAV (`Puck`, en-US) when live backend is active
+  // Prefer studio Gemini WAV when live backend is active
   const { entry } = await ttsPromise;
   if (callbacks.isCancelled?.()) return 'error';
 
@@ -843,12 +855,51 @@ export async function playAirportProxyAnnouncement(
     if (status === 'played' || status === 'blocked') return status;
   }
 
-  // Fallback for static Render hosts (no /api/tts server): cleanest available en-US voice
-  const fallback = await playBrowserSpeechFallback(clean, 'en-us', {
+  // Fallback for static Render hosts (no /api/tts server): cleanest available browser voice
+  const fallback = await playBrowserSpeechFallback(clean, targetLang, {
     isCancelled: callbacks.isCancelled,
     onStart: callbacks.onStart,
     onEnd: callbacks.onEnd,
   });
   if (fallback === 'error' && !chimePlayed) return 'blocked';
   return fallback;
+}
+
+export async function playMorningAssemblyAnnouncement(
+  text: string,
+  callbacks: {
+    chime?: 'airport' | 'bell' | 'announcement' | 'none';
+    onChimeStart?: () => void;
+    onStart?: () => void;
+    onEnd?: () => void;
+    isCancelled?: () => boolean;
+  }
+): Promise<'played' | 'blocked' | 'error'> {
+  const clean = text.trim();
+  if (!clean) return 'error';
+  if (callbacks.isCancelled?.()) return 'error';
+
+  const chimeTone = callbacks.chime || 'airport';
+  const resolvedLang: 'as' | 'en' = isAssameseScript(clean) ? 'as' : 'en';
+
+  const unlockPromise = unlockTvAudio();
+  const ttsPromise = prefetchAnnouncementTts(clean, resolvedLang, { timeoutMs: 25000 });
+  await unlockPromise;
+  if (callbacks.isCancelled?.()) return 'error';
+
+  if (chimeTone !== 'none') {
+    callbacks.onChimeStart?.();
+    await playTvChime(chimeTone);
+    if (callbacks.isCancelled?.()) return 'error';
+  }
+
+  const { entry } = await ttsPromise;
+  if (callbacks.isCancelled?.()) return 'error';
+
+  if (!entry) return 'error';
+  return playCachedTts(entry, {
+    isCancelled: callbacks.isCancelled,
+    onStart: callbacks.onStart,
+    onEnd: callbacks.onEnd,
+  });
 }

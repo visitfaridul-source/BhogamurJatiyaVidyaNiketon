@@ -4,6 +4,7 @@ import {
   SubstituteDisplayConfig,
   AnnouncementAudioItem,
   DEFAULT_ANNOUNCEMENT_ITEMS,
+  DEFAULT_MORNING_ASSEMBLY_TEXT,
   DEFAULT_SUBSTITUTE_DISPLAY_CONFIG,
   DEFAULT_UPPER_BLOCKED_CLASSES,
 } from '@/context/WebsiteContext';
@@ -175,6 +176,35 @@ export function getEffectiveSubstituteConfig(
       cfg.principalAnnouncementIntervalSec >= 3
         ? Math.min(20, Math.max(3, Math.round(cfg.principalAnnouncementIntervalSec)))
         : DEFAULT_SUBSTITUTE_DISPLAY_CONFIG.principalAnnouncementIntervalSec,
+    proxyPaEnabled:
+      typeof cfg?.proxyPaEnabled === 'boolean' ? cfg.proxyPaEnabled : true,
+    proxyPaRepeatCount:
+      typeof cfg?.proxyPaRepeatCount === 'number' && Number.isFinite(cfg.proxyPaRepeatCount)
+        ? Math.min(3, Math.max(1, Math.round(cfg.proxyPaRepeatCount)))
+        : 2,
+    proxyPaChime:
+      cfg?.proxyPaChime === 'bell' || cfg?.proxyPaChime === 'announcement'
+        ? cfg.proxyPaChime
+        : 'airport',
+    proxyPaAccent: cfg?.proxyPaAccent === 'en' ? 'en' : 'en-us',
+    proxyPaShowPopup:
+      typeof cfg?.proxyPaShowPopup === 'boolean' ? cfg.proxyPaShowPopup : true,
+    morningAssemblyEnabled:
+      typeof cfg?.morningAssemblyEnabled === 'boolean' ? cfg.morningAssemblyEnabled : true,
+    morningAssemblyTime:
+      typeof cfg?.morningAssemblyTime === 'string' && /^\d{2}:\d{2}$/.test(cfg.morningAssemblyTime.trim())
+        ? cfg.morningAssemblyTime.trim()
+        : '08:45',
+    morningAssemblyChime:
+      cfg?.morningAssemblyChime === 'bell' ||
+      cfg?.morningAssemblyChime === 'announcement' ||
+      cfg?.morningAssemblyChime === 'none'
+        ? cfg.morningAssemblyChime
+        : 'airport',
+    morningAssemblyText:
+      typeof cfg?.morningAssemblyText === 'string' && cfg.morningAssemblyText.trim()
+        ? cfg.morningAssemblyText
+        : DEFAULT_MORNING_ASSEMBLY_TEXT,
   };
 }
 

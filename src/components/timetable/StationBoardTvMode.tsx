@@ -19,7 +19,6 @@ import {
   Building2,
   Calendar,
   Clock,
-  BellRing,
 } from 'lucide-react';
 import {
   normalizeTeacherKey,
@@ -33,6 +32,7 @@ import {
   isAssameseScript,
   isAudioUnlocked,
   playAirportProxyAnnouncement,
+  playMorningAssemblyAnnouncement,
   playBrowserSpeechFallback,
   playCachedTts,
   playTvChime,
@@ -42,7 +42,15 @@ import {
   type ProxyCalloutEntry,
 } from '@/lib/tvAudioEngine';
 import { loadAnnouncementAudioEntry } from '@/lib/announcementAudioStore';
-import type { AnnouncementAudioItem } from '@/context/WebsiteContext';
+import {
+  ProxyBroadcastPopup,
+  type ProxyBroadcastCardData,
+} from '@/components/timetable/ProxyBroadcastPopup';
+import { MorningAssemblyPopup } from '@/components/timetable/MorningAssemblyPopup';
+import {
+  DEFAULT_MORNING_ASSEMBLY_TEXT,
+  type AnnouncementAudioItem,
+} from '@/context/WebsiteContext';
 
 const TEACHING_ROWS_PER_PAGE = 8;
 const FREE_ROWS_PER_PAGE = 8;
@@ -275,6 +283,15 @@ export function StationBoardTvMode({
   principalAnnouncements = [],
   announcementItems,
   principalAnnouncementIntervalSec = 10,
+  proxyPaEnabled = true,
+  proxyPaRepeatCount = 2,
+  proxyPaChime = 'airport',
+  proxyPaAccent = 'en-us',
+  proxyPaShowPopup = true,
+  morningAssemblyEnabled = true,
+  morningAssemblyTime = '08:45',
+  morningAssemblyChime = 'airport',
+  morningAssemblyText = DEFAULT_MORNING_ASSEMBLY_TEXT,
   onExitTv,
   onBack,
 }: {
@@ -293,6 +310,15 @@ export function StationBoardTvMode({
   principalAnnouncements?: string[];
   announcementItems?: AnnouncementAudioItem[];
   principalAnnouncementIntervalSec?: number;
+  proxyPaEnabled?: boolean;
+  proxyPaRepeatCount?: number;
+  proxyPaChime?: 'airport' | 'bell' | 'announcement';
+  proxyPaAccent?: 'en-us' | 'en';
+  proxyPaShowPopup?: boolean;
+  morningAssemblyEnabled?: boolean;
+  morningAssemblyTime?: string;
+  morningAssemblyChime?: 'airport' | 'bell' | 'announcement' | 'none';
+  morningAssemblyText?: string;
   onExitTv: () => void;
   onBack: () => void;
 }) {
@@ -313,13 +339,25 @@ export function StationBoardTvMode({
   const [activeProxyPa, setActiveProxyPa] = useState<{
     text: string;
     periodLabel: string;
+    periodTime?: string;
     entries: ProxyCalloutEntry[];
+    cards: ProxyBroadcastCardData[];
     phase: 'chime' | 'speaking';
+    callNumber: number;
+    totalCalls: number;
   } | null>(null);
-  const lastPeriodKeyRef = useRef<string>('');
+  const [activeAssemblyPa, setActiveAssemblyPa] = useState<{
+    phase: 'chime' | 'speaking';
+    text: string;
+    time: string;
+  } | null>(null);
+  const announcedPeriodKeysRef = useRef<Set<string>>(new Set());
   const speechTokenRef = useRef(0);
   const proxyPaTokenRef = useRef(0);
   const proxyPaClearTimerRef = useRef<number | null>(null);
+  const assemblyPaTokenRef = useRef(0);
+  const assemblyPaClearTimerRef = useRef<number | null>(null);
+  const assemblyTriggeredDateRef = useRef<string | null>(null);
 
   // Sync live whenever admin toggles Auto Sound / Pause Sound in Custom Pages
   useEffect(() => {
@@ -520,6 +558,19 @@ export function StationBoardTvMode({
     setActiveProxyPa(null);
   }, [clearProxyPaTimer]);
 
+  const clearAssemblyPaTimer = useCallback(() => {
+    if (assemblyPaClearTimerRef.current !== null) {
+      window.clearTimeout(assemblyPaClearTimerRef.current);
+      assemblyPaClearTimerRef.current = null;
+    }
+  }, []);
+
+  const stopAssemblyPa = useCallback(() => {
+    assemblyPaTokenRef.current += 1;
+    clearAssemblyPaTimer();
+    setActiveAssemblyPa(null);
+  }, [clearAssemblyPaTimer]);
+
   const stopCurrentAudio = useCallback(() => {
     speechTokenRef.current += 1;
     stopTvAudio();
@@ -528,8 +579,11 @@ export function StationBoardTvMode({
   }, []);
 
   const triggerProxyPeriodPa = useCallback(
-    async (periodLabel: string | undefined, slots: ResolvedScheduleSlot[]) => {
+    async (periodLabel: string | undefined, slots: ResolvedScheduleSlot[], periodKey?: string) => {
+      if (!proxyPaEnabled) return;
+
       const entries: ProxyCalloutEntry[] = [];
+      const cards: ProxyBroadcastCardData[] = [];
       for (const slot of slots || []) {
         if (slot.isBreak) continue;
         const isProxy =
@@ -541,13 +595,31 @@ export function StationBoardTvMode({
         const teacherName = String(slot.effectiveTeacherName || '').trim();
         const className = String(slot.classId || '').trim();
         if (!teacherName || !className) continue;
+        const subject = slot.subject ? String(slot.subject).trim() : undefined;
         entries.push({
           teacherName,
           className,
-          subject: slot.subject ? String(slot.subject).trim() : undefined,
+          subject,
+        });
+        cards.push({
+          id: slot.id || `${teacherName}-${className}-${cards.length}`,
+          teacherName,
+          teacherAvatar: slot.effectiveTeacherAvatar || undefined,
+          originalTeacherName: slot.originalTeacherName
+            ? String(slot.originalTeacherName).trim()
+            : undefined,
+          classId: className,
+          subject,
+          room: slot.room ? String(slot.room).trim() : undefined,
+          periodTime: slot.time ? String(slot.time).trim() : undefined,
+          isManualOverride: !!slot.isManualOverride,
         });
       }
 
+      // Only announce when at least one proxy teacher is assigned in this period
+      if (entries.length === 0) return;
+
+      const totalCalls = Math.min(3, Math.max(1, Math.round(proxyPaRepeatCount || 2)));
       const label = (periodLabel || analysis.activePeriodLabel || 'Next').trim();
       const text = buildProxyPeriodAnnouncementText(label, entries);
 
@@ -558,84 +630,271 @@ export function StationBoardTvMode({
       const myToken = proxyPaTokenRef.current;
       const isCancelled = () => proxyPaTokenRef.current !== myToken;
 
-      setActiveProxyPa({
-        text,
-        periodLabel: label,
-        entries,
-        phase: 'chime',
-      });
-      setTtsError(null);
+      const waitMs = (ms: number) =>
+        new Promise<void>((resolve) => {
+          const timer = window.setTimeout(resolve, ms);
+          if (isCancelled()) {
+            window.clearTimeout(timer);
+            resolve();
+          }
+        });
 
-      // Safety clear so the banner never gets stuck if a browser drops speech events
-      proxyPaClearTimerRef.current = window.setTimeout(() => {
-        if (!isCancelled()) {
-          setActiveProxyPa(null);
-          setIsSpeaking(false);
+      const runSingleCall = (callNumber: number): Promise<'ended' | 'blocked' | 'error'> =>
+        new Promise((resolve) => {
+          let settled = false;
+          const finish = (outcome: 'ended' | 'blocked' | 'error') => {
+            if (settled) return;
+            settled = true;
+            window.clearTimeout(safetyTimer);
+            resolve(outcome);
+          };
+
+          const safetyTimer = window.setTimeout(() => finish('ended'), 24000);
+
+          setActiveProxyPa({
+            text,
+            periodLabel: label,
+            periodTime: analysis.activePeriodTime || undefined,
+            entries,
+            cards,
+            phase: 'chime',
+            callNumber,
+            totalCalls,
+          });
+          setTtsError(null);
+
+          playAirportProxyAnnouncement(text, {
+            chime: proxyPaChime || 'airport',
+            lang: proxyPaAccent || 'en-us',
+            isCancelled,
+            onChimeStart: () => {
+              if (!isCancelled()) {
+                setActiveProxyPa((cur) =>
+                  cur ? { ...cur, phase: 'chime', callNumber, totalCalls } : cur
+                );
+              }
+            },
+            onStart: () => {
+              if (!isCancelled()) {
+                setIsSpeaking(true);
+                setAudioBlocked(false);
+                setActiveProxyPa((cur) =>
+                  cur ? { ...cur, phase: 'speaking', callNumber, totalCalls } : cur
+                );
+              }
+            },
+            onEnd: () => {
+              if (!isCancelled()) {
+                setIsSpeaking(false);
+              }
+              finish('ended');
+            },
+          })
+            .then((status) => {
+              if (isCancelled()) return finish('error');
+              if (status === 'blocked') {
+                setAudioBlocked(true);
+                setIsSpeaking(false);
+                return finish('blocked');
+              }
+              if (status === 'error') {
+                setIsSpeaking(false);
+                return finish('error');
+              }
+            })
+            .catch(() => finish('error'));
+        });
+
+      // Announce configured repeat count (default 2) at the start of the period, then stay silent until the next period
+      for (let callNumber = 1; callNumber <= totalCalls; callNumber += 1) {
+        const outcome = await runSingleCall(callNumber);
+        if (isCancelled()) return;
+        if (outcome === 'blocked' || outcome === 'error') {
+          if (outcome === 'blocked' && periodKey) {
+            announcedPeriodKeysRef.current.delete(periodKey);
+          }
+          clearProxyPaTimer();
+          proxyPaClearTimerRef.current = window.setTimeout(() => {
+            if (!isCancelled()) setActiveProxyPa(null);
+          }, outcome === 'blocked' ? 3500 : 2200);
+          return;
         }
-      }, 28000);
-
-      const status = await playAirportProxyAnnouncement(text, {
-        isCancelled,
-        onChimeStart: () => {
-          if (!isCancelled()) {
-            setActiveProxyPa((cur) => (cur ? { ...cur, phase: 'chime' } : cur));
-          }
-        },
-        onStart: () => {
-          if (!isCancelled()) {
-            setIsSpeaking(true);
-            setAudioBlocked(false);
-            setActiveProxyPa((cur) => (cur ? { ...cur, phase: 'speaking' } : cur));
-          }
-        },
-        onEnd: () => {
-          if (!isCancelled()) {
-            setIsSpeaking(false);
-            clearProxyPaTimer();
-            proxyPaClearTimerRef.current = window.setTimeout(() => {
-              if (!isCancelled()) setActiveProxyPa(null);
-            }, 1400);
-          }
-        },
-      });
-
-      if (isCancelled()) return;
-      if (status === 'blocked') {
-        setAudioBlocked(true);
-        setIsSpeaking(false);
-        clearProxyPaTimer();
-        proxyPaClearTimerRef.current = window.setTimeout(() => {
-          if (!isCancelled()) setActiveProxyPa(null);
-        }, 3500);
-      } else if (status === 'error') {
-        setIsSpeaking(false);
-        clearProxyPaTimer();
-        proxyPaClearTimerRef.current = window.setTimeout(() => {
-          if (!isCancelled()) setActiveProxyPa(null);
-        }, 2500);
+        if (callNumber < totalCalls) {
+          await waitMs(1100);
+          if (isCancelled()) return;
+        }
       }
+
+      setIsSpeaking(false);
+      clearProxyPaTimer();
+      proxyPaClearTimerRef.current = window.setTimeout(() => {
+        if (!isCancelled()) setActiveProxyPa(null);
+      }, 1400);
     },
-    [analysis.activePeriodLabel, clearProxyPaTimer, stopCurrentAudio]
+    [
+      proxyPaEnabled,
+      proxyPaRepeatCount,
+      proxyPaChime,
+      proxyPaAccent,
+      analysis.activePeriodLabel,
+      analysis.activePeriodTime,
+      clearProxyPaTimer,
+      stopCurrentAudio,
+    ]
   );
 
-  // Automatically sound the Airport PA chime & announce proxy teachers in pure American English at the start of every period
+  // Automatically trigger the pure Assamese Morning Assembly announcement strictly ONCE per day at configured time
   useEffect(() => {
-    const key = `${analysis.liveMode}:${analysis.activePeriodLabel}:${analysis.activePeriodTime}`;
-    if (
-      lastPeriodKeyRef.current &&
-      lastPeriodKeyRef.current !== key &&
-      chimeEnabled &&
-      analysis.liveMode === 'live'
-    ) {
-      void triggerProxyPeriodPa(analysis.activePeriodLabel, analysis.activePeriodSlots);
+    if (!morningAssemblyEnabled || !chimeEnabled || audioBlocked) return;
+    if (previewTimeMinutes !== null) return;
+    if (!analysis.dateStr) return;
+
+    const storageKey = `bjvn_morning_assembly_played_${analysis.dateStr}`;
+    if (assemblyTriggeredDateRef.current === analysis.dateStr) return;
+    try {
+      if (typeof window !== 'undefined' && window.localStorage.getItem(storageKey) === '1') {
+        assemblyTriggeredDateRef.current = analysis.dateStr;
+        return;
+      }
+    } catch {
+      // Ignore storage access errors
     }
-    lastPeriodKeyRef.current = key;
+
+    const match = String(morningAssemblyTime || '08:45').match(/^(\d{1,2}):(\d{2})$/);
+    const targetMin = match ? Number(match[1]) * 60 + Number(match[2]) : 8 * 60 + 45;
+    const currentMin = now.getHours() * 60 + now.getMinutes();
+    if (currentMin < targetMin || currentMin > targetMin + 120) return;
+
+    const assemblyText = (morningAssemblyText || DEFAULT_MORNING_ASSEMBLY_TEXT).trim();
+    if (!assemblyText) return;
+
+    assemblyTriggeredDateRef.current = analysis.dateStr;
+    try {
+      window.localStorage.setItem(storageKey, '1');
+    } catch {
+      // Ignore storage access errors
+    }
+
+    stopProxyPa();
+    stopCurrentAudio();
+    clearAssemblyPaTimer();
+    assemblyPaTokenRef.current += 1;
+    const myToken = assemblyPaTokenRef.current;
+    const isCancelled = () => assemblyPaTokenRef.current !== myToken;
+
+    setActiveAssemblyPa({
+      phase: morningAssemblyChime === 'none' ? 'speaking' : 'chime',
+      text: assemblyText,
+      time: morningAssemblyTime || '08:45',
+    });
+
+    const safetyTimer = window.setTimeout(() => {
+      if (!isCancelled()) {
+        setActiveAssemblyPa(null);
+        setIsSpeaking(false);
+      }
+    }, 95000);
+
+    playMorningAssemblyAnnouncement(assemblyText, {
+      chime: morningAssemblyChime || 'airport',
+      isCancelled,
+      onChimeStart: () => {
+        if (!isCancelled()) {
+          setActiveAssemblyPa((cur) => (cur ? { ...cur, phase: 'chime' } : cur));
+        }
+      },
+      onStart: () => {
+        if (!isCancelled()) {
+          setIsSpeaking(true);
+          setAudioBlocked(false);
+          setActiveAssemblyPa((cur) => (cur ? { ...cur, phase: 'speaking' } : cur));
+        }
+      },
+      onEnd: () => {
+        window.clearTimeout(safetyTimer);
+        if (!isCancelled()) {
+          setIsSpeaking(false);
+          clearAssemblyPaTimer();
+          assemblyPaClearTimerRef.current = window.setTimeout(() => {
+            if (!isCancelled()) setActiveAssemblyPa(null);
+          }, 1600);
+        }
+      },
+    })
+      .then((status) => {
+        if (isCancelled()) return;
+        if (status === 'blocked') {
+          window.clearTimeout(safetyTimer);
+          assemblyTriggeredDateRef.current = null;
+          try {
+            window.localStorage.removeItem(storageKey);
+          } catch {
+            // Ignore
+          }
+          setAudioBlocked(true);
+          setIsSpeaking(false);
+          setActiveAssemblyPa(null);
+        } else if (status === 'error') {
+          window.clearTimeout(safetyTimer);
+          setIsSpeaking(false);
+          setActiveAssemblyPa(null);
+        }
+      })
+      .catch(() => {
+        window.clearTimeout(safetyTimer);
+        if (!isCancelled()) {
+          setIsSpeaking(false);
+          setActiveAssemblyPa(null);
+        }
+      });
   }, [
+    morningAssemblyEnabled,
+    morningAssemblyTime,
+    morningAssemblyChime,
+    morningAssemblyText,
+    chimeEnabled,
+    audioBlocked,
+    previewTimeMinutes,
+    analysis.dateStr,
+    now,
+    clearAssemblyPaTimer,
+    stopCurrentAudio,
+    stopProxyPa,
+  ]);
+
+  // Automatically announce proxy teachers at the start of every live period that has proxy assignments
+  useEffect(() => {
+    if (!proxyPaEnabled) return;
+    if (activeAssemblyPa) return;
+    if (analysis.liveMode !== 'live') return;
+    if (audioBlocked) return;
+    if (!analysis.activePeriodLabel) return;
+    const periodKey = `${analysis.dateStr}:${analysis.activePeriodLabel}:${analysis.activePeriodTime}`;
+    if (announcedPeriodKeysRef.current.has(periodKey)) return;
+
+    const hasProxy = (analysis.activePeriodSlots || []).some(
+      (slot) =>
+        !slot.isBreak &&
+        (slot.isSubstitute ||
+          slot.isManualOverride ||
+          slot.substituteStatus === 'assigned' ||
+          slot.substituteStatus === 'override') &&
+        !!String(slot.effectiveTeacherName || '').trim() &&
+        !!String(slot.classId || '').trim()
+    );
+    if (!hasProxy) return;
+
+    announcedPeriodKeysRef.current.add(periodKey);
+    void triggerProxyPeriodPa(analysis.activePeriodLabel, analysis.activePeriodSlots, periodKey);
+  }, [
+    proxyPaEnabled,
+    activeAssemblyPa,
+    analysis.dateStr,
     analysis.liveMode,
     analysis.activePeriodLabel,
     analysis.activePeriodTime,
     analysis.activePeriodSlots,
-    chimeEnabled,
+    audioBlocked,
     triggerProxyPeriodPa,
   ]);
 
@@ -674,7 +933,7 @@ export function StationBoardTvMode({
 
   // Play chime sound + auto Gemini speech whenever announcement slide appears
   useEffect(() => {
-    if (activeProxyPa) return;
+    if (activeProxyPa || activeAssemblyPa) return;
     stopCurrentAudio();
     if (!showAnnouncementPanel || !currentSlide || !chimeEnabled) return;
     if (currentSlide.kind !== 'announcement') return;
@@ -794,6 +1053,7 @@ export function StationBoardTvMode({
   }, [
     showAnnouncementPanel,
     activeProxyPa,
+    activeAssemblyPa,
     currentSlide?.id,
     currentSlide?.text,
     currentSlide?.kind,
@@ -831,17 +1091,18 @@ export function StationBoardTvMode({
 
   useEffect(() => {
     return () => {
+      stopAssemblyPa();
       stopProxyPa();
       stopCurrentAudio();
     };
-  }, [stopCurrentAudio, stopProxyPa]);
+  }, [stopAssemblyPa, stopCurrentAudio, stopProxyPa]);
 
   // Keep slide on screen until timer finishes AND speech loading/playback ends (never cut off mid-sentence)
   useEffect(() => {
     if (!isAutoPlay || !showAnnouncementPanel || announcementCount <= 1 || shouldReduceMotion) {
       return;
     }
-    if (isSpeaking || isLoadingSpeech) return;
+    if (isSpeaking || isLoadingSpeech || activeProxyPa || activeAssemblyPa) return;
     const id = window.setTimeout(() => {
       setAnnouncementIndex((prev) => (prev + 1) % announcementCount);
     }, currentSlideDurationSec * 1000);
@@ -854,6 +1115,8 @@ export function StationBoardTvMode({
     currentSlideDurationSec,
     isSpeaking,
     isLoadingSpeech,
+    activeProxyPa,
+    activeAssemblyPa,
     shouldReduceMotion,
   ]);
 
@@ -1066,29 +1329,6 @@ export function StationBoardTvMode({
               type="button"
               data-tv-audio-control="true"
               onClick={() => {
-                if (activeProxyPa) {
-                  stopProxyPa();
-                  stopCurrentAudio();
-                } else {
-                  setChimeEnabled(true);
-                  void triggerProxyPeriodPa(analysis.activePeriodLabel, analysis.activePeriodSlots);
-                }
-              }}
-              title="Play Airport PA Chime & Announce Proxy Teachers (US English)"
-              className={`inline-flex items-center gap-1.5 px-2.5 py-2.5 rounded-lg border text-xs font-extrabold transition cursor-pointer shrink-0 whitespace-nowrap ${
-                activeProxyPa
-                  ? 'bg-sky-500/25 border-sky-400 text-sky-200 shadow-[0_0_16px_rgba(56,189,248,0.4)] animate-pulse'
-                  : 'bg-slate-900/90 border-sky-400/35 text-sky-300 hover:bg-sky-500/20'
-              }`}
-            >
-              <BellRing className="w-4 h-4" />
-              <span className="hidden md:inline">{activeProxyPa ? 'Stop PA' : 'Proxy PA'}</span>
-            </button>
-
-            <button
-              type="button"
-              data-tv-audio-control="true"
-              onClick={() => {
                 const next = !chimeEnabled;
                 setChimeEnabled(next);
                 if (next) {
@@ -1097,6 +1337,7 @@ export function StationBoardTvMode({
                   setTtsError(null);
                   setSpeechTrigger((n) => n + 1);
                 } else {
+                  stopAssemblyPa();
                   stopProxyPa();
                   stopCurrentAudio();
                 }
@@ -1140,58 +1381,34 @@ export function StationBoardTvMode({
 
       {/* 2. Main Futuristic Dual-Board Deck */}
       <main className="relative z-10 flex-1 max-w-[1920px] w-full mx-auto px-3 sm:px-5 py-2.5 flex flex-col gap-2.5">
-        {/* Live Airport PA Proxy Broadcast Banner */}
-        <AnimatePresence>
-          {activeProxyPa && (
-            <motion.div
-              key="airport-proxy-pa-banner"
-              initial={{ opacity: 0, y: -10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
-              transition={{ duration: 0.25 }}
-              className="relative overflow-hidden rounded-xl border border-sky-400/60 bg-gradient-to-r from-[#071B38] via-[#0C2D59] to-[#081F40] px-4 py-3 shadow-[0_0_28px_rgba(56,189,248,0.28)]"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-9 h-9 rounded-lg bg-sky-400/20 border border-sky-300/40 flex items-center justify-center shrink-0">
-                    <BellRing className="w-5 h-5 text-sky-300 animate-pulse" />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-mono text-[10px] font-black uppercase tracking-[0.18em] px-2 py-0.5 rounded bg-sky-400 text-slate-950">
-                        {activeProxyPa.phase === 'chime' ? 'PA Chime' : 'Proxy Broadcast'}
-                      </span>
-                      <span className="text-xs font-extrabold text-amber-300 uppercase tracking-wider">
-                        {activeProxyPa.periodLabel} Period
-                      </span>
-                      <span className="text-[11px] font-semibold text-sky-200/80">
-                        · US English PA
-                      </span>
-                    </div>
-                    <p className="text-xs sm:text-sm font-semibold text-white mt-0.5 leading-snug">
-                      {activeProxyPa.text}
-                    </p>
-                  </div>
-                </div>
+        {/* Sports-broadcast-style pop-up window during Airport PA proxy announcements */}
+        <ProxyBroadcastPopup
+          open={!!activeProxyPa && proxyPaShowPopup}
+          phase={activeProxyPa?.phase || 'chime'}
+          callNumber={activeProxyPa?.callNumber}
+          totalCalls={activeProxyPa?.totalCalls}
+          periodLabel={activeProxyPa?.periodLabel || analysis.activePeriodLabel || 'Current'}
+          periodTime={activeProxyPa?.periodTime || analysis.activePeriodTime || undefined}
+          entries={activeProxyPa?.cards || []}
+          announcementText={activeProxyPa?.text || ''}
+          onClose={() => {
+            stopProxyPa();
+            stopCurrentAudio();
+          }}
+        />
 
-                {activeProxyPa.entries.length > 0 && (
-                  <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-                    {activeProxyPa.entries.slice(0, 6).map((entry, idx) => (
-                      <span
-                        key={`${entry.teacherName}-${entry.className}-${idx}`}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-950/60 border border-amber-400/40 text-xs font-bold text-white"
-                      >
-                        <span className="text-sky-200">{entry.teacherName}</span>
-                        <span className="text-amber-300 font-black">→</span>
-                        <span className="text-emerald-300">{entry.className}</span>
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
+        {/* Once-daily sunrise popup during pure Assamese Morning Prayer Assembly */}
+        <MorningAssemblyPopup
+          open={!!activeAssemblyPa}
+          schoolName={schoolName}
+          assemblyTime={activeAssemblyPa?.time || morningAssemblyTime || '08:45'}
+          phase={activeAssemblyPa?.phase || 'chime'}
+          text={activeAssemblyPa?.text || morningAssemblyText || DEFAULT_MORNING_ASSEMBLY_TEXT}
+          onClose={() => {
+            stopAssemblyPa();
+            stopCurrentAudio();
+          }}
+        />
 
         {/* Holographic Telemetry & Period Jump Deck */}
         <div className="relative flex flex-wrap items-center justify-between gap-2.5 bg-[#091122]/85 backdrop-blur-md border border-cyan-400/20 rounded-xl px-4 py-2">

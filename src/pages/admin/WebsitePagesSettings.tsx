@@ -25,6 +25,10 @@ import {
   Megaphone,
   Volume2,
   VolumeX,
+  Sun,
+  Play,
+  Square,
+  Clock,
 } from 'lucide-react';
 import {
   useWebsite,
@@ -34,6 +38,7 @@ import {
   SubstituteDisplayConfig,
   AnnouncementAudioItem,
   DEFAULT_UPPER_BLOCKED_CLASSES,
+  DEFAULT_MORNING_ASSEMBLY_TEXT,
 } from '@/context/WebsiteContext';
 import { useSchool } from '@/context/SchoolContext';
 import {
@@ -54,6 +59,7 @@ import {
   TeacherAvatar,
 } from '@/components/timetable/LiveScheduleWidgets';
 import { AnnouncementAudioManager } from '@/components/timetable/AnnouncementAudioManager';
+import { playMorningAssemblyAnnouncement, stopTvAudio } from '@/lib/tvAudioEngine';
 
 type TabKey = 'substitute' | 'timetable' | 'onlineClasses' | 'fees';
 
@@ -508,6 +514,79 @@ function SubstituteAndDisplayPanel({
   const [exclSearch, setExclSearch] = useState('');
   const [expandedExclTeacherKey, setExpandedExclTeacherKey] = useState<string | null>(null);
   const [autoDetectMsg, setAutoDetectMsg] = useState('');
+  const [assemblyTesting, setAssemblyTesting] = useState(false);
+  const [assemblyTestError, setAssemblyTestError] = useState<string | null>(null);
+  const assemblyTestTokenRef = useRef(0);
+  const assemblyStorageKey = `bjvn_morning_assembly_played_${todayDateStr}`;
+  const [assemblyPlayedToday, setAssemblyPlayedToday] = useState<boolean>(() => {
+    try {
+      return typeof window !== 'undefined' && window.localStorage.getItem(assemblyStorageKey) === '1';
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    try {
+      setAssemblyPlayedToday(
+        typeof window !== 'undefined' && window.localStorage.getItem(assemblyStorageKey) === '1'
+      );
+    } catch {
+      setAssemblyPlayedToday(false);
+    }
+  }, [assemblyStorageKey]);
+
+  useEffect(() => {
+    return () => {
+      assemblyTestTokenRef.current += 1;
+      stopTvAudio();
+    };
+  }, []);
+
+  const handleStopAssemblyTest = () => {
+    assemblyTestTokenRef.current += 1;
+    stopTvAudio();
+    setAssemblyTesting(false);
+  };
+
+  const handleTestMorningAssembly = async () => {
+    if (assemblyTesting) {
+      handleStopAssemblyTest();
+      return;
+    }
+    const text = (config.morningAssemblyText || DEFAULT_MORNING_ASSEMBLY_TEXT).trim();
+    if (!text) return;
+    setAssemblyTestError(null);
+    setAssemblyTesting(true);
+    assemblyTestTokenRef.current += 1;
+    const myToken = assemblyTestTokenRef.current;
+    const isCancelled = () => assemblyTestTokenRef.current !== myToken;
+
+    const status = await playMorningAssemblyAnnouncement(text, {
+      chime: config.morningAssemblyChime || 'airport',
+      isCancelled,
+      onEnd: () => {
+        if (!isCancelled()) setAssemblyTesting(false);
+      },
+    });
+    if (!isCancelled() && (status === 'error' || status === 'blocked')) {
+      setAssemblyTesting(false);
+      setAssemblyTestError(
+        status === 'blocked'
+          ? 'Browser blocked sound — tap Test again.'
+          : 'Could not play assembly audio right now.'
+      );
+    }
+  };
+
+  const handleResetAssemblyToday = () => {
+    try {
+      window.localStorage.removeItem(assemblyStorageKey);
+    } catch {
+      // Ignore storage access errors
+    }
+    setAssemblyPlayedToday(false);
+  };
 
   const manualToday = config.manualAbsentByDate[todayDateStr] || [];
   const manualSet = useMemo(() => new Set(manualToday), [manualToday]);
@@ -975,6 +1054,254 @@ function SubstituteAndDisplayPanel({
               });
             }}
           />
+        </div>
+      </div>
+
+      {/* Row 1.35: Morning Assembly (Once Daily · Pure Assamese) */}
+      <div className="rounded-xl border border-amber-300 bg-amber-50/40 overflow-hidden">
+        <div className="bg-gradient-to-r from-amber-600 via-orange-500 to-amber-500 text-white px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <Sun className="w-4 h-4 shrink-0" />
+            <h3 className="text-xs sm:text-sm font-extrabold truncate">
+              Morning Assembly Announcement (Pure Assamese · Once Daily)
+            </h3>
+            <span className="text-[10px] font-black px-2 py-0.5 rounded bg-white/20 text-white whitespace-nowrap">
+              {assemblyPlayedToday ? 'Played Today' : 'Scheduled'}
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {assemblyPlayedToday && (
+              <button
+                type="button"
+                onClick={handleResetAssemblyToday}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white/20 hover:bg-white/30 text-white text-[11px] font-bold cursor-pointer whitespace-nowrap"
+                title="Allow the morning assembly announcement to play again today on TV Mode"
+              >
+                <RotateCcw className="w-3 h-3" />
+                Reset Today
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={handleTestMorningAssembly}
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-extrabold cursor-pointer whitespace-nowrap transition ${
+                assemblyTesting
+                  ? 'bg-rose-600 hover:bg-rose-500 text-white'
+                  : 'bg-white text-amber-800 hover:bg-amber-50'
+              }`}
+            >
+              {assemblyTesting ? <Square className="w-3 h-3" /> : <Play className="w-3 h-3" />}
+              {assemblyTesting ? 'Stop Test' : 'Test Voice'}
+            </button>
+            <label className="inline-flex items-center gap-1.5 text-[11px] font-extrabold cursor-pointer">
+              <span>{config.morningAssemblyEnabled !== false ? 'ON' : 'OFF'}</span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={config.morningAssemblyEnabled !== false}
+                onClick={() =>
+                  updateConfig({
+                    morningAssemblyEnabled: !(config.morningAssemblyEnabled !== false),
+                  })
+                }
+                className={`relative inline-flex h-5 w-9 shrink-0 rounded-full border-2 border-transparent transition-colors cursor-pointer ${
+                  config.morningAssemblyEnabled !== false ? 'bg-emerald-400' : 'bg-slate-700'
+                }`}
+              >
+                <span
+                  className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow transition ${
+                    config.morningAssemblyEnabled !== false ? 'translate-x-4' : 'translate-x-0'
+                  }`}
+                />
+              </button>
+            </label>
+          </div>
+        </div>
+
+        <div className="p-3.5 space-y-3">
+          {assemblyTestError && (
+            <div className="px-3 py-1.5 rounded-lg bg-rose-100 border border-rose-300 text-rose-800 text-xs font-semibold">
+              {assemblyTestError}
+            </div>
+          )}
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+            <div className="md:col-span-4">
+              <label className="block text-[11px] font-bold text-slate-700 mb-1 flex items-center gap-1">
+                <Clock className="w-3 h-3 text-amber-600" />
+                Assembly Start Time (Once/Day)
+              </label>
+              <input
+                type="time"
+                value={config.morningAssemblyTime || '08:45'}
+                onChange={(e) => updateConfig({ morningAssemblyTime: e.target.value || '08:45' })}
+                className="w-full px-3 py-1.5 rounded-lg border border-amber-300 bg-white text-xs sm:text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
+              />
+            </div>
+
+            <div className="md:col-span-4">
+              <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                Opening Chime
+              </label>
+              <select
+                value={config.morningAssemblyChime || 'airport'}
+                onChange={(e) =>
+                  updateConfig({
+                    morningAssemblyChime: e.target.value as SubstituteDisplayConfig['morningAssemblyChime'],
+                  })
+                }
+                className="w-full px-3 py-1.5 rounded-lg border border-amber-300 bg-white text-xs sm:text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
+              >
+                <option value="airport">Airport Terminal Chime</option>
+                <option value="bell">School Bell</option>
+                <option value="announcement">Soft Announcement Ding</option>
+                <option value="none">No Chime (Voice Only)</option>
+              </select>
+            </div>
+
+            <div className="md:col-span-4 flex items-center justify-end pb-1">
+              <span className="text-[11px] text-amber-900/80 font-medium">
+                Plays strictly 1 time per day at {config.morningAssemblyTime || '08:45'} (within 2h window if TV opens slightly late).
+              </span>
+            </div>
+          </div>
+
+          <div>
+            <div className="flex items-center justify-between gap-2 mb-1">
+              <label className="text-[11px] font-bold text-slate-700">
+                Assamese Prayer Assembly Message
+              </label>
+              <button
+                type="button"
+                onClick={() => updateConfig({ morningAssemblyText: DEFAULT_MORNING_ASSEMBLY_TEXT })}
+                className="text-[11px] font-bold text-amber-700 hover:underline cursor-pointer"
+              >
+                Reset Default Assamese Text
+              </button>
+            </div>
+            <textarea
+              rows={4}
+              value={config.morningAssemblyText ?? DEFAULT_MORNING_ASSEMBLY_TEXT}
+              onChange={(e) => updateConfig({ morningAssemblyText: e.target.value })}
+              className="w-full px-3 py-2 rounded-lg border border-amber-300 bg-white text-sm sm:text-base font-tiro leading-relaxed text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
+            />
+            <p className="text-[11px] text-slate-500 mt-1">
+              The default message uses the bundled studio pure Assamese recording so it plays cleanly on all devices including static hosting.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Row 1.4: Auto Proxy Period PA Settings */}
+      <div className="rounded-xl border border-cyan-300 bg-cyan-50/40 overflow-hidden">
+        <div className="bg-gradient-to-r from-cyan-700 to-sky-600 text-white px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <Radio className="w-4 h-4 shrink-0" />
+            <h3 className="text-xs sm:text-sm font-extrabold truncate">
+              Automatic Proxy Period PA Settings
+            </h3>
+            <span className="text-[10px] font-bold text-cyan-100 hidden sm:inline">
+              · Silent when no proxy is assigned
+            </span>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <label className="inline-flex items-center gap-1.5 text-[11px] font-extrabold cursor-pointer">
+              <span>Sports Popup</span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={config.proxyPaShowPopup !== false}
+                onClick={() =>
+                  updateConfig({ proxyPaShowPopup: !(config.proxyPaShowPopup !== false) })
+                }
+                className={`relative inline-flex h-5 w-9 shrink-0 rounded-full border-2 border-transparent transition-colors cursor-pointer ${
+                  config.proxyPaShowPopup !== false ? 'bg-amber-400' : 'bg-slate-700'
+                }`}
+              >
+                <span
+                  className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow transition ${
+                    config.proxyPaShowPopup !== false ? 'translate-x-4' : 'translate-x-0'
+                  }`}
+                />
+              </button>
+            </label>
+
+            <label className="inline-flex items-center gap-1.5 text-[11px] font-extrabold cursor-pointer">
+              <span>{config.proxyPaEnabled !== false ? 'PA ON' : 'PA OFF'}</span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={config.proxyPaEnabled !== false}
+                onClick={() =>
+                  updateConfig({ proxyPaEnabled: !(config.proxyPaEnabled !== false) })
+                }
+                className={`relative inline-flex h-5 w-9 shrink-0 rounded-full border-2 border-transparent transition-colors cursor-pointer ${
+                  config.proxyPaEnabled !== false ? 'bg-emerald-400' : 'bg-slate-700'
+                }`}
+              >
+                <span
+                  className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow transition ${
+                    config.proxyPaEnabled !== false ? 'translate-x-4' : 'translate-x-0'
+                  }`}
+                />
+              </button>
+            </label>
+          </div>
+        </div>
+
+        <div className="p-3.5 grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label className="block text-[11px] font-bold text-slate-700 mb-1">
+              Repeat Count Per Period Start
+            </label>
+            <select
+              value={config.proxyPaRepeatCount ?? 2}
+              onChange={(e) => updateConfig({ proxyPaRepeatCount: Number(e.target.value) || 2 })}
+              className="w-full px-3 py-1.5 rounded-lg border border-cyan-300 bg-white text-xs sm:text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-cyan-500"
+            >
+              <option value={1}>1 time</option>
+              <option value={2}>2 times (Recommended)</option>
+              <option value={3}>3 times</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-[11px] font-bold text-slate-700 mb-1">
+              PA Chime Style
+            </label>
+            <select
+              value={config.proxyPaChime || 'airport'}
+              onChange={(e) =>
+                updateConfig({
+                  proxyPaChime: e.target.value as SubstituteDisplayConfig['proxyPaChime'],
+                })
+              }
+              className="w-full px-3 py-1.5 rounded-lg border border-cyan-300 bg-white text-xs sm:text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-cyan-500"
+            >
+              <option value="airport">Airport Terminal Chime</option>
+              <option value="bell">School Bell</option>
+              <option value="announcement">Soft Announcement Ding</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-[11px] font-bold text-slate-700 mb-1">
+              Voice Accent
+            </label>
+            <select
+              value={config.proxyPaAccent || 'en-us'}
+              onChange={(e) =>
+                updateConfig({
+                  proxyPaAccent: e.target.value as SubstituteDisplayConfig['proxyPaAccent'],
+                })
+              }
+              className="w-full px-3 py-1.5 rounded-lg border border-cyan-300 bg-white text-xs sm:text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-cyan-500"
+            >
+              <option value="en-us">Pure American English (US)</option>
+              <option value="en">Indian English (IN)</option>
+            </select>
+          </div>
         </div>
       </div>
 
