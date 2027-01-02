@@ -358,6 +358,13 @@ const BUNDLED_GREETING_AUDIO = new Map<string, { url: string; voice: string }>([
     ),
     { url: '/audio/leisure-break-as.wav', voice: 'Kore' },
   ],
+  [
+    normalizeAnnouncementMatchKey(
+      'সন্মানীয় শিক্ষক-শিক্ষয়ত্ৰীসকল আৰু মৰমৰ ছাত্ৰ-ছাত্ৰীসকল, অনুগ্ৰহ কৰি মনোযোগ দিব। আজিৰ পাঠদান সমাপ্ত হৈছে। দায়িত্বশীল শিক্ষকসকলক মূল গেট, বাৰাণ্ডা, বাছ-ষ্টপ আৰু শ্ৰেণীকক্ষসমূহ খালী নোহোৱালৈকে তদাৰকী কৰিবলৈ বিনম্ৰ অনুৰোধ জনালোঁ। ছাত্ৰ-ছাত্ৰীসকলে শান্তভাৱে শাৰী পাতি ওলাই যাওক, ভিৰ বা দৌৰাদৌৰি নকৰিব আৰু নিৰাপদে ঘৰলৈ উভতি যাওক।',
+      'as'
+    ),
+    { url: '/audio/school-dismissal-as.wav', voice: 'Kore' },
+  ],
 ]);
 
 export function buildTtsStreamUrl(text: string, lang: 'en' | 'as' | 'en-us'): string {
@@ -912,6 +919,22 @@ export async function playMorningAssemblyAnnouncement(
 }
 
 export async function playLeisureBreakAnnouncement(
+  text: string,
+  callbacks: {
+    chime?: 'airport' | 'bell' | 'announcement' | 'none';
+    onChimeStart?: () => void;
+    onStart?: () => void;
+    onEnd?: () => void;
+    isCancelled?: () => boolean;
+  }
+): Promise<'played' | 'blocked' | 'error'> {
+  return playMorningAssemblyAnnouncement(text, {
+    ...callbacks,
+    chime: callbacks.chime || 'bell',
+  });
+}
+
+export async function playDismissalAnnouncement(
   text: string,
   callbacks: {
     chime?: 'airport' | 'bell' | 'announcement' | 'none';

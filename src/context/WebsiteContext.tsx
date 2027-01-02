@@ -74,6 +74,9 @@ export const DEFAULT_MORNING_ASSEMBLY_TEXT =
 export const DEFAULT_LEISURE_ANNOUNCEMENT_TEXT =
   'সন্মানীয় শিক্ষক-শিক্ষয়ত্ৰীসকল আৰু মৰমৰ ছাত্ৰ-ছাত্ৰীসকল, অনুগ্ৰহ কৰি মনোযোগ দিব। জিৰণিৰ সময়ছোৱাত সকলো দায়িত্বশীল শিক্ষকক খেলপথাৰ, বাৰাণ্ডা আৰু ছাঁয়াযুক্ত ঠাইসমূহত দৃষ্টি ৰাখিবলৈ বিনম্ৰ অনুৰোধ জনালোঁ। ছাত্ৰ-ছাত্ৰীসকলে নিৰাপদভাৱে খেল-ধেমালি কৰক আৰু কোনো ধৰণৰ দুষ্টালি বা বিশৃংখলতাৰ পৰা আঁতৰি থাকক।';
 
+export const DEFAULT_DISMISSAL_ANNOUNCEMENT_TEXT =
+  'সন্মানীয় শিক্ষক-শিক্ষয়ত্ৰীসকল আৰু মৰমৰ ছাত্ৰ-ছাত্ৰীসকল, অনুগ্ৰহ কৰি মনোযোগ দিব। আজিৰ পাঠদান সমাপ্ত হৈছে। দায়িত্বশীল শিক্ষকসকলক মূল গেট, বাৰাণ্ডা, বাছ-ষ্টপ আৰু শ্ৰেণীকক্ষসমূহ খালী নোহোৱালৈকে তদাৰকী কৰিবলৈ বিনম্ৰ অনুৰোধ জনালোঁ। ছাত্ৰ-ছাত্ৰীসকলে শান্তভাৱে শাৰী পাতি ওলাই যাওক, ভিৰ বা দৌৰাদৌৰি নকৰিব আৰু নিৰাপদে ঘৰলৈ উভতি যাওক।';
+
 export interface SubstituteDisplayConfig {
   autoAssignSubstitute: boolean;
   preferSameSubject: boolean;
@@ -109,6 +112,11 @@ export interface SubstituteDisplayConfig {
   leisureAnnouncementText?: string;
   leisureStartTime?: string;
   leisureEndTime?: string;
+  dismissalAnnouncementEnabled?: boolean;
+  dismissalAnnouncementTime?: string;
+  dismissalAnnouncementChime?: 'airport' | 'bell' | 'announcement' | 'none';
+  dismissalAnnouncementText?: string;
+  dismissalRepeatCount?: number;
 }
 
 export const DEFAULT_UPPER_BLOCKED_CLASSES = [
@@ -171,6 +179,11 @@ export const DEFAULT_SUBSTITUTE_DISPLAY_CONFIG: SubstituteDisplayConfig = {
   leisureAnnouncementText: DEFAULT_LEISURE_ANNOUNCEMENT_TEXT,
   leisureStartTime: '',
   leisureEndTime: '',
+  dismissalAnnouncementEnabled: true,
+  dismissalAnnouncementTime: '',
+  dismissalAnnouncementChime: 'bell',
+  dismissalAnnouncementText: DEFAULT_DISMISSAL_ANNOUNCEMENT_TEXT,
+  dismissalRepeatCount: 1,
 };
 
 export interface OnlineClassEvent {

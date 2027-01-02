@@ -213,6 +213,11 @@ export default function TimetablePage() {
         leisureAnnouncementText={subConfig.leisureAnnouncementText}
         leisureStartTime={subConfig.leisureStartTime}
         leisureEndTime={subConfig.leisureEndTime}
+        dismissalAnnouncementEnabled={subConfig.dismissalAnnouncementEnabled}
+        dismissalAnnouncementTime={subConfig.dismissalAnnouncementTime}
+        dismissalAnnouncementChime={subConfig.dismissalAnnouncementChime}
+        dismissalAnnouncementText={subConfig.dismissalAnnouncementText}
+        dismissalRepeatCount={subConfig.dismissalRepeatCount}
         onExitTv={() => setSearchParams({})}
         onBack={handleBack}
       />

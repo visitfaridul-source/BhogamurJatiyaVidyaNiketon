@@ -210,6 +210,13 @@ const BUNDLED_GREETING_FILES = new Map([
     ),
     { file: 'leisure-break-as.wav', voice: 'Kore', lang: 'as' },
   ],
+  [
+    normalizeMatchKey(
+      'সন্মানীয় শিক্ষক-শিক্ষয়ত্ৰীসকল আৰু মৰমৰ ছাত্ৰ-ছাত্ৰীসকল, অনুগ্ৰহ কৰি মনোযোগ দিব। আজিৰ পাঠদান সমাপ্ত হৈছে। দায়িত্বশীল শিক্ষকসকলক মূল গেট, বাৰাণ্ডা, বাছ-ষ্টপ আৰু শ্ৰেণীকক্ষসমূহ খালী নোহোৱালৈকে তদাৰকী কৰিবলৈ বিনম্ৰ অনুৰোধ জনালোঁ। ছাত্ৰ-ছাত্ৰীসকলে শান্তভাৱে শাৰী পাতি ওলাই যাওক, ভিৰ বা দৌৰাদৌৰি নকৰিব আৰু নিৰাপদে ঘৰলৈ উভতি যাওক।',
+      'as'
+    ),
+    { file: 'school-dismissal-as.wav', voice: 'Kore', lang: 'as' },
+  ],
 ]);
 
 function loadBundledAudio(rawText, lang) {

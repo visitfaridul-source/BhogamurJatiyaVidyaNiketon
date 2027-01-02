@@ -4,6 +4,7 @@ import {
   SubstituteDisplayConfig,
   AnnouncementAudioItem,
   DEFAULT_ANNOUNCEMENT_ITEMS,
+  DEFAULT_DISMISSAL_ANNOUNCEMENT_TEXT,
   DEFAULT_LEISURE_ANNOUNCEMENT_TEXT,
   DEFAULT_MORNING_ASSEMBLY_TEXT,
   DEFAULT_SUBSTITUTE_DISPLAY_CONFIG,
@@ -231,6 +232,29 @@ export function getEffectiveSubstituteConfig(
       typeof cfg?.leisureEndTime === 'string' && /^\d{2}:\d{2}$/.test(cfg.leisureEndTime.trim())
         ? cfg.leisureEndTime.trim()
         : '',
+    dismissalAnnouncementEnabled:
+      typeof cfg?.dismissalAnnouncementEnabled === 'boolean'
+        ? cfg.dismissalAnnouncementEnabled
+        : true,
+    dismissalAnnouncementTime:
+      typeof cfg?.dismissalAnnouncementTime === 'string' &&
+      /^\d{2}:\d{2}$/.test(cfg.dismissalAnnouncementTime.trim())
+        ? cfg.dismissalAnnouncementTime.trim()
+        : '',
+    dismissalAnnouncementChime:
+      cfg?.dismissalAnnouncementChime === 'airport' ||
+      cfg?.dismissalAnnouncementChime === 'announcement' ||
+      cfg?.dismissalAnnouncementChime === 'none'
+        ? cfg.dismissalAnnouncementChime
+        : 'bell',
+    dismissalAnnouncementText:
+      typeof cfg?.dismissalAnnouncementText === 'string' && cfg.dismissalAnnouncementText.trim()
+        ? cfg.dismissalAnnouncementText
+        : DEFAULT_DISMISSAL_ANNOUNCEMENT_TEXT,
+    dismissalRepeatCount:
+      typeof cfg?.dismissalRepeatCount === 'number' && Number.isFinite(cfg.dismissalRepeatCount)
+        ? Math.min(2, Math.max(1, Math.round(cfg.dismissalRepeatCount)))
+        : 1,
   };
 }
 
@@ -540,6 +564,41 @@ export function findActiveLeisureWindow(
     }
   }
   return best;
+}
+
+export interface DismissalTarget {
+  startMinutes: number;
+  timeLabel: string;
+  source: 'manual' | 'timetable';
+}
+
+export function findDismissalTarget(
+  slots: ResolvedScheduleSlot[],
+  manualTime?: string
+): DismissalTarget | null {
+  const manual = parseHhMmToMinutes(manualTime);
+  if (manual !== null) {
+    return {
+      startMinutes: manual,
+      timeLabel: formatMinutesHhMm(manual),
+      source: 'manual',
+    };
+  }
+
+  let latestEnd: number | null = null;
+  for (const s of slots || []) {
+    if (s.isBreak) continue;
+    if (s.endMinutes === null || !Number.isFinite(s.endMinutes)) continue;
+    if (latestEnd === null || s.endMinutes > latestEnd) {
+      latestEnd = s.endMinutes;
+    }
+  }
+  if (latestEnd === null) return null;
+  return {
+    startMinutes: latestEnd,
+    timeLabel: formatMinutesHhMm(latestEnd),
+    source: 'timetable',
+  };
 }
 
 export function makeOverrideKey(dateStr: string, day: string, classId: string, time: string): string {

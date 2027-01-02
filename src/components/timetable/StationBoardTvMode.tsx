@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import {
   findActiveLeisureWindow,
+  findDismissalTarget,
   normalizeTeacherKey,
   type DayScheduleAnalysis,
   type ResolvedScheduleSlot,
@@ -33,6 +34,7 @@ import {
   isAssameseScript,
   isAudioUnlocked,
   playAirportProxyAnnouncement,
+  playDismissalAnnouncement,
   playLeisureBreakAnnouncement,
   playMorningAssemblyAnnouncement,
   playBrowserSpeechFallback,
@@ -50,7 +52,9 @@ import {
 } from '@/components/timetable/ProxyBroadcastPopup';
 import { MorningAssemblyPopup } from '@/components/timetable/MorningAssemblyPopup';
 import { LeisureBreakPopup } from '@/components/timetable/LeisureBreakPopup';
+import { DismissalPopup } from '@/components/timetable/DismissalPopup';
 import {
+  DEFAULT_DISMISSAL_ANNOUNCEMENT_TEXT,
   DEFAULT_LEISURE_ANNOUNCEMENT_TEXT,
   DEFAULT_MORNING_ASSEMBLY_TEXT,
   type AnnouncementAudioItem,
@@ -302,6 +306,11 @@ export function StationBoardTvMode({
   leisureAnnouncementText = DEFAULT_LEISURE_ANNOUNCEMENT_TEXT,
   leisureStartTime = '',
   leisureEndTime = '',
+  dismissalAnnouncementEnabled = true,
+  dismissalAnnouncementTime = '',
+  dismissalAnnouncementChime = 'bell',
+  dismissalAnnouncementText = DEFAULT_DISMISSAL_ANNOUNCEMENT_TEXT,
+  dismissalRepeatCount = 1,
   onExitTv,
   onBack,
 }: {
@@ -335,6 +344,11 @@ export function StationBoardTvMode({
   leisureAnnouncementText?: string;
   leisureStartTime?: string;
   leisureEndTime?: string;
+  dismissalAnnouncementEnabled?: boolean;
+  dismissalAnnouncementTime?: string;
+  dismissalAnnouncementChime?: 'airport' | 'bell' | 'announcement' | 'none';
+  dismissalAnnouncementText?: string;
+  dismissalRepeatCount?: number;
   onExitTv: () => void;
   onBack: () => void;
 }) {
@@ -374,6 +388,13 @@ export function StationBoardTvMode({
     timeRange: string;
     endSeconds: number;
   } | null>(null);
+  const [activeDismissalPa, setActiveDismissalPa] = useState<{
+    phase: 'chime' | 'speaking';
+    text: string;
+    timeLabel: string;
+    callNumber: number;
+    totalCalls: number;
+  } | null>(null);
   const announcedPeriodKeysRef = useRef<Set<string>>(new Set());
   const announcedLeisureSlotsRef = useRef<Set<string>>(new Set());
   const speechTokenRef = useRef(0);
@@ -384,6 +405,9 @@ export function StationBoardTvMode({
   const assemblyTriggeredDateRef = useRef<string | null>(null);
   const leisurePaTokenRef = useRef(0);
   const leisurePaClearTimerRef = useRef<number | null>(null);
+  const dismissalPaTokenRef = useRef(0);
+  const dismissalPaClearTimerRef = useRef<number | null>(null);
+  const dismissalTriggeredDateRef = useRef<string | null>(null);
 
   // Sync live whenever admin toggles Auto Sound / Pause Sound in Custom Pages
   useEffect(() => {
@@ -615,6 +639,26 @@ export function StationBoardTvMode({
       setActiveLeisurePa(null);
     },
     [clearLeisurePaTimer]
+  );
+
+  const clearDismissalPaTimer = useCallback(() => {
+    if (dismissalPaClearTimerRef.current !== null) {
+      window.clearTimeout(dismissalPaClearTimerRef.current);
+      dismissalPaClearTimerRef.current = null;
+    }
+  }, []);
+
+  const stopDismissalPa = useCallback(
+    (alsoStopAudio = false) => {
+      dismissalPaTokenRef.current += 1;
+      clearDismissalPaTimer();
+      if (alsoStopAudio) {
+        stopTvAudio();
+        setIsSpeaking(false);
+      }
+      setActiveDismissalPa(null);
+    },
+    [clearDismissalPaTimer]
   );
 
   const stopCurrentAudio = useCallback(() => {
@@ -1059,10 +1103,173 @@ export function StationBoardTvMode({
     stopLeisurePa,
   ]);
 
+  const dismissalTarget = useMemo(
+    () => findDismissalTarget(analysis.allSlots, dismissalAnnouncementTime),
+    [analysis.allSlots, dismissalAnnouncementTime]
+  );
+
+  // Automatically play pure Assamese School Dismissal (Chutti) announcement ONCE per day
+  // at the configured time or right when the last teaching period ends in the Timetable.
+  useEffect(() => {
+    if (!dismissalAnnouncementEnabled || !chimeEnabled || audioBlocked) return;
+    if (previewTimeMinutes !== null) return;
+    if (!analysis.dateStr || !dismissalTarget) return;
+    if (activeAssemblyPa) return;
+
+    const storageKey = `bjvn_dismissal_played_${analysis.dateStr}`;
+    if (dismissalTriggeredDateRef.current === analysis.dateStr) return;
+    try {
+      if (typeof window !== 'undefined' && window.localStorage.getItem(storageKey) === '1') {
+        dismissalTriggeredDateRef.current = analysis.dateStr;
+        return;
+      }
+    } catch {
+      // Ignore storage access errors
+    }
+
+    const currentMin = now.getHours() * 60 + now.getMinutes();
+    if (currentMin < dismissalTarget.startMinutes || currentMin > dismissalTarget.startMinutes + 90) {
+      return;
+    }
+
+    const dismissalText = (dismissalAnnouncementText || DEFAULT_DISMISSAL_ANNOUNCEMENT_TEXT).trim();
+    if (!dismissalText) return;
+
+    const totalCalls = Math.min(2, Math.max(1, Math.round(dismissalRepeatCount || 1)));
+
+    dismissalTriggeredDateRef.current = analysis.dateStr;
+    try {
+      window.localStorage.setItem(storageKey, '1');
+    } catch {
+      // Ignore storage access errors
+    }
+
+    stopLeisurePa(false);
+    stopProxyPa();
+    stopCurrentAudio();
+    clearDismissalPaTimer();
+    dismissalPaTokenRef.current += 1;
+    const myToken = dismissalPaTokenRef.current;
+    const isCancelled = () => dismissalPaTokenRef.current !== myToken;
+
+    const waitMs = (ms: number) =>
+      new Promise<void>((resolve) => {
+        const timer = window.setTimeout(resolve, ms);
+        if (isCancelled()) {
+          window.clearTimeout(timer);
+          resolve();
+        }
+      });
+
+    const runSingleCall = (callNumber: number): Promise<'ended' | 'blocked' | 'error'> =>
+      new Promise((resolve) => {
+        let settled = false;
+        const finish = (outcome: 'ended' | 'blocked' | 'error') => {
+          if (settled) return;
+          settled = true;
+          window.clearTimeout(safetyTimer);
+          resolve(outcome);
+        };
+
+        const safetyTimer = window.setTimeout(() => finish('ended'), 60000);
+
+        setActiveDismissalPa({
+          phase: dismissalAnnouncementChime === 'none' ? 'speaking' : 'chime',
+          text: dismissalText,
+          timeLabel: dismissalTarget.timeLabel,
+          callNumber,
+          totalCalls,
+        });
+
+        playDismissalAnnouncement(dismissalText, {
+          chime: dismissalAnnouncementChime || 'bell',
+          isCancelled,
+          onChimeStart: () => {
+            if (!isCancelled()) {
+              setActiveDismissalPa((cur) =>
+                cur ? { ...cur, phase: 'chime', callNumber, totalCalls } : cur
+              );
+            }
+          },
+          onStart: () => {
+            if (!isCancelled()) {
+              setIsSpeaking(true);
+              setAudioBlocked(false);
+              setActiveDismissalPa((cur) =>
+                cur ? { ...cur, phase: 'speaking', callNumber, totalCalls } : cur
+              );
+            }
+          },
+          onEnd: () => {
+            if (!isCancelled()) setIsSpeaking(false);
+            finish('ended');
+          },
+        })
+          .then((status) => {
+            if (isCancelled()) return finish('error');
+            if (status === 'blocked') return finish('blocked');
+            if (status === 'error') return finish('error');
+          })
+          .catch(() => finish('error'));
+      });
+
+    const runAll = async () => {
+      for (let callNumber = 1; callNumber <= totalCalls; callNumber += 1) {
+        const outcome = await runSingleCall(callNumber);
+        if (isCancelled()) return;
+        if (outcome === 'blocked') {
+          dismissalTriggeredDateRef.current = null;
+          try {
+            window.localStorage.removeItem(storageKey);
+          } catch {
+            // Ignore
+          }
+          setAudioBlocked(true);
+          setIsSpeaking(false);
+          setActiveDismissalPa(null);
+          return;
+        }
+        if (outcome === 'error') {
+          setIsSpeaking(false);
+          setActiveDismissalPa(null);
+          return;
+        }
+        if (callNumber < totalCalls) {
+          await waitMs(1100);
+          if (isCancelled()) return;
+        }
+      }
+
+      setIsSpeaking(false);
+      clearDismissalPaTimer();
+      dismissalPaClearTimerRef.current = window.setTimeout(() => {
+        if (!isCancelled()) setActiveDismissalPa(null);
+      }, 1600);
+    };
+
+    void runAll();
+  }, [
+    dismissalAnnouncementEnabled,
+    dismissalAnnouncementChime,
+    dismissalAnnouncementText,
+    dismissalRepeatCount,
+    dismissalTarget,
+    chimeEnabled,
+    audioBlocked,
+    previewTimeMinutes,
+    activeAssemblyPa,
+    analysis.dateStr,
+    now,
+    clearDismissalPaTimer,
+    stopCurrentAudio,
+    stopLeisurePa,
+    stopProxyPa,
+  ]);
+
   // Automatically announce proxy teachers at the start of every live period that has proxy assignments
   useEffect(() => {
     if (!proxyPaEnabled) return;
-    if (activeAssemblyPa || activeLeisurePa || activeLeisureWindow) return;
+    if (activeAssemblyPa || activeLeisurePa || activeLeisureWindow || activeDismissalPa) return;
     if (analysis.liveMode !== 'live') return;
     if (audioBlocked) return;
     if (!analysis.activePeriodLabel) return;
@@ -1088,6 +1295,7 @@ export function StationBoardTvMode({
     activeAssemblyPa,
     activeLeisurePa,
     activeLeisureWindow,
+    activeDismissalPa,
     analysis.dateStr,
     analysis.liveMode,
     analysis.activePeriodLabel,
@@ -1132,7 +1340,7 @@ export function StationBoardTvMode({
 
   // Play chime sound + auto Gemini speech whenever announcement slide appears
   useEffect(() => {
-    if (activeProxyPa || activeAssemblyPa || activeLeisurePa) return;
+    if (activeProxyPa || activeAssemblyPa || activeLeisurePa || activeDismissalPa) return;
     stopCurrentAudio();
     if (!showAnnouncementPanel || !currentSlide || !chimeEnabled) return;
     if (currentSlide.kind !== 'announcement') return;
@@ -1254,6 +1462,7 @@ export function StationBoardTvMode({
     activeProxyPa,
     activeAssemblyPa,
     activeLeisurePa,
+    activeDismissalPa,
     currentSlide?.id,
     currentSlide?.text,
     currentSlide?.kind,
@@ -1291,19 +1500,20 @@ export function StationBoardTvMode({
 
   useEffect(() => {
     return () => {
+      stopDismissalPa();
       stopLeisurePa();
       stopAssemblyPa();
       stopProxyPa();
       stopCurrentAudio();
     };
-  }, [stopAssemblyPa, stopCurrentAudio, stopLeisurePa, stopProxyPa]);
+  }, [stopAssemblyPa, stopCurrentAudio, stopDismissalPa, stopLeisurePa, stopProxyPa]);
 
   // Keep slide on screen until timer finishes AND speech loading/playback ends (never cut off mid-sentence)
   useEffect(() => {
     if (!isAutoPlay || !showAnnouncementPanel || announcementCount <= 1 || shouldReduceMotion) {
       return;
     }
-    if (isSpeaking || isLoadingSpeech || activeProxyPa || activeAssemblyPa || activeLeisurePa) return;
+    if (isSpeaking || isLoadingSpeech || activeProxyPa || activeAssemblyPa || activeLeisurePa || activeDismissalPa) return;
     const id = window.setTimeout(() => {
       setAnnouncementIndex((prev) => (prev + 1) % announcementCount);
     }, currentSlideDurationSec * 1000);
@@ -1319,6 +1529,7 @@ export function StationBoardTvMode({
     activeProxyPa,
     activeAssemblyPa,
     activeLeisurePa,
+    activeDismissalPa,
     shouldReduceMotion,
   ]);
 
@@ -1539,6 +1750,7 @@ export function StationBoardTvMode({
                   setTtsError(null);
                   setSpeechTrigger((n) => n + 1);
                 } else {
+                  stopDismissalPa(true);
                   stopLeisurePa(true);
                   stopAssemblyPa();
                   stopProxyPa();
@@ -1625,6 +1837,20 @@ export function StationBoardTvMode({
           text={activeLeisurePa?.text || leisureAnnouncementText || DEFAULT_LEISURE_ANNOUNCEMENT_TEXT}
           onClose={() => {
             stopLeisurePa(true);
+          }}
+        />
+
+        {/* Once-daily dusk popup during pure Assamese School Dismissal (Chutti) announcement */}
+        <DismissalPopup
+          open={!!activeDismissalPa}
+          schoolName={schoolName}
+          timeLabel={activeDismissalPa?.timeLabel || dismissalTarget?.timeLabel || 'Closing'}
+          phase={activeDismissalPa?.phase || 'chime'}
+          callNumber={activeDismissalPa?.callNumber}
+          totalCalls={activeDismissalPa?.totalCalls}
+          text={activeDismissalPa?.text || dismissalAnnouncementText || DEFAULT_DISMISSAL_ANNOUNCEMENT_TEXT}
+          onClose={() => {
+            stopDismissalPa(true);
           }}
         />
 

@@ -30,6 +30,7 @@ import {
   Square,
   Clock,
   Coffee,
+  Sunset,
 } from 'lucide-react';
 import {
   useWebsite,
@@ -41,6 +42,7 @@ import {
   DEFAULT_UPPER_BLOCKED_CLASSES,
   DEFAULT_MORNING_ASSEMBLY_TEXT,
   DEFAULT_LEISURE_ANNOUNCEMENT_TEXT,
+  DEFAULT_DISMISSAL_ANNOUNCEMENT_TEXT,
 } from '@/context/WebsiteContext';
 import { useSchool } from '@/context/SchoolContext';
 import {
@@ -61,7 +63,12 @@ import {
   TeacherAvatar,
 } from '@/components/timetable/LiveScheduleWidgets';
 import { AnnouncementAudioManager } from '@/components/timetable/AnnouncementAudioManager';
-import { playLeisureBreakAnnouncement, playMorningAssemblyAnnouncement, stopTvAudio } from '@/lib/tvAudioEngine';
+import {
+  playDismissalAnnouncement,
+  playLeisureBreakAnnouncement,
+  playMorningAssemblyAnnouncement,
+  stopTvAudio,
+} from '@/lib/tvAudioEngine';
 
 type TabKey = 'substitute' | 'timetable' | 'onlineClasses' | 'fees';
 
@@ -614,6 +621,7 @@ function SubstituteAndDisplayPanel({
     const text = (config.leisureAnnouncementText || DEFAULT_LEISURE_ANNOUNCEMENT_TEXT).trim();
     if (!text) return;
     handleStopAssemblyTest();
+    handleStopDismissalTest();
     setLeisureTestError(null);
     setLeisureTesting(true);
     leisureTestTokenRef.current += 1;
@@ -635,6 +643,81 @@ function SubstituteAndDisplayPanel({
           : 'Could not play leisure audio right now.'
       );
     }
+  };
+
+  const [dismissalTesting, setDismissalTesting] = useState(false);
+  const [dismissalTestError, setDismissalTestError] = useState<string | null>(null);
+  const dismissalTestTokenRef = useRef(0);
+  const dismissalStorageKey = `bjvn_dismissal_played_${todayDateStr}`;
+  const [dismissalPlayedToday, setDismissalPlayedToday] = useState<boolean>(() => {
+    try {
+      return typeof window !== 'undefined' && window.localStorage.getItem(dismissalStorageKey) === '1';
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    try {
+      setDismissalPlayedToday(
+        typeof window !== 'undefined' && window.localStorage.getItem(dismissalStorageKey) === '1'
+      );
+    } catch {
+      setDismissalPlayedToday(false);
+    }
+  }, [dismissalStorageKey]);
+
+  useEffect(() => {
+    return () => {
+      dismissalTestTokenRef.current += 1;
+    };
+  }, []);
+
+  const handleStopDismissalTest = () => {
+    dismissalTestTokenRef.current += 1;
+    stopTvAudio();
+    setDismissalTesting(false);
+  };
+
+  const handleTestDismissalAnnouncement = async () => {
+    if (dismissalTesting) {
+      handleStopDismissalTest();
+      return;
+    }
+    const text = (config.dismissalAnnouncementText || DEFAULT_DISMISSAL_ANNOUNCEMENT_TEXT).trim();
+    if (!text) return;
+    handleStopAssemblyTest();
+    handleStopLeisureTest();
+    setDismissalTestError(null);
+    setDismissalTesting(true);
+    dismissalTestTokenRef.current += 1;
+    const myToken = dismissalTestTokenRef.current;
+    const isCancelled = () => dismissalTestTokenRef.current !== myToken;
+
+    const status = await playDismissalAnnouncement(text, {
+      chime: config.dismissalAnnouncementChime || 'bell',
+      isCancelled,
+      onEnd: () => {
+        if (!isCancelled()) setDismissalTesting(false);
+      },
+    });
+    if (!isCancelled() && (status === 'error' || status === 'blocked')) {
+      setDismissalTesting(false);
+      setDismissalTestError(
+        status === 'blocked'
+          ? 'Browser blocked sound — tap Test again.'
+          : 'Could not play dismissal audio right now.'
+      );
+    }
+  };
+
+  const handleResetDismissalToday = () => {
+    try {
+      window.localStorage.removeItem(dismissalStorageKey);
+    } catch {
+      // Ignore storage access errors
+    }
+    setDismissalPlayedToday(false);
   };
 
   const manualToday = config.manualAbsentByDate[todayDateStr] || [];
@@ -1387,6 +1470,151 @@ function SubstituteAndDisplayPanel({
               value={config.leisureAnnouncementText ?? DEFAULT_LEISURE_ANNOUNCEMENT_TEXT}
               onChange={(e) => updateConfig({ leisureAnnouncementText: e.target.value })}
               className="w-full px-3 py-2 rounded-lg border border-emerald-300 bg-white text-sm sm:text-base font-tiro leading-relaxed text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Row 1.39: School Dismissal / Chutti Announcement (Pure Assamese · Once Daily) */}
+      <div className="rounded-xl border border-rose-300 bg-rose-50/40 overflow-hidden">
+        <div className="bg-gradient-to-r from-indigo-700 via-purple-600 to-rose-600 text-white px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <Sunset className="w-4 h-4 shrink-0" />
+            <h3 className="text-xs sm:text-sm font-extrabold truncate">
+              School Dismissal / Chutti Announcement (Pure Assamese)
+            </h3>
+            <span className="text-[10px] font-black px-2 py-0.5 rounded bg-white/20 text-white whitespace-nowrap">
+              {dismissalPlayedToday ? 'Played Today' : 'Scheduled'}
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {dismissalPlayedToday && (
+              <button
+                type="button"
+                onClick={handleResetDismissalToday}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white/20 hover:bg-white/30 text-white text-[11px] font-bold cursor-pointer whitespace-nowrap"
+                title="Allow the school dismissal announcement to play again today on TV Mode"
+              >
+                <RotateCcw className="w-3 h-3" />
+                Reset Today
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={handleTestDismissalAnnouncement}
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-extrabold cursor-pointer whitespace-nowrap transition ${
+                dismissalTesting
+                  ? 'bg-rose-600 hover:bg-rose-500 text-white'
+                  : 'bg-white text-purple-800 hover:bg-rose-50'
+              }`}
+            >
+              {dismissalTesting ? <Square className="w-3 h-3" /> : <Play className="w-3 h-3" />}
+              {dismissalTesting ? 'Stop Test' : 'Test Voice'}
+            </button>
+            <label className="inline-flex items-center gap-1.5 text-[11px] font-extrabold cursor-pointer">
+              <span>{config.dismissalAnnouncementEnabled !== false ? 'ON' : 'OFF'}</span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={config.dismissalAnnouncementEnabled !== false}
+                onClick={() =>
+                  updateConfig({
+                    dismissalAnnouncementEnabled: !(config.dismissalAnnouncementEnabled !== false),
+                  })
+                }
+                className={`relative inline-flex h-5 w-9 shrink-0 rounded-full border-2 border-transparent transition-colors cursor-pointer ${
+                  config.dismissalAnnouncementEnabled !== false ? 'bg-amber-300' : 'bg-slate-700'
+                }`}
+              >
+                <span
+                  className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow transition ${
+                    config.dismissalAnnouncementEnabled !== false ? 'translate-x-4' : 'translate-x-0'
+                  }`}
+                />
+              </button>
+            </label>
+          </div>
+        </div>
+
+        <div className="p-3.5 space-y-3">
+          {dismissalTestError && (
+            <div className="px-3 py-1.5 rounded-lg bg-rose-100 border border-rose-300 text-rose-800 text-xs font-semibold">
+              {dismissalTestError}
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+            <div>
+              <label className="block text-[11px] font-bold text-slate-700 mb-1 flex items-center gap-1">
+                <Clock className="w-3 h-3 text-rose-600" />
+                Chutti Time (Auto if empty)
+              </label>
+              <input
+                type="time"
+                value={config.dismissalAnnouncementTime || ''}
+                onChange={(e) => updateConfig({ dismissalAnnouncementTime: e.target.value || '' })}
+                className="w-full px-3 py-1.5 rounded-lg border border-rose-300 bg-white text-xs sm:text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-purple-500"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                Opening Chime
+              </label>
+              <select
+                value={config.dismissalAnnouncementChime || 'bell'}
+                onChange={(e) =>
+                  updateConfig({
+                    dismissalAnnouncementChime: e.target.value as SubstituteDisplayConfig['dismissalAnnouncementChime'],
+                  })
+                }
+                className="w-full px-3 py-1.5 rounded-lg border border-rose-300 bg-white text-xs sm:text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-purple-500"
+              >
+                <option value="bell">School Bell</option>
+                <option value="airport">Airport Terminal Chime</option>
+                <option value="announcement">Soft Announcement Ding</option>
+                <option value="none">No Chime (Voice Only)</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                Repeat Count
+              </label>
+              <select
+                value={config.dismissalRepeatCount ?? 1}
+                onChange={(e) => updateConfig({ dismissalRepeatCount: Number(e.target.value) || 1 })}
+                className="w-full px-3 py-1.5 rounded-lg border border-rose-300 bg-white text-xs sm:text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-purple-500"
+              >
+                <option value={1}>1 time (Recommended)</option>
+                <option value={2}>2 times</option>
+              </select>
+            </div>
+          </div>
+
+          <p className="text-[11px] text-purple-900/80 font-medium">
+            Leave Chutti Time empty to play automatically right when the last teaching period ends in your Timetable (once per day).
+          </p>
+
+          <div>
+            <div className="flex items-center justify-between gap-2 mb-1">
+              <label className="text-[11px] font-bold text-slate-700">
+                Assamese School Dismissal Message
+              </label>
+              <button
+                type="button"
+                onClick={() => updateConfig({ dismissalAnnouncementText: DEFAULT_DISMISSAL_ANNOUNCEMENT_TEXT })}
+                className="text-[11px] font-bold text-purple-700 hover:underline cursor-pointer"
+              >
+                Reset Default Assamese Text
+              </button>
+            </div>
+            <textarea
+              rows={3}
+              value={config.dismissalAnnouncementText ?? DEFAULT_DISMISSAL_ANNOUNCEMENT_TEXT}
+              onChange={(e) => updateConfig({ dismissalAnnouncementText: e.target.value })}
+              className="w-full px-3 py-2 rounded-lg border border-rose-300 bg-white text-sm sm:text-base font-tiro leading-relaxed text-slate-900 focus:outline-none focus:ring-2 focus:ring-purple-500"
             />
           </div>
         </div>
