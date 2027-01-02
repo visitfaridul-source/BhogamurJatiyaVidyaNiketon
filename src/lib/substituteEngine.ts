@@ -7,6 +7,7 @@ import {
   DEFAULT_DISMISSAL_ANNOUNCEMENT_TEXT,
   DEFAULT_LEISURE_ANNOUNCEMENT_TEXT,
   DEFAULT_MORNING_ASSEMBLY_TEXT,
+  DEFAULT_PERIOD_CHANGE_TEXT,
   DEFAULT_SUBSTITUTE_DISPLAY_CONFIG,
   DEFAULT_UPPER_BLOCKED_CLASSES,
 } from '@/context/WebsiteContext';
@@ -255,6 +256,20 @@ export function getEffectiveSubstituteConfig(
       typeof cfg?.dismissalRepeatCount === 'number' && Number.isFinite(cfg.dismissalRepeatCount)
         ? Math.min(2, Math.max(1, Math.round(cfg.dismissalRepeatCount)))
         : 1,
+    periodChangeAnnouncementEnabled:
+      typeof cfg?.periodChangeAnnouncementEnabled === 'boolean'
+        ? cfg.periodChangeAnnouncementEnabled
+        : true,
+    periodChangeAnnouncementChime:
+      cfg?.periodChangeAnnouncementChime === 'airport' ||
+      cfg?.periodChangeAnnouncementChime === 'announcement' ||
+      cfg?.periodChangeAnnouncementChime === 'none'
+        ? cfg.periodChangeAnnouncementChime
+        : 'bell',
+    periodChangeAnnouncementText:
+      typeof cfg?.periodChangeAnnouncementText === 'string' && cfg.periodChangeAnnouncementText.trim()
+        ? cfg.periodChangeAnnouncementText
+        : DEFAULT_PERIOD_CHANGE_TEXT,
   };
 }
 
@@ -599,6 +614,69 @@ export function findDismissalTarget(
     timeLabel: formatMinutesHhMm(latestEnd),
     source: 'timetable',
   };
+}
+
+export interface PeriodChangeTransition {
+  endMinutes: number;
+  timeLabel: string;
+  endedLabel: string;
+  nextLabel: string;
+}
+
+export function findPeriodChangeTransitions(
+  slots: ResolvedScheduleSlot[]
+): PeriodChangeTransition[] {
+  const byEnd = new Map<number, string>();
+  const classStarts = new Map<number, string>();
+  const leisureStarts = new Set<number>();
+
+  for (const s of slots || []) {
+    if (s.startMinutes === null || s.endMinutes === null || s.endMinutes <= s.startMinutes) continue;
+    const isLeisure = isLeisureOrBreakSlot({
+      type: s.isBreak ? 'break' : 'class',
+      subject: s.subject,
+      period: s.periodLabel,
+    });
+    if (isLeisure) {
+      leisureStarts.add(s.startMinutes);
+      continue;
+    }
+    if (s.isBreak) continue;
+
+    if (!byEnd.has(s.endMinutes)) {
+      byEnd.set(s.endMinutes, (s.periodLabel || 'Period').trim());
+    }
+    if (!classStarts.has(s.startMinutes)) {
+      classStarts.set(s.startMinutes, (s.periodLabel || 'Next Period').trim());
+    }
+  }
+
+  const endTimes = Array.from(byEnd.keys()).sort((a, b) => a - b);
+  if (endTimes.length <= 1) return [];
+  const finalEnd = endTimes[endTimes.length - 1];
+
+  const transitions: PeriodChangeTransition[] = [];
+  for (const endMin of endTimes) {
+    // Skip final end of day (School Dismissal handles that)
+    if (endMin >= finalEnd) continue;
+    // Skip transitions that go straight into Leisure/Break (Leisure announcement handles that)
+    const entersLeisure = Array.from(leisureStarts).some((ls) => Math.abs(ls - endMin) <= 2);
+    if (entersLeisure) continue;
+
+    // Only emit when there is a following teaching period within 10 minutes
+    const nextStartEntry = Array.from(classStarts.entries())
+      .filter(([sm]) => sm >= endMin - 1 && sm <= endMin + 10)
+      .sort((a, b) => a[0] - b[0])[0];
+    if (!nextStartEntry) continue;
+
+    transitions.push({
+      endMinutes: endMin,
+      timeLabel: formatMinutesHhMm(endMin),
+      endedLabel: byEnd.get(endMin) || 'Current',
+      nextLabel: nextStartEntry[1] || 'Next',
+    });
+  }
+  return transitions;
 }
 
 export function makeOverrideKey(dateStr: string, day: string, classId: string, time: string): string {

@@ -217,6 +217,13 @@ const BUNDLED_GREETING_FILES = new Map([
     ),
     { file: 'school-dismissal-as.wav', voice: 'Kore', lang: 'as' },
   ],
+  [
+    normalizeMatchKey(
+      'সন্মানীয় শিক্ষক-শিক্ষয়ত্ৰীসকল আৰু মৰমৰ ছাত্ৰ-ছাত্ৰীসকল, অনুগ্ৰহ কৰি মনোযোগ দিব। এইটো ঘণ্টা সমাপ্ত হৈছে। সকলোৱে শান্তভাৱে পৰৱৰ্তী পাঠদানৰ বাবে সাজু হওক আৰু দায়িত্বশীল শিক্ষকসকলক নিজৰ শ্ৰেণীকক্ষলৈ আগবাঢ়ি যাবলৈ বিনম্ৰ অনুৰোধ জনালোঁ।',
+      'as'
+    ),
+    { file: 'period-change-as.wav', voice: 'Kore', lang: 'as' },
+  ],
 ]);
 
 function loadBundledAudio(rawText, lang) {

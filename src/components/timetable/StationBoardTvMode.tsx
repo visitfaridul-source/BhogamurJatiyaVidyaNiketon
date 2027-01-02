@@ -23,6 +23,7 @@ import {
 import {
   findActiveLeisureWindow,
   findDismissalTarget,
+  findPeriodChangeTransitions,
   normalizeTeacherKey,
   type DayScheduleAnalysis,
   type ResolvedScheduleSlot,
@@ -37,6 +38,7 @@ import {
   playDismissalAnnouncement,
   playLeisureBreakAnnouncement,
   playMorningAssemblyAnnouncement,
+  playPeriodChangeAnnouncement,
   playBrowserSpeechFallback,
   playCachedTts,
   playTvChime,
@@ -53,10 +55,12 @@ import {
 import { MorningAssemblyPopup } from '@/components/timetable/MorningAssemblyPopup';
 import { LeisureBreakPopup } from '@/components/timetable/LeisureBreakPopup';
 import { DismissalPopup } from '@/components/timetable/DismissalPopup';
+import { PeriodChangePopup } from '@/components/timetable/PeriodChangePopup';
 import {
   DEFAULT_DISMISSAL_ANNOUNCEMENT_TEXT,
   DEFAULT_LEISURE_ANNOUNCEMENT_TEXT,
   DEFAULT_MORNING_ASSEMBLY_TEXT,
+  DEFAULT_PERIOD_CHANGE_TEXT,
   type AnnouncementAudioItem,
 } from '@/context/WebsiteContext';
 
@@ -311,6 +315,9 @@ export function StationBoardTvMode({
   dismissalAnnouncementChime = 'bell',
   dismissalAnnouncementText = DEFAULT_DISMISSAL_ANNOUNCEMENT_TEXT,
   dismissalRepeatCount = 1,
+  periodChangeAnnouncementEnabled = true,
+  periodChangeAnnouncementChime = 'bell',
+  periodChangeAnnouncementText = DEFAULT_PERIOD_CHANGE_TEXT,
   onExitTv,
   onBack,
 }: {
@@ -349,6 +356,9 @@ export function StationBoardTvMode({
   dismissalAnnouncementChime?: 'airport' | 'bell' | 'announcement' | 'none';
   dismissalAnnouncementText?: string;
   dismissalRepeatCount?: number;
+  periodChangeAnnouncementEnabled?: boolean;
+  periodChangeAnnouncementChime?: 'airport' | 'bell' | 'announcement' | 'none';
+  periodChangeAnnouncementText?: string;
   onExitTv: () => void;
   onBack: () => void;
 }) {
@@ -395,8 +405,16 @@ export function StationBoardTvMode({
     callNumber: number;
     totalCalls: number;
   } | null>(null);
+  const [activePeriodChangePa, setActivePeriodChangePa] = useState<{
+    phase: 'chime' | 'speaking';
+    text: string;
+    endedLabel: string;
+    nextLabel: string;
+    timeLabel: string;
+  } | null>(null);
   const announcedPeriodKeysRef = useRef<Set<string>>(new Set());
   const announcedLeisureSlotsRef = useRef<Set<string>>(new Set());
+  const announcedPeriodChangeKeysRef = useRef<Set<string>>(new Set());
   const speechTokenRef = useRef(0);
   const proxyPaTokenRef = useRef(0);
   const proxyPaClearTimerRef = useRef<number | null>(null);
@@ -408,6 +426,8 @@ export function StationBoardTvMode({
   const dismissalPaTokenRef = useRef(0);
   const dismissalPaClearTimerRef = useRef<number | null>(null);
   const dismissalTriggeredDateRef = useRef<string | null>(null);
+  const periodChangePaTokenRef = useRef(0);
+  const periodChangePaClearTimerRef = useRef<number | null>(null);
 
   // Sync live whenever admin toggles Auto Sound / Pause Sound in Custom Pages
   useEffect(() => {
@@ -659,6 +679,26 @@ export function StationBoardTvMode({
       setActiveDismissalPa(null);
     },
     [clearDismissalPaTimer]
+  );
+
+  const clearPeriodChangePaTimer = useCallback(() => {
+    if (periodChangePaClearTimerRef.current !== null) {
+      window.clearTimeout(periodChangePaClearTimerRef.current);
+      periodChangePaClearTimerRef.current = null;
+    }
+  }, []);
+
+  const stopPeriodChangePa = useCallback(
+    (alsoStopAudio = false) => {
+      periodChangePaTokenRef.current += 1;
+      clearPeriodChangePaTimer();
+      if (alsoStopAudio) {
+        stopTvAudio();
+        setIsSpeaking(false);
+      }
+      setActivePeriodChangePa(null);
+    },
+    [clearPeriodChangePaTimer]
   );
 
   const stopCurrentAudio = useCallback(() => {
@@ -1266,10 +1306,139 @@ export function StationBoardTvMode({
     stopProxyPa,
   ]);
 
+  const periodChangeTransitions = useMemo(
+    () => findPeriodChangeTransitions(analysis.allSlots),
+    [analysis.allSlots]
+  );
+
+  // Check if a period transition is currently inside its 90s announcement trigger window
+  const pendingPeriodChangeNow = useMemo(() => {
+    if (!periodChangeAnnouncementEnabled || previewTimeMinutes !== null) return null;
+    const curSec = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
+    return (
+      periodChangeTransitions.find((tr) => {
+        const endSec = tr.endMinutes * 60;
+        const key = `${analysis.dateStr}:${tr.endMinutes}`;
+        return curSec >= endSec && curSec <= endSec + 90 && !announcedPeriodChangeKeysRef.current.has(key);
+      }) || null
+    );
+  }, [periodChangeAnnouncementEnabled, previewTimeMinutes, periodChangeTransitions, now, analysis.dateStr]);
+
+  // Automatically play pure Assamese Period Change announcement when each teaching period ends
+  // (skips Leisure start and final School Dismissal so announcements never clash)
+  useEffect(() => {
+    if (!periodChangeAnnouncementEnabled || !chimeEnabled || audioBlocked) return;
+    if (previewTimeMinutes !== null) return;
+    if (activeAssemblyPa || activeDismissalPa || activeLeisurePa || activeLeisureWindow) return;
+    if (!pendingPeriodChangeNow) return;
+
+    const key = `${analysis.dateStr}:${pendingPeriodChangeNow.endMinutes}`;
+    if (announcedPeriodChangeKeysRef.current.has(key)) return;
+
+    const text = (periodChangeAnnouncementText || DEFAULT_PERIOD_CHANGE_TEXT).trim();
+    if (!text) return;
+
+    announcedPeriodChangeKeysRef.current.add(key);
+    stopProxyPa();
+    stopCurrentAudio();
+    clearPeriodChangePaTimer();
+    periodChangePaTokenRef.current += 1;
+    const myToken = periodChangePaTokenRef.current;
+    const isCancelled = () => periodChangePaTokenRef.current !== myToken;
+
+    setActivePeriodChangePa({
+      phase: periodChangeAnnouncementChime === 'none' ? 'speaking' : 'chime',
+      text,
+      endedLabel: pendingPeriodChangeNow.endedLabel,
+      nextLabel: pendingPeriodChangeNow.nextLabel,
+      timeLabel: pendingPeriodChangeNow.timeLabel,
+    });
+
+    const safetyTimer = window.setTimeout(() => {
+      if (!isCancelled()) {
+        setActivePeriodChangePa(null);
+        setIsSpeaking(false);
+      }
+    }, 45000);
+
+    playPeriodChangeAnnouncement(text, {
+      chime: periodChangeAnnouncementChime || 'bell',
+      isCancelled,
+      onChimeStart: () => {
+        if (!isCancelled()) {
+          setActivePeriodChangePa((cur) => (cur ? { ...cur, phase: 'chime' } : cur));
+        }
+      },
+      onStart: () => {
+        if (!isCancelled()) {
+          setIsSpeaking(true);
+          setAudioBlocked(false);
+          setActivePeriodChangePa((cur) => (cur ? { ...cur, phase: 'speaking' } : cur));
+        }
+      },
+      onEnd: () => {
+        window.clearTimeout(safetyTimer);
+        if (!isCancelled()) {
+          setIsSpeaking(false);
+          clearPeriodChangePaTimer();
+          periodChangePaClearTimerRef.current = window.setTimeout(() => {
+            if (!isCancelled()) setActivePeriodChangePa(null);
+          }, 1200);
+        }
+      },
+    })
+      .then((status) => {
+        if (isCancelled()) return;
+        if (status === 'blocked') {
+          window.clearTimeout(safetyTimer);
+          announcedPeriodChangeKeysRef.current.delete(key);
+          setAudioBlocked(true);
+          setIsSpeaking(false);
+          setActivePeriodChangePa(null);
+        } else if (status === 'error') {
+          window.clearTimeout(safetyTimer);
+          setIsSpeaking(false);
+          setActivePeriodChangePa(null);
+        }
+      })
+      .catch(() => {
+        window.clearTimeout(safetyTimer);
+        if (!isCancelled()) {
+          setIsSpeaking(false);
+          setActivePeriodChangePa(null);
+        }
+      });
+  }, [
+    periodChangeAnnouncementEnabled,
+    periodChangeAnnouncementChime,
+    periodChangeAnnouncementText,
+    chimeEnabled,
+    audioBlocked,
+    previewTimeMinutes,
+    activeAssemblyPa,
+    activeDismissalPa,
+    activeLeisurePa,
+    activeLeisureWindow,
+    pendingPeriodChangeNow,
+    analysis.dateStr,
+    clearPeriodChangePaTimer,
+    stopCurrentAudio,
+    stopProxyPa,
+  ]);
+
   // Automatically announce proxy teachers at the start of every live period that has proxy assignments
   useEffect(() => {
     if (!proxyPaEnabled) return;
-    if (activeAssemblyPa || activeLeisurePa || activeLeisureWindow || activeDismissalPa) return;
+    if (
+      activeAssemblyPa ||
+      activeLeisurePa ||
+      activeLeisureWindow ||
+      activeDismissalPa ||
+      activePeriodChangePa ||
+      pendingPeriodChangeNow
+    ) {
+      return;
+    }
     if (analysis.liveMode !== 'live') return;
     if (audioBlocked) return;
     if (!analysis.activePeriodLabel) return;
@@ -1296,6 +1465,8 @@ export function StationBoardTvMode({
     activeLeisurePa,
     activeLeisureWindow,
     activeDismissalPa,
+    activePeriodChangePa,
+    pendingPeriodChangeNow,
     analysis.dateStr,
     analysis.liveMode,
     analysis.activePeriodLabel,
@@ -1340,7 +1511,7 @@ export function StationBoardTvMode({
 
   // Play chime sound + auto Gemini speech whenever announcement slide appears
   useEffect(() => {
-    if (activeProxyPa || activeAssemblyPa || activeLeisurePa || activeDismissalPa) return;
+    if (activeProxyPa || activeAssemblyPa || activeLeisurePa || activeDismissalPa || activePeriodChangePa) return;
     stopCurrentAudio();
     if (!showAnnouncementPanel || !currentSlide || !chimeEnabled) return;
     if (currentSlide.kind !== 'announcement') return;
@@ -1463,6 +1634,7 @@ export function StationBoardTvMode({
     activeAssemblyPa,
     activeLeisurePa,
     activeDismissalPa,
+    activePeriodChangePa,
     currentSlide?.id,
     currentSlide?.text,
     currentSlide?.kind,
@@ -1500,20 +1672,21 @@ export function StationBoardTvMode({
 
   useEffect(() => {
     return () => {
+      stopPeriodChangePa();
       stopDismissalPa();
       stopLeisurePa();
       stopAssemblyPa();
       stopProxyPa();
       stopCurrentAudio();
     };
-  }, [stopAssemblyPa, stopCurrentAudio, stopDismissalPa, stopLeisurePa, stopProxyPa]);
+  }, [stopAssemblyPa, stopCurrentAudio, stopDismissalPa, stopLeisurePa, stopPeriodChangePa, stopProxyPa]);
 
   // Keep slide on screen until timer finishes AND speech loading/playback ends (never cut off mid-sentence)
   useEffect(() => {
     if (!isAutoPlay || !showAnnouncementPanel || announcementCount <= 1 || shouldReduceMotion) {
       return;
     }
-    if (isSpeaking || isLoadingSpeech || activeProxyPa || activeAssemblyPa || activeLeisurePa || activeDismissalPa) return;
+    if (isSpeaking || isLoadingSpeech || activeProxyPa || activeAssemblyPa || activeLeisurePa || activeDismissalPa || activePeriodChangePa) return;
     const id = window.setTimeout(() => {
       setAnnouncementIndex((prev) => (prev + 1) % announcementCount);
     }, currentSlideDurationSec * 1000);
@@ -1530,6 +1703,7 @@ export function StationBoardTvMode({
     activeAssemblyPa,
     activeLeisurePa,
     activeDismissalPa,
+    activePeriodChangePa,
     shouldReduceMotion,
   ]);
 
@@ -1750,6 +1924,7 @@ export function StationBoardTvMode({
                   setTtsError(null);
                   setSpeechTrigger((n) => n + 1);
                 } else {
+                  stopPeriodChangePa(true);
                   stopDismissalPa(true);
                   stopLeisurePa(true);
                   stopAssemblyPa();
@@ -1851,6 +2026,20 @@ export function StationBoardTvMode({
           text={activeDismissalPa?.text || dismissalAnnouncementText || DEFAULT_DISMISSAL_ANNOUNCEMENT_TEXT}
           onClose={() => {
             stopDismissalPa(true);
+          }}
+        />
+
+        {/* Period transition popup when each teaching period ends */}
+        <PeriodChangePopup
+          open={!!activePeriodChangePa}
+          schoolName={schoolName}
+          endedLabel={activePeriodChangePa?.endedLabel || 'Previous'}
+          nextLabel={activePeriodChangePa?.nextLabel || 'Next'}
+          timeLabel={activePeriodChangePa?.timeLabel || ''}
+          phase={activePeriodChangePa?.phase || 'chime'}
+          text={activePeriodChangePa?.text || periodChangeAnnouncementText || DEFAULT_PERIOD_CHANGE_TEXT}
+          onClose={() => {
+            stopPeriodChangePa(true);
           }}
         />
 

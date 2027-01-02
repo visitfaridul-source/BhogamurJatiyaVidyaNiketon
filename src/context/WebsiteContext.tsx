@@ -77,6 +77,9 @@ export const DEFAULT_LEISURE_ANNOUNCEMENT_TEXT =
 export const DEFAULT_DISMISSAL_ANNOUNCEMENT_TEXT =
   'সন্মানীয় শিক্ষক-শিক্ষয়ত্ৰীসকল আৰু মৰমৰ ছাত্ৰ-ছাত্ৰীসকল, অনুগ্ৰহ কৰি মনোযোগ দিব। আজিৰ পাঠদান সমাপ্ত হৈছে। দায়িত্বশীল শিক্ষকসকলক মূল গেট, বাৰাণ্ডা, বাছ-ষ্টপ আৰু শ্ৰেণীকক্ষসমূহ খালী নোহোৱালৈকে তদাৰকী কৰিবলৈ বিনম্ৰ অনুৰোধ জনালোঁ। ছাত্ৰ-ছাত্ৰীসকলে শান্তভাৱে শাৰী পাতি ওলাই যাওক, ভিৰ বা দৌৰাদৌৰি নকৰিব আৰু নিৰাপদে ঘৰলৈ উভতি যাওক।';
 
+export const DEFAULT_PERIOD_CHANGE_TEXT =
+  'সন্মানীয় শিক্ষক-শিক্ষয়ত্ৰীসকল আৰু মৰমৰ ছাত্ৰ-ছাত্ৰীসকল, অনুগ্ৰহ কৰি মনোযোগ দিব। এইটো ঘণ্টা সমাপ্ত হৈছে। সকলোৱে শান্তভাৱে পৰৱৰ্তী পাঠদানৰ বাবে সাজু হওক আৰু দায়িত্বশীল শিক্ষকসকলক নিজৰ শ্ৰেণীকক্ষলৈ আগবাঢ়ি যাবলৈ বিনম্ৰ অনুৰোধ জনালোঁ।';
+
 export interface SubstituteDisplayConfig {
   autoAssignSubstitute: boolean;
   preferSameSubject: boolean;
@@ -117,6 +120,9 @@ export interface SubstituteDisplayConfig {
   dismissalAnnouncementChime?: 'airport' | 'bell' | 'announcement' | 'none';
   dismissalAnnouncementText?: string;
   dismissalRepeatCount?: number;
+  periodChangeAnnouncementEnabled?: boolean;
+  periodChangeAnnouncementChime?: 'airport' | 'bell' | 'announcement' | 'none';
+  periodChangeAnnouncementText?: string;
 }
 
 export const DEFAULT_UPPER_BLOCKED_CLASSES = [
@@ -184,6 +190,9 @@ export const DEFAULT_SUBSTITUTE_DISPLAY_CONFIG: SubstituteDisplayConfig = {
   dismissalAnnouncementChime: 'bell',
   dismissalAnnouncementText: DEFAULT_DISMISSAL_ANNOUNCEMENT_TEXT,
   dismissalRepeatCount: 1,
+  periodChangeAnnouncementEnabled: true,
+  periodChangeAnnouncementChime: 'bell',
+  periodChangeAnnouncementText: DEFAULT_PERIOD_CHANGE_TEXT,
 };
 
 export interface OnlineClassEvent {

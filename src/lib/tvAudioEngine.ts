@@ -365,6 +365,13 @@ const BUNDLED_GREETING_AUDIO = new Map<string, { url: string; voice: string }>([
     ),
     { url: '/audio/school-dismissal-as.wav', voice: 'Kore' },
   ],
+  [
+    normalizeAnnouncementMatchKey(
+      'সন্মানীয় শিক্ষক-শিক্ষয়ত্ৰীসকল আৰু মৰমৰ ছাত্ৰ-ছাত্ৰীসকল, অনুগ্ৰহ কৰি মনোযোগ দিব। এইটো ঘণ্টা সমাপ্ত হৈছে। সকলোৱে শান্তভাৱে পৰৱৰ্তী পাঠদানৰ বাবে সাজু হওক আৰু দায়িত্বশীল শিক্ষকসকলক নিজৰ শ্ৰেণীকক্ষলৈ আগবাঢ়ি যাবলৈ বিনম্ৰ অনুৰোধ জনালোঁ।',
+      'as'
+    ),
+    { url: '/audio/period-change-as.wav', voice: 'Kore' },
+  ],
 ]);
 
 export function buildTtsStreamUrl(text: string, lang: 'en' | 'as' | 'en-us'): string {
@@ -935,6 +942,22 @@ export async function playLeisureBreakAnnouncement(
 }
 
 export async function playDismissalAnnouncement(
+  text: string,
+  callbacks: {
+    chime?: 'airport' | 'bell' | 'announcement' | 'none';
+    onChimeStart?: () => void;
+    onStart?: () => void;
+    onEnd?: () => void;
+    isCancelled?: () => boolean;
+  }
+): Promise<'played' | 'blocked' | 'error'> {
+  return playMorningAssemblyAnnouncement(text, {
+    ...callbacks,
+    chime: callbacks.chime || 'bell',
+  });
+}
+
+export async function playPeriodChangeAnnouncement(
   text: string,
   callbacks: {
     chime?: 'airport' | 'bell' | 'announcement' | 'none';

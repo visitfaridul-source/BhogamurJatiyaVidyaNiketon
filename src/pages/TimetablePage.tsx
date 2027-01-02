@@ -218,6 +218,9 @@ export default function TimetablePage() {
         dismissalAnnouncementChime={subConfig.dismissalAnnouncementChime}
         dismissalAnnouncementText={subConfig.dismissalAnnouncementText}
         dismissalRepeatCount={subConfig.dismissalRepeatCount}
+        periodChangeAnnouncementEnabled={subConfig.periodChangeAnnouncementEnabled}
+        periodChangeAnnouncementChime={subConfig.periodChangeAnnouncementChime}
+        periodChangeAnnouncementText={subConfig.periodChangeAnnouncementText}
         onExitTv={() => setSearchParams({})}
         onBack={handleBack}
       />
