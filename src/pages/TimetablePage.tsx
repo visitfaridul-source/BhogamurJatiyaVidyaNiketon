@@ -207,6 +207,12 @@ export default function TimetablePage() {
         morningAssemblyTime={subConfig.morningAssemblyTime}
         morningAssemblyChime={subConfig.morningAssemblyChime}
         morningAssemblyText={subConfig.morningAssemblyText}
+        leisureAnnouncementEnabled={subConfig.leisureAnnouncementEnabled}
+        leisureAnnouncementIntervalMin={subConfig.leisureAnnouncementIntervalMin}
+        leisureAnnouncementChime={subConfig.leisureAnnouncementChime}
+        leisureAnnouncementText={subConfig.leisureAnnouncementText}
+        leisureStartTime={subConfig.leisureStartTime}
+        leisureEndTime={subConfig.leisureEndTime}
         onExitTv={() => setSearchParams({})}
         onBack={handleBack}
       />

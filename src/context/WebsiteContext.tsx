@@ -71,6 +71,9 @@ export interface AnnouncementAudioItem {
 export const DEFAULT_MORNING_ASSEMBLY_TEXT =
   'সুপ্ৰভাত, সকলোকে। মৰমৰ ছাত্ৰ-ছাত্ৰীসকল, অনুগ্ৰহ কৰি অলপ মনোযোগ দিবা। পুৱাৰ প্ৰাৰ্থনা সভা আৰম্ভ কৰাৰ পূৰ্বে আমি সকলোৱে কথা-বতৰা বন্ধ কৰি নিজৰ মনটোক স্থিৰ কৰোঁ আহা। মই সকলো ছাত্ৰ-ছাত্ৰীক বিনম্ৰ অনুৰোধ জনাইছোঁ যে তোমালোকে পোন হৈ থিয় হোৱা, কান্ধ দুটা চিধা কৰা আৰু নিজৰ মাজৰ ব্যৱধানটো ঠিক কৰি প্ৰতিটো শাৰী সুন্দৰ, শৃংখলাবদ্ধ আৰু সমানকৈ সজাই লোৱা। সন্মুখৰ শাৰীৰ পৰা একেবাৰে শেষৰ শাৰীলৈকে গোটেই খেলপথাৰখনত এক শান্ত নিস্তব্ধতা বিৰাজ কৰক। শৃংখলা আৰু শ্ৰদ্ধাৰেহে উৎকৰ্ষতাৰ আৰম্ভণি হয়—গতিকে আহা, আমি সকলোৱে নিৰৱতা বজাই ৰাখি একাগ্র মন আৰু কৃতজ্ঞ হৃদয়েৰে আমাৰ পুৱাৰ প্ৰাৰ্থনা আৰম্ভ কৰোঁ।';
 
+export const DEFAULT_LEISURE_ANNOUNCEMENT_TEXT =
+  'সন্মানীয় শিক্ষক-শিক্ষয়ত্ৰীসকল আৰু মৰমৰ ছাত্ৰ-ছাত্ৰীসকল, অনুগ্ৰহ কৰি মনোযোগ দিব। জিৰণিৰ সময়ছোৱাত সকলো দায়িত্বশীল শিক্ষকক খেলপথাৰ, বাৰাণ্ডা আৰু ছাঁয়াযুক্ত ঠাইসমূহত দৃষ্টি ৰাখিবলৈ বিনম্ৰ অনুৰোধ জনালোঁ। ছাত্ৰ-ছাত্ৰীসকলে নিৰাপদভাৱে খেল-ধেমালি কৰক আৰু কোনো ধৰণৰ দুষ্টালি বা বিশৃংখলতাৰ পৰা আঁতৰি থাকক।';
+
 export interface SubstituteDisplayConfig {
   autoAssignSubstitute: boolean;
   preferSameSubject: boolean;
@@ -100,6 +103,12 @@ export interface SubstituteDisplayConfig {
   morningAssemblyTime?: string;
   morningAssemblyChime?: 'airport' | 'bell' | 'announcement' | 'none';
   morningAssemblyText?: string;
+  leisureAnnouncementEnabled?: boolean;
+  leisureAnnouncementIntervalMin?: number;
+  leisureAnnouncementChime?: 'airport' | 'bell' | 'announcement' | 'none';
+  leisureAnnouncementText?: string;
+  leisureStartTime?: string;
+  leisureEndTime?: string;
 }
 
 export const DEFAULT_UPPER_BLOCKED_CLASSES = [
@@ -156,6 +165,12 @@ export const DEFAULT_SUBSTITUTE_DISPLAY_CONFIG: SubstituteDisplayConfig = {
   morningAssemblyTime: '08:45',
   morningAssemblyChime: 'airport',
   morningAssemblyText: DEFAULT_MORNING_ASSEMBLY_TEXT,
+  leisureAnnouncementEnabled: true,
+  leisureAnnouncementIntervalMin: 5,
+  leisureAnnouncementChime: 'bell',
+  leisureAnnouncementText: DEFAULT_LEISURE_ANNOUNCEMENT_TEXT,
+  leisureStartTime: '',
+  leisureEndTime: '',
 };
 
 export interface OnlineClassEvent {

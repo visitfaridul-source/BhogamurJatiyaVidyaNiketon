@@ -203,6 +203,13 @@ const BUNDLED_GREETING_FILES = new Map([
     ),
     { file: 'morning-assembly-as.wav', voice: 'Kore', lang: 'as' },
   ],
+  [
+    normalizeMatchKey(
+      'সন্মানীয় শিক্ষক-শিক্ষয়ত্ৰীসকল আৰু মৰমৰ ছাত্ৰ-ছাত্ৰীসকল, অনুগ্ৰহ কৰি মনোযোগ দিব। জিৰণিৰ সময়ছোৱাত সকলো দায়িত্বশীল শিক্ষকক খেলপথাৰ, বাৰাণ্ডা আৰু ছাঁয়াযুক্ত ঠাইসমূহত দৃষ্টি ৰাখিবলৈ বিনম্ৰ অনুৰোধ জনালোঁ। ছাত্ৰ-ছাত্ৰীসকলে নিৰাপদভাৱে খেল-ধেমালি কৰক আৰু কোনো ধৰণৰ দুষ্টালি বা বিশৃংখলতাৰ পৰা আঁতৰি থাকক।',
+      'as'
+    ),
+    { file: 'leisure-break-as.wav', voice: 'Kore', lang: 'as' },
+  ],
 ]);
 
 function loadBundledAudio(rawText, lang) {

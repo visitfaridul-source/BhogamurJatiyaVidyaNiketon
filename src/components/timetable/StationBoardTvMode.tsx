@@ -21,6 +21,7 @@ import {
   Clock,
 } from 'lucide-react';
 import {
+  findActiveLeisureWindow,
   normalizeTeacherKey,
   type DayScheduleAnalysis,
   type ResolvedScheduleSlot,
@@ -32,6 +33,7 @@ import {
   isAssameseScript,
   isAudioUnlocked,
   playAirportProxyAnnouncement,
+  playLeisureBreakAnnouncement,
   playMorningAssemblyAnnouncement,
   playBrowserSpeechFallback,
   playCachedTts,
@@ -47,7 +49,9 @@ import {
   type ProxyBroadcastCardData,
 } from '@/components/timetable/ProxyBroadcastPopup';
 import { MorningAssemblyPopup } from '@/components/timetable/MorningAssemblyPopup';
+import { LeisureBreakPopup } from '@/components/timetable/LeisureBreakPopup';
 import {
+  DEFAULT_LEISURE_ANNOUNCEMENT_TEXT,
   DEFAULT_MORNING_ASSEMBLY_TEXT,
   type AnnouncementAudioItem,
 } from '@/context/WebsiteContext';
@@ -292,6 +296,12 @@ export function StationBoardTvMode({
   morningAssemblyTime = '08:45',
   morningAssemblyChime = 'airport',
   morningAssemblyText = DEFAULT_MORNING_ASSEMBLY_TEXT,
+  leisureAnnouncementEnabled = true,
+  leisureAnnouncementIntervalMin = 5,
+  leisureAnnouncementChime = 'bell',
+  leisureAnnouncementText = DEFAULT_LEISURE_ANNOUNCEMENT_TEXT,
+  leisureStartTime = '',
+  leisureEndTime = '',
   onExitTv,
   onBack,
 }: {
@@ -319,6 +329,12 @@ export function StationBoardTvMode({
   morningAssemblyTime?: string;
   morningAssemblyChime?: 'airport' | 'bell' | 'announcement' | 'none';
   morningAssemblyText?: string;
+  leisureAnnouncementEnabled?: boolean;
+  leisureAnnouncementIntervalMin?: number;
+  leisureAnnouncementChime?: 'airport' | 'bell' | 'announcement' | 'none';
+  leisureAnnouncementText?: string;
+  leisureStartTime?: string;
+  leisureEndTime?: string;
   onExitTv: () => void;
   onBack: () => void;
 }) {
@@ -351,13 +367,23 @@ export function StationBoardTvMode({
     text: string;
     time: string;
   } | null>(null);
+  const [activeLeisurePa, setActiveLeisurePa] = useState<{
+    phase: 'chime' | 'speaking';
+    text: string;
+    label: string;
+    timeRange: string;
+    endSeconds: number;
+  } | null>(null);
   const announcedPeriodKeysRef = useRef<Set<string>>(new Set());
+  const announcedLeisureSlotsRef = useRef<Set<string>>(new Set());
   const speechTokenRef = useRef(0);
   const proxyPaTokenRef = useRef(0);
   const proxyPaClearTimerRef = useRef<number | null>(null);
   const assemblyPaTokenRef = useRef(0);
   const assemblyPaClearTimerRef = useRef<number | null>(null);
   const assemblyTriggeredDateRef = useRef<string | null>(null);
+  const leisurePaTokenRef = useRef(0);
+  const leisurePaClearTimerRef = useRef<number | null>(null);
 
   // Sync live whenever admin toggles Auto Sound / Pause Sound in Custom Pages
   useEffect(() => {
@@ -570,6 +596,26 @@ export function StationBoardTvMode({
     clearAssemblyPaTimer();
     setActiveAssemblyPa(null);
   }, [clearAssemblyPaTimer]);
+
+  const clearLeisurePaTimer = useCallback(() => {
+    if (leisurePaClearTimerRef.current !== null) {
+      window.clearTimeout(leisurePaClearTimerRef.current);
+      leisurePaClearTimerRef.current = null;
+    }
+  }, []);
+
+  const stopLeisurePa = useCallback(
+    (alsoStopAudio = false) => {
+      leisurePaTokenRef.current += 1;
+      clearLeisurePaTimer();
+      if (alsoStopAudio) {
+        stopTvAudio();
+        setIsSpeaking(false);
+      }
+      setActiveLeisurePa(null);
+    },
+    [clearLeisurePaTimer]
+  );
 
   const stopCurrentAudio = useCallback(() => {
     speechTokenRef.current += 1;
@@ -862,10 +908,161 @@ export function StationBoardTvMode({
     stopProxyPa,
   ]);
 
+  const activeLeisureWindow = useMemo(() => {
+    const activeMin =
+      previewTimeMinutes !== null
+        ? previewTimeMinutes
+        : now.getHours() * 60 + now.getMinutes();
+    return findActiveLeisureWindow(
+      analysis.allSlots,
+      activeMin,
+      leisureStartTime,
+      leisureEndTime
+    );
+  }, [analysis.allSlots, now, previewTimeMinutes, leisureStartTime, leisureEndTime]);
+
+  const leisureCurrentSec = useMemo(
+    () =>
+      previewTimeMinutes !== null
+        ? previewTimeMinutes * 60 + now.getSeconds()
+        : now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds(),
+    [now, previewTimeMinutes]
+  );
+
+  const leisureRemainingText = useMemo(() => {
+    if (!activeLeisurePa) return '';
+    const rem = Math.max(0, activeLeisurePa.endSeconds - leisureCurrentSec);
+    const m = Math.floor(rem / 60);
+    const s = rem % 60;
+    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  }, [activeLeisurePa, leisureCurrentSec]);
+
+  // Automatically play pure Assamese Leisure announcement 2 times per 10 min (every 5 min by default)
+  // and STOP immediately the moment leisure ends ("leisure khatam bajna khatam").
+  useEffect(() => {
+    if (!leisureAnnouncementEnabled || !chimeEnabled || !activeLeisureWindow) {
+      if (activeLeisurePa) {
+        stopLeisurePa(true);
+      }
+      return;
+    }
+
+    const endSec = activeLeisureWindow.endMinutes * 60;
+    if (leisureCurrentSec >= endSec) {
+      if (activeLeisurePa) {
+        stopLeisurePa(true);
+      }
+      return;
+    }
+
+    if (audioBlocked || activeAssemblyPa || activeProxyPa) return;
+
+    const startSec = activeLeisureWindow.startMinutes * 60;
+    const intervalMin = Math.min(30, Math.max(1, Math.round(leisureAnnouncementIntervalMin || 5)));
+    const intervalSec = intervalMin * 60;
+    const elapsedSec = Math.max(0, leisureCurrentSec - startSec);
+    const slotIndex = Math.floor(elapsedSec / intervalSec);
+    const windowKey = `${activeLeisureWindow.source}:${activeLeisureWindow.startMinutes}-${activeLeisureWindow.endMinutes}`;
+    const slotKey = `${analysis.dateStr}:${windowKey}:${slotIndex}`;
+
+    if (announcedLeisureSlotsRef.current.has(slotKey)) return;
+    // Skip starting a new 24s voice clip if fewer than 30s remain before leisure ends
+    if (endSec - leisureCurrentSec < 30) return;
+
+    const leisureText = (leisureAnnouncementText || DEFAULT_LEISURE_ANNOUNCEMENT_TEXT).trim();
+    if (!leisureText) return;
+
+    announcedLeisureSlotsRef.current.add(slotKey);
+    stopCurrentAudio();
+    clearLeisurePaTimer();
+    leisurePaTokenRef.current += 1;
+    const myToken = leisurePaTokenRef.current;
+    const isCancelled = () => leisurePaTokenRef.current !== myToken;
+
+    setActiveLeisurePa({
+      phase: leisureAnnouncementChime === 'none' ? 'speaking' : 'chime',
+      text: leisureText,
+      label: activeLeisureWindow.label,
+      timeRange: activeLeisureWindow.timeRange,
+      endSeconds: endSec,
+    });
+
+    const safetyTimer = window.setTimeout(() => {
+      if (!isCancelled()) {
+        setActiveLeisurePa(null);
+        setIsSpeaking(false);
+      }
+    }, 60000);
+
+    playLeisureBreakAnnouncement(leisureText, {
+      chime: leisureAnnouncementChime || 'bell',
+      isCancelled,
+      onChimeStart: () => {
+        if (!isCancelled()) {
+          setActiveLeisurePa((cur) => (cur ? { ...cur, phase: 'chime' } : cur));
+        }
+      },
+      onStart: () => {
+        if (!isCancelled()) {
+          setIsSpeaking(true);
+          setAudioBlocked(false);
+          setActiveLeisurePa((cur) => (cur ? { ...cur, phase: 'speaking' } : cur));
+        }
+      },
+      onEnd: () => {
+        window.clearTimeout(safetyTimer);
+        if (!isCancelled()) {
+          setIsSpeaking(false);
+          clearLeisurePaTimer();
+          leisurePaClearTimerRef.current = window.setTimeout(() => {
+            if (!isCancelled()) setActiveLeisurePa(null);
+          }, 1200);
+        }
+      },
+    })
+      .then((status) => {
+        if (isCancelled()) return;
+        if (status === 'blocked') {
+          window.clearTimeout(safetyTimer);
+          announcedLeisureSlotsRef.current.delete(slotKey);
+          setAudioBlocked(true);
+          setIsSpeaking(false);
+          setActiveLeisurePa(null);
+        } else if (status === 'error') {
+          window.clearTimeout(safetyTimer);
+          setIsSpeaking(false);
+          setActiveLeisurePa(null);
+        }
+      })
+      .catch(() => {
+        window.clearTimeout(safetyTimer);
+        if (!isCancelled()) {
+          setIsSpeaking(false);
+          setActiveLeisurePa(null);
+        }
+      });
+  }, [
+    leisureAnnouncementEnabled,
+    leisureAnnouncementIntervalMin,
+    leisureAnnouncementChime,
+    leisureAnnouncementText,
+    chimeEnabled,
+    audioBlocked,
+    activeLeisureWindow,
+    activeLeisurePa,
+    activeAssemblyPa,
+    activeProxyPa,
+    leisureCurrentSec,
+    analysis.dateStr,
+    clearLeisurePaTimer,
+    stopCurrentAudio,
+    stopLeisurePa,
+  ]);
+
   // Automatically announce proxy teachers at the start of every live period that has proxy assignments
   useEffect(() => {
     if (!proxyPaEnabled) return;
-    if (activeAssemblyPa) return;
+    if (activeAssemblyPa || activeLeisurePa || activeLeisureWindow) return;
     if (analysis.liveMode !== 'live') return;
     if (audioBlocked) return;
     if (!analysis.activePeriodLabel) return;
@@ -889,6 +1086,8 @@ export function StationBoardTvMode({
   }, [
     proxyPaEnabled,
     activeAssemblyPa,
+    activeLeisurePa,
+    activeLeisureWindow,
     analysis.dateStr,
     analysis.liveMode,
     analysis.activePeriodLabel,
@@ -933,7 +1132,7 @@ export function StationBoardTvMode({
 
   // Play chime sound + auto Gemini speech whenever announcement slide appears
   useEffect(() => {
-    if (activeProxyPa || activeAssemblyPa) return;
+    if (activeProxyPa || activeAssemblyPa || activeLeisurePa) return;
     stopCurrentAudio();
     if (!showAnnouncementPanel || !currentSlide || !chimeEnabled) return;
     if (currentSlide.kind !== 'announcement') return;
@@ -1054,6 +1253,7 @@ export function StationBoardTvMode({
     showAnnouncementPanel,
     activeProxyPa,
     activeAssemblyPa,
+    activeLeisurePa,
     currentSlide?.id,
     currentSlide?.text,
     currentSlide?.kind,
@@ -1091,18 +1291,19 @@ export function StationBoardTvMode({
 
   useEffect(() => {
     return () => {
+      stopLeisurePa();
       stopAssemblyPa();
       stopProxyPa();
       stopCurrentAudio();
     };
-  }, [stopAssemblyPa, stopCurrentAudio, stopProxyPa]);
+  }, [stopAssemblyPa, stopCurrentAudio, stopLeisurePa, stopProxyPa]);
 
   // Keep slide on screen until timer finishes AND speech loading/playback ends (never cut off mid-sentence)
   useEffect(() => {
     if (!isAutoPlay || !showAnnouncementPanel || announcementCount <= 1 || shouldReduceMotion) {
       return;
     }
-    if (isSpeaking || isLoadingSpeech || activeProxyPa || activeAssemblyPa) return;
+    if (isSpeaking || isLoadingSpeech || activeProxyPa || activeAssemblyPa || activeLeisurePa) return;
     const id = window.setTimeout(() => {
       setAnnouncementIndex((prev) => (prev + 1) % announcementCount);
     }, currentSlideDurationSec * 1000);
@@ -1117,6 +1318,7 @@ export function StationBoardTvMode({
     isLoadingSpeech,
     activeProxyPa,
     activeAssemblyPa,
+    activeLeisurePa,
     shouldReduceMotion,
   ]);
 
@@ -1337,6 +1539,7 @@ export function StationBoardTvMode({
                   setTtsError(null);
                   setSpeechTrigger((n) => n + 1);
                 } else {
+                  stopLeisurePa(true);
                   stopAssemblyPa();
                   stopProxyPa();
                   stopCurrentAudio();
@@ -1407,6 +1610,21 @@ export function StationBoardTvMode({
           onClose={() => {
             stopAssemblyPa();
             stopCurrentAudio();
+          }}
+        />
+
+        {/* Repeating leisure/break popup during pure Assamese supervision announcement */}
+        <LeisureBreakPopup
+          open={!!activeLeisurePa}
+          schoolName={schoolName}
+          label={activeLeisurePa?.label || 'Leisure Break'}
+          timeRange={activeLeisurePa?.timeRange || ''}
+          remainingText={leisureRemainingText}
+          intervalMin={Math.min(30, Math.max(1, Math.round(leisureAnnouncementIntervalMin || 5)))}
+          phase={activeLeisurePa?.phase || 'chime'}
+          text={activeLeisurePa?.text || leisureAnnouncementText || DEFAULT_LEISURE_ANNOUNCEMENT_TEXT}
+          onClose={() => {
+            stopLeisurePa(true);
           }}
         />
 

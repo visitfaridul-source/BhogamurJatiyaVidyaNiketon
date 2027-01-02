@@ -4,6 +4,7 @@ import {
   SubstituteDisplayConfig,
   AnnouncementAudioItem,
   DEFAULT_ANNOUNCEMENT_ITEMS,
+  DEFAULT_LEISURE_ANNOUNCEMENT_TEXT,
   DEFAULT_MORNING_ASSEMBLY_TEXT,
   DEFAULT_SUBSTITUTE_DISPLAY_CONFIG,
   DEFAULT_UPPER_BLOCKED_CLASSES,
@@ -205,6 +206,31 @@ export function getEffectiveSubstituteConfig(
       typeof cfg?.morningAssemblyText === 'string' && cfg.morningAssemblyText.trim()
         ? cfg.morningAssemblyText
         : DEFAULT_MORNING_ASSEMBLY_TEXT,
+    leisureAnnouncementEnabled:
+      typeof cfg?.leisureAnnouncementEnabled === 'boolean' ? cfg.leisureAnnouncementEnabled : true,
+    leisureAnnouncementIntervalMin:
+      typeof cfg?.leisureAnnouncementIntervalMin === 'number' &&
+      Number.isFinite(cfg.leisureAnnouncementIntervalMin)
+        ? Math.min(30, Math.max(1, Math.round(cfg.leisureAnnouncementIntervalMin)))
+        : 5,
+    leisureAnnouncementChime:
+      cfg?.leisureAnnouncementChime === 'airport' ||
+      cfg?.leisureAnnouncementChime === 'announcement' ||
+      cfg?.leisureAnnouncementChime === 'none'
+        ? cfg.leisureAnnouncementChime
+        : 'bell',
+    leisureAnnouncementText:
+      typeof cfg?.leisureAnnouncementText === 'string' && cfg.leisureAnnouncementText.trim()
+        ? cfg.leisureAnnouncementText
+        : DEFAULT_LEISURE_ANNOUNCEMENT_TEXT,
+    leisureStartTime:
+      typeof cfg?.leisureStartTime === 'string' && /^\d{2}:\d{2}$/.test(cfg.leisureStartTime.trim())
+        ? cfg.leisureStartTime.trim()
+        : '',
+    leisureEndTime:
+      typeof cfg?.leisureEndTime === 'string' && /^\d{2}:\d{2}$/.test(cfg.leisureEndTime.trim())
+        ? cfg.leisureEndTime.trim()
+        : '',
   };
 }
 
@@ -421,6 +447,99 @@ export function isBreakSlot(slot: Pick<TimetableSlot, 'type' | 'subject' | 'teac
     subjectLower.includes('announcement') ||
     teacherLower === '-'
   );
+}
+
+export function isLeisureOrBreakSlot(
+  slot: Pick<TimetableSlot, 'type' | 'subject' | 'period'>
+): boolean {
+  const typeLower = (slot.type || '').toLowerCase();
+  const subjectLower = (slot.subject || '').toLowerCase();
+  const periodLower = (slot.period || '').toLowerCase();
+  const combined = `${subjectLower} ${periodLower}`;
+  if (combined.includes('assembly') || combined.includes('prayer') || combined.includes('announcement')) {
+    return false;
+  }
+  return (
+    typeLower === 'break' ||
+    combined.includes('leisure') ||
+    combined.includes('tiffin') ||
+    combined.includes('recess') ||
+    combined.includes('lunch') ||
+    combined.includes('interval') ||
+    combined.includes('break') ||
+    combined.includes('জিৰণি')
+  );
+}
+
+export interface ActiveLeisureWindow {
+  startMinutes: number;
+  endMinutes: number;
+  label: string;
+  timeRange: string;
+  source: 'timetable' | 'manual';
+}
+
+function parseHhMmToMinutes(value?: string): number | null {
+  const m = String(value || '').trim().match(/^(\d{1,2}):(\d{2})$/);
+  if (!m) return null;
+  const hh = Number(m[1]);
+  const mm = Number(m[2]);
+  if (!Number.isFinite(hh) || !Number.isFinite(mm) || hh < 0 || hh > 23 || mm < 0 || mm > 59) {
+    return null;
+  }
+  return hh * 60 + mm;
+}
+
+function formatMinutesHhMm(minutes: number): string {
+  const clamped = Math.max(0, Math.min(23 * 60 + 59, Math.round(minutes)));
+  const hh = String(Math.floor(clamped / 60)).padStart(2, '0');
+  const mm = String(clamped % 60).padStart(2, '0');
+  return `${hh}:${mm}`;
+}
+
+export function findActiveLeisureWindow(
+  slots: ResolvedScheduleSlot[],
+  currentMinutes: number,
+  manualStartTime?: string,
+  manualEndTime?: string
+): ActiveLeisureWindow | null {
+  const mStart = parseHhMmToMinutes(manualStartTime);
+  const mEnd = parseHhMmToMinutes(manualEndTime);
+
+  // If admin configured an explicit leisure window, honor it directly
+  if (mStart !== null && mEnd !== null && mEnd > mStart) {
+    if (currentMinutes >= mStart && currentMinutes < mEnd) {
+      return {
+        startMinutes: mStart,
+        endMinutes: mEnd,
+        label: 'Leisure Break',
+        timeRange: `${formatMinutesHhMm(mStart)} - ${formatMinutesHhMm(mEnd)}`,
+        source: 'manual',
+      };
+    }
+  }
+
+  // Otherwise auto-detect active break/leisure/tiffin/recess slot from timetable
+  let best: ActiveLeisureWindow | null = null;
+  for (const s of slots || []) {
+    if (s.startMinutes === null || s.endMinutes === null || s.endMinutes <= s.startMinutes) continue;
+    if (!isLeisureOrBreakSlot({ type: s.isBreak ? 'break' : 'class', subject: s.subject, period: s.periodLabel })) {
+      continue;
+    }
+    if (currentMinutes >= s.startMinutes && currentMinutes < s.endMinutes) {
+      const candidate: ActiveLeisureWindow = {
+        startMinutes: s.startMinutes,
+        endMinutes: s.endMinutes,
+        label: (s.subject || s.periodLabel || 'Leisure Break').trim(),
+        timeRange: s.time || `${formatMinutesHhMm(s.startMinutes)} - ${formatMinutesHhMm(s.endMinutes)}`,
+        source: 'timetable',
+      };
+      if (!best || candidate.endMinutes > best.endMinutes) {
+        best = candidate;
+      }
+    }
+  }
+  return best;
 }
 
 export function makeOverrideKey(dateStr: string, day: string, classId: string, time: string): string {

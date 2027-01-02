@@ -29,6 +29,7 @@ import {
   Play,
   Square,
   Clock,
+  Coffee,
 } from 'lucide-react';
 import {
   useWebsite,
@@ -39,6 +40,7 @@ import {
   AnnouncementAudioItem,
   DEFAULT_UPPER_BLOCKED_CLASSES,
   DEFAULT_MORNING_ASSEMBLY_TEXT,
+  DEFAULT_LEISURE_ANNOUNCEMENT_TEXT,
 } from '@/context/WebsiteContext';
 import { useSchool } from '@/context/SchoolContext';
 import {
@@ -59,7 +61,7 @@ import {
   TeacherAvatar,
 } from '@/components/timetable/LiveScheduleWidgets';
 import { AnnouncementAudioManager } from '@/components/timetable/AnnouncementAudioManager';
-import { playMorningAssemblyAnnouncement, stopTvAudio } from '@/lib/tvAudioEngine';
+import { playLeisureBreakAnnouncement, playMorningAssemblyAnnouncement, stopTvAudio } from '@/lib/tvAudioEngine';
 
 type TabKey = 'substitute' | 'timetable' | 'onlineClasses' | 'fees';
 
@@ -586,6 +588,53 @@ function SubstituteAndDisplayPanel({
       // Ignore storage access errors
     }
     setAssemblyPlayedToday(false);
+  };
+
+  const [leisureTesting, setLeisureTesting] = useState(false);
+  const [leisureTestError, setLeisureTestError] = useState<string | null>(null);
+  const leisureTestTokenRef = useRef(0);
+
+  useEffect(() => {
+    return () => {
+      leisureTestTokenRef.current += 1;
+    };
+  }, []);
+
+  const handleStopLeisureTest = () => {
+    leisureTestTokenRef.current += 1;
+    stopTvAudio();
+    setLeisureTesting(false);
+  };
+
+  const handleTestLeisureAnnouncement = async () => {
+    if (leisureTesting) {
+      handleStopLeisureTest();
+      return;
+    }
+    const text = (config.leisureAnnouncementText || DEFAULT_LEISURE_ANNOUNCEMENT_TEXT).trim();
+    if (!text) return;
+    handleStopAssemblyTest();
+    setLeisureTestError(null);
+    setLeisureTesting(true);
+    leisureTestTokenRef.current += 1;
+    const myToken = leisureTestTokenRef.current;
+    const isCancelled = () => leisureTestTokenRef.current !== myToken;
+
+    const status = await playLeisureBreakAnnouncement(text, {
+      chime: config.leisureAnnouncementChime || 'bell',
+      isCancelled,
+      onEnd: () => {
+        if (!isCancelled()) setLeisureTesting(false);
+      },
+    });
+    if (!isCancelled() && (status === 'error' || status === 'blocked')) {
+      setLeisureTesting(false);
+      setLeisureTestError(
+        status === 'blocked'
+          ? 'Browser blocked sound — tap Test again.'
+          : 'Could not play leisure audio right now.'
+      );
+    }
   };
 
   const manualToday = config.manualAbsentByDate[todayDateStr] || [];
@@ -1188,6 +1237,157 @@ function SubstituteAndDisplayPanel({
             <p className="text-[11px] text-slate-500 mt-1">
               The default message uses the bundled studio pure Assamese recording so it plays cleanly on all devices including static hosting.
             </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Row 1.38: Leisure / Break Time Announcement (Pure Assamese · 2× Every 10 Min) */}
+      <div className="rounded-xl border border-emerald-300 bg-emerald-50/40 overflow-hidden">
+        <div className="bg-gradient-to-r from-emerald-700 via-teal-600 to-emerald-600 text-white px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <Coffee className="w-4 h-4 shrink-0" />
+            <h3 className="text-xs sm:text-sm font-extrabold truncate">
+              Leisure / Break Announcement (Pure Assamese)
+            </h3>
+            <span className="text-[10px] font-black px-2 py-0.5 rounded bg-white/20 text-white whitespace-nowrap">
+              {(config.leisureAnnouncementIntervalMin ?? 5) === 5
+                ? '2× in 10 min'
+                : `Every ${config.leisureAnnouncementIntervalMin ?? 5} min`}
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleTestLeisureAnnouncement}
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-extrabold cursor-pointer whitespace-nowrap transition ${
+                leisureTesting
+                  ? 'bg-rose-600 hover:bg-rose-500 text-white'
+                  : 'bg-white text-emerald-800 hover:bg-emerald-50'
+              }`}
+            >
+              {leisureTesting ? <Square className="w-3 h-3" /> : <Play className="w-3 h-3" />}
+              {leisureTesting ? 'Stop Test' : 'Test Voice'}
+            </button>
+            <label className="inline-flex items-center gap-1.5 text-[11px] font-extrabold cursor-pointer">
+              <span>{config.leisureAnnouncementEnabled !== false ? 'ON' : 'OFF'}</span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={config.leisureAnnouncementEnabled !== false}
+                onClick={() =>
+                  updateConfig({
+                    leisureAnnouncementEnabled: !(config.leisureAnnouncementEnabled !== false),
+                  })
+                }
+                className={`relative inline-flex h-5 w-9 shrink-0 rounded-full border-2 border-transparent transition-colors cursor-pointer ${
+                  config.leisureAnnouncementEnabled !== false ? 'bg-amber-300' : 'bg-slate-700'
+                }`}
+              >
+                <span
+                  className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow transition ${
+                    config.leisureAnnouncementEnabled !== false ? 'translate-x-4' : 'translate-x-0'
+                  }`}
+                />
+              </button>
+            </label>
+          </div>
+        </div>
+
+        <div className="p-3.5 space-y-3">
+          {leisureTestError && (
+            <div className="px-3 py-1.5 rounded-lg bg-rose-100 border border-rose-300 text-rose-800 text-xs font-semibold">
+              {leisureTestError}
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
+            <div>
+              <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                Repeat Interval During Leisure
+              </label>
+              <select
+                value={config.leisureAnnouncementIntervalMin ?? 5}
+                onChange={(e) =>
+                  updateConfig({ leisureAnnouncementIntervalMin: Number(e.target.value) || 5 })
+                }
+                className="w-full px-3 py-1.5 rounded-lg border border-emerald-300 bg-white text-xs sm:text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              >
+                <option value={5}>Every 5 min (2× per 10 min)</option>
+                <option value={3}>Every 3 min</option>
+                <option value={4}>Every 4 min</option>
+                <option value={10}>Every 10 min (1× per 10 min)</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                Opening Chime
+              </label>
+              <select
+                value={config.leisureAnnouncementChime || 'bell'}
+                onChange={(e) =>
+                  updateConfig({
+                    leisureAnnouncementChime: e.target.value as SubstituteDisplayConfig['leisureAnnouncementChime'],
+                  })
+                }
+                className="w-full px-3 py-1.5 rounded-lg border border-emerald-300 bg-white text-xs sm:text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              >
+                <option value="bell">School Bell</option>
+                <option value="airport">Airport Terminal Chime</option>
+                <option value="announcement">Soft Announcement Ding</option>
+                <option value="none">No Chime (Voice Only)</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                Optional Start Time (Auto if empty)
+              </label>
+              <input
+                type="time"
+                value={config.leisureStartTime || ''}
+                onChange={(e) => updateConfig({ leisureStartTime: e.target.value || '' })}
+                className="w-full px-3 py-1.5 rounded-lg border border-emerald-300 bg-white text-xs sm:text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                Optional End Time (Auto if empty)
+              </label>
+              <input
+                type="time"
+                value={config.leisureEndTime || ''}
+                onChange={(e) => updateConfig({ leisureEndTime: e.target.value || '' })}
+                className="w-full px-3 py-1.5 rounded-lg border border-emerald-300 bg-white text-xs sm:text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              />
+            </div>
+          </div>
+
+          <p className="text-[11px] text-emerald-900/80 font-medium">
+            Automatically detects Leisure / Break / Tiffin / Recess from your Timetable and stops immediately the moment leisure ends.
+          </p>
+
+          <div>
+            <div className="flex items-center justify-between gap-2 mb-1">
+              <label className="text-[11px] font-bold text-slate-700">
+                Assamese Leisure Supervision Message
+              </label>
+              <button
+                type="button"
+                onClick={() => updateConfig({ leisureAnnouncementText: DEFAULT_LEISURE_ANNOUNCEMENT_TEXT })}
+                className="text-[11px] font-bold text-emerald-700 hover:underline cursor-pointer"
+              >
+                Reset Default Assamese Text
+              </button>
+            </div>
+            <textarea
+              rows={3}
+              value={config.leisureAnnouncementText ?? DEFAULT_LEISURE_ANNOUNCEMENT_TEXT}
+              onChange={(e) => updateConfig({ leisureAnnouncementText: e.target.value })}
+              className="w-full px-3 py-2 rounded-lg border border-emerald-300 bg-white text-sm sm:text-base font-tiro leading-relaxed text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            />
           </div>
         </div>
       </div>
